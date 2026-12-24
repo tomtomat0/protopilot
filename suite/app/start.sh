@@ -10,6 +10,7 @@ find_python() {
 if find_python; then exec "$p" protopilot_app.py "$@"; fi
 if [ ! -t 1 ]; then      # by double click: no terminal to read
   t="Protopilot runs on Python 3.9 or newer, which is not on this computer yet. Install the package python3 of your system, then start this again."
+  echo "$t"
   zenity --error --title=Protopilot --text="$t" 2>/dev/null || kdialog --title Protopilot --error "$t" 2>/dev/null || xmessage "$t" 2>/dev/null || notify-send Protopilot "$t" 2>/dev/null
   exit 1
 fi

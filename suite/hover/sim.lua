@@ -284,7 +284,7 @@ function Sim.tick(W)
   Sim.physics(W); Sim.record(W)
 end
 function Sim.reboot(W, t, hold) W.dark = W.T + floor(t * 20); if not hold then for _, e in ipairs(W.A) do e.cmd = 0 end; for k in pairs(W.sig) do W.sig[k] = nil end end end      -- hold: the engines keep their last command while the computer is away
-function Sim.loadCraft(n) local f = assert(io.open(n:find("/") and n or (HERE .. "craft/" .. n .. ".txt"), "r")); local s = f:read("*a"); f:close(); return unser(s) end
+function Sim.loadCraft(n) local f = assert(io.open(n:find("[/\\]") and n or (HERE .. "craft/" .. n .. ".txt"), "r")); local s = f:read("*a"); f:close(); return unser(s) end
 -- the independent judge: the largest lift that can be had without a turning moment (projected gradient on the true engines), as a multiple of the weight
 function Sim.oracle(W, p)
   local A, m, J = W.A, W.m, W.J; local gas = 0

@@ -37,7 +37,7 @@ def world(d, computer=3, files=None):
 
 
 def snap(d):
-    return {str(p.relative_to(d)): p.read_bytes() for p in Path(d).rglob("*") if p.is_file()}
+    return {p.relative_to(d).as_posix(): p.read_bytes() for p in Path(d).rglob("*") if p.is_file()}
 
 
 class Hold:
@@ -513,7 +513,7 @@ class TestTruth(unittest.TestCase):
 
 class TestMissing(unittest.TestCase):
     """What is not there yet, and where it can go"""
-    @unittest.skipUnless(SCHEM, "no schematics here")
+    @unittest.skipUnless(SCHEM.is_dir(), "no schematics here")
     def test_places_for_what_is_missing(self):
         n = 0
         for name in ("quad_copta", "su57", "pp_heli", "hayabusashinkansenv2"):
@@ -825,7 +825,7 @@ class Leftovers(unittest.TestCase):
             with mock.patch.object(tempfile, "gettempdir", lambda: t):
                 server.sweep()
             left = sorted(p.name for p in Path(t).iterdir())
-            self.assertEqual(left, ["protopilot-app-alive", "protopilot-app-foreign"] + (["protopilot-app-dead"] if os.name == "nt" else []))
+            self.assertEqual(left, sorted(["protopilot-app-alive", "protopilot-app-foreign"] + (["protopilot-app-dead"] if os.name == "nt" else [])))
 
     @unittest.skipIf(os.name == "nt" or not hasattr(os, "geteuid") or os.geteuid() == 0, "rights work differently here")
     def test_folder_without_the_right_to_read(self):

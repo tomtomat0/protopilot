@@ -36,8 +36,21 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
     print(subprocess.run([str(lua), "-v"], capture_output=True, text=True).stdout.strip(), flush=True)
     r = subprocess.run([str(py), "-c", "import sqlite3, ctypes, lzma, zlib, hashlib, http.server, ssl, sys; print(sys.version)"], cwd=app)
     bad = r.returncode
-    for f in sys.argv[2:] or ("test_suite.py", "test_replay.py", "test_land.py", "test_window.py"):
-        r = subprocess.run([str(py), "-W", "ignore", str(here / f)], env=dict(env, PROTOPILOT_LUA_EXE=str(lua), PYTHONUTF8="1"), cwd=here.parent)
-        print("%s: %s" % (f, "ok" if r.returncode == 0 else "FAILED"), flush=True)
-        bad = bad or r.returncode
+    imp = here.parent.parent.parent / "importer" / "tests"      # reading aircraft, tuning planes in the simulator
+    run = []
+    for f in sys.argv[2:] or [here / ("test_%s.py" % n) for n in ("suite", "replay", "land", "window")] + sorted(imp.glob("test_*.py")):      # all at the same time
+        o = open(Path(t) / (Path(f).name + ".log"), "w+b")
+        run.append((f, o, subprocess.Popen([str(py), "-W", "ignore", str(here / f)], env=dict(env, PROTOPILOT_LUA_EXE=str(lua), PYTHONUTF8="1"), cwd=(here / f).parent.parent, stdout=o, stderr=subprocess.STDOUT)))
+    end = time.time() + 600
+    for f, o, p in run:
+        try:
+            c = p.wait(max(end - time.time(), 1))
+        except subprocess.TimeoutExpired:
+            p.kill()
+            c = p.wait() or 1
+        o.seek(0)
+        x = o.read().decode("utf-8", "replace")
+        o.close()
+        print("%s: %s" % (Path(f).name, "ok, " + " ".join(x.split("\n")[-4:]).strip() if c == 0 else "FAILED\n" + x[-6000:]), flush=True)
+        bad = bad or c
 sys.exit(bad)

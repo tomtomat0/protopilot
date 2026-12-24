@@ -20,12 +20,12 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y lua5.4 luajit
       - name: Program and import
         run: |
-          cd suite/app && for t in suite replay land window; do python3 -W ignore tests/test_$t.py; done && node tests/test_page.mjs
-          cd ../../importer && python3 -W ignore -m unittest discover -s tests -p "test_*.py"
+          ls suite/app/tests/test_{suite,replay,land,window}.py importer/tests/test_*.py | xargs -P 4 -I{} sh -c 'timeout 600 python3 -W ignore {} > /tmp/$(basename {}).log 2>&1 && echo "ok {}" || { cat /tmp/$(basename {}).log; echo "FAILED {}"; exit 1; }'
+          node suite/app/tests/test_page.mjs
       - name: Hovering craft
         run: cd suite/hover && J=4 ./test.sh && ./zone.sh && luajit uitest.lua && luajit uizone.lua && luajit power.lua && luajit calm.lua
       - name: Planes (a selection)
-        run: for t in zone engall fdslow fdstep; do python3 tools/sim/regress.py src/fms.lua src/mcdu.lua $t; done
+        run: printf "%s\n" zone engall fdslow fdstep | xargs -P 4 -I{} python3 tools/sim/regress.py src/fms.lua src/mcdu.lua {}
   exe:
     strategy:
       fail-fast: false

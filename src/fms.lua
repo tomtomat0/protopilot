@@ -1763,7 +1763,7 @@ FR.WORDS = {
   { "^POWER IS FADING: LANDING AT (.+)", 3, "THE ENGINES GET WEAKER: LANDING AT %1", function() return FR.fd and FR.fd.on end }, { "^POWER IS FADING: LANDING IN", 3, "THE ENGINES GET WEAKER: LANDING IN THE FIELD AHEAD", function() return FR.fd and FR.fd.on end },
   { "^POWER IS FADING", 3, "THE ENGINES GET WEAKER: LAND SOON", function() return FR.fd and FR.fd.on end },
   { "^FUEL LOW: LANDING AT (.+)", 3, "FUEL LOW: LANDING AT %1", function() return FR.fuel.low end },
-  { "^LANDED IN THE FIELD", 2, "LANDED IN THE FIELD: FILL THE TANKS FIRST" },
+  { "^LANDED IN THE FIELD: CHECK", 2, "LANDED IN THE FIELD: THE ENGINES GOT WEAKER, FIND OUT WHY" }, { "^LANDED IN THE FIELD", 2, "LANDED IN THE FIELD: FILL THE TANKS FIRST" },
   { "^NO FUEL FOR A RUNWAY", 3, "TOO LITTLE FUEL: LANDING IN THE FIELD AHEAD", function() return PLAN.dest == "FIELD" end },
   { "^FUEL LOW: (%d+)", 3, "FUEL FOR ONLY %1 MINUTES: LAND SOON", function() return FR.fuel.low end },
   { "^FUEL MAY NOT REACH (.+)", 2, "THE FUEL MAY NOT REACH %1" },
@@ -6268,7 +6268,7 @@ local function control()
       setBrake(1); setSteer(0)
       -- "ARRIVED" only after a landing; a rejected takeoff or a controls check keeps its own last message
       local fld = PLAN.dest == "FIELD"      -- no place to stay at: the destination of before counts again, the further landings do not
-      if M.roMsg then msg(M.roMsg) elseif M.arr then msg(fld and "LANDED IN THE FIELD: FILL THE TANKS" or "ARRIVED " .. (PLAN.dest or "")); pcall(FR.tripEnd)
+      if M.roMsg then msg(M.roMsg) elseif M.arr then msg(fld and (FR.fdL and "LANDED IN THE FIELD: CHECK THE ENGINES" or "LANDED IN THE FIELD: FILL THE TANKS") or "ARRIVED " .. (PLAN.dest or "")); pcall(FR.tripEnd)
         if FR.deadN == 0 then FR.stKeep() end      -- it flew and landed with every engine: this is how the plane is when it is right
       end
       if fld then PLAN.dest = FR.fldDest; AIRPORTS.FIELD = nil; FR.lgRun, FR.lgNo, FR.lgAuto = nil, nil, nil else pcall(FR.legArr, M.arr and not M.roMsg) end
@@ -7635,7 +7635,7 @@ end
 -- the runway that is reached soonest, and if none is reached in time, the field ahead while there is still thrust for a landing. A lasting drop alone is no reason: it flies on with that
 function FR.fadeTick()
   if M.phase ~= "AIR" and M.phase ~= "TAKEOFF" or FR.deadN > 0 or FR.prop then if M.phase == "PARKED" or FR.deadN > 0 then FR.fd = nil end; return end
-  local k, w = 0, 0; for i, e in ipairs(ENG) do local lv = thrOut[i] or 0; if not e.getDisplayedThrustKN or lv < 4 then return end
+  if M.phase == "TAKEOFF" then FR.fdL = nil end; local k, w = 0, 0; for i, e in ipairs(ENG) do local lv = thrOut[i] or 0; if not e.getDisplayedThrustKN or lv < 4 then return end
     local ok, v = pcall(e.getDisplayedThrustKN); if not ok or type(v) ~= "number" then return end; k, w = k + abs(v), w + lv / 15 end
   if w == 0 then return end; k = k / w; local f = FR.fd or { L = {}, top = 0, U = { burn = 1, tot = 1, why = "POWER IS FADING" } }; FR.fd = f; local full = w > 0.93 * #ENG
   f.P = f.P and f.P + (k - f.P) * (full and 0.6 or 0.25) or k; if full or f.top == 0 then f.top = max(f.top, f.P) end      -- (at part power the engines show up to an eighth more or less than their setting)
@@ -7646,7 +7646,7 @@ function FR.fadeTick()
   if f.P < (full and 0.92 or 0.8) * f.top and r > 0.002 * f.top and lo > 0.5 * r then f.r = r elseif not f.on or lo < 0.15 * r or r < 0.001 * f.top then f.r = nil end
   if not f.r then f.U.fld = nil; return end
   f.U.endur = max(f.P / f.top - 0.97 * FR.need(CFG.Vapp), 0) / (f.r / f.top); if not M.ap or M.gaT then return end      -- (so long there is thrust for an approach)
-  if FR.fieldTick(f.U) then return end
+  if FR.fieldTick(f.U) then FR.fdL = true; return end
   if not f.on then f.on = true; local id, d = FR.pick(); local far = PLAN.dest and M.lat == "LNAV" and (NAV.dtg or 0)
     if M.auto and id and not (id == PLAN.dest and far and far < d + 1500) and (not far or FR.timeTo(far) > 0.5 * f.U.endur) then FR.cmd("divert " .. id); msg("POWER IS FADING: LANDING AT " .. id) else msg("POWER IS FADING: LAND SOON") end end
 end

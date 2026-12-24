@@ -22,7 +22,7 @@ REAL = Path(os.environ.get("PP_LAND") or "/nowhere")
 
 
 def snap(d):
-    return {str(p.relative_to(d)): (p.stat().st_mtime_ns, p.read_bytes()) for p in Path(d).rglob("*") if p.is_file()}
+    return {p.relative_to(d).as_posix(): (p.stat().st_mtime_ns, p.read_bytes()) for p in Path(d).rglob("*") if p.is_file()}
 
 
 class Flat(made.Land):
