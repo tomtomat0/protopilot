@@ -36,6 +36,7 @@ def collect():
             if p.is_file() and p.suffix in kinds and not {"__pycache__", "tests", "craft"} & set(r.parts) and not any(re.match(s, p.name) for s in skip):
                 F[to + r.as_posix()] = p
     F["Guide.md"] = ROOT / "MCDU-GUIDE.md"
+    F["LICENSE.txt"] = ROOT / "LICENSE"
     tree(HERE / "ppsuite", "ppsuite/", (".py", ".lua", ".gz"))
     tree(HERE / "web", "web/", (".html", ".css", ".js", ".svg"))
     tree(ROOT / "importer" / "ppimport", "engine/ppimport/", (".py", ".html", ".css", ".js", ".lua", ".json", ".class", ".java"))

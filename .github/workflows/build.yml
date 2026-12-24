@@ -72,5 +72,5 @@ jobs:
       - uses: actions/download-artifact@v8
         with: {path: dist, merge-multiple: true}
       - run: python3 suite/app/make_package.py out && mv out/Protopilot-*.zip dist/ && ls -l dist
-      - run: gh release create "$GITHUB_REF_NAME" dist/* --draft --title "Protopilot ${GITHUB_REF_NAME#v}" --notes "Windows - Protopilot.exe. Linux - Protopilot-linux.tar.gz. Everything else (needs Python 3.9 or newer) - the zip."
+      - run: gh release upload "$GITHUB_REF_NAME" dist/* --clobber 2>/dev/null || gh release create "$GITHUB_REF_NAME" dist/* --draft --title "Protopilot ${GITHUB_REF_NAME#v}" --notes "Windows - Protopilot.exe. Linux - Protopilot-linux.tar.gz. Everything else (needs Python 3.9 or newer) - the zip."
         env: {GH_TOKEN: "${{ github.token }}"}

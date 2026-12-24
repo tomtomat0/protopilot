@@ -56,3 +56,4 @@ The button at the top shows the real hills of your worlds and servers, so that y
 - **No window opens?** Start it from a terminal: `python3 protopilot_app.py --tab` (Windows: `py protopilot_app.py --tab`). It then opens as a tab of your browser.
 - Light or dark: the round button at the top right.
 - Corrections, flights and backups are kept in `%LOCALAPPDATA%\Protopilot` (Windows), `~/Library/Application Support/Protopilot` (Mac) or `~/.local/share/protopilot` (Linux).
+- Protopilot is free software under the MIT licence: `LICENSE.txt`.
