@@ -1,0 +1,106 @@
+{
+  act = {
+    {
+      ctl = { call = "setPower", hi = 15, lo = 0, per = "thruster_0" },
+      dir = { f = 1, r = 0, u = 0 },
+      id = "left",
+      max = 9600,
+      min = 0,
+      pexp = 0,
+      pos = { f = -12, r = -11, u = -4 },
+      spool = 0.5,
+      steps = 15,
+      tau = 0.08,
+      tq = 0,
+      type = "createpropulsion:thruster",
+      vdep = 0
+    },
+    {
+      ctl = { call = "setPower", hi = 15, lo = 0, per = "thruster_1" },
+      dir = { f = 1, r = 0, u = 0 },
+      id = "right",
+      max = 9600,
+      min = 0,
+      pexp = 0,
+      pos = { f = -12, r = 11, u = -4 },
+      spool = 0.5,
+      steps = 15,
+      tau = 0.08,
+      tq = 0,
+      type = "createpropulsion:thruster",
+      vdep = 0
+    },
+    {
+      ctl = { call = "setPower", hi = 15, lo = 0, per = "thruster_2" },
+      dir = { f = -1, r = 0, u = 0 },
+      id = "revL",
+      max = 4800,
+      min = 0,
+      pexp = 0,
+      pos = { f = -10, r = -11, u = -4 },
+      spool = 0.5,
+      steps = 15,
+      tau = 0.08,
+      tq = 0,
+      type = "createpropulsion:thruster",
+      vdep = 0
+    },
+    {
+      ctl = { call = "setPower", hi = 15, lo = 0, per = "thruster_3" },
+      dir = { f = -1, r = 0, u = 0 },
+      id = "revR",
+      max = 4800,
+      min = 0,
+      pexp = 0,
+      pos = { f = -10, r = 11, u = -4 },
+      spool = 0.5,
+      steps = 15,
+      tau = 0.08,
+      tq = 0,
+      type = "createpropulsion:thruster",
+      vdep = 0
+    }
+  },
+  com = { x = 100, y = 70, z = 100 },
+  drag = { f = 1074.81, r = 1074.81, u = 1074.81 },
+  format = 1,
+  forward = "north",
+  gear = 9,
+  inertia = { pitch = 2.07256e+06, roll = 642289, yaw = 2.02126e+06 },
+  kind = "airship",
+  lift = {
+    burn = {
+      {
+        cap = 1,
+        ctl = { hi = 15, lo = 0, per = "redstone_relay_0", side = "top", unit = "redstone" },
+        id = "b1",
+        max = 29700,
+        pexp = 1,
+        pos = { f = 9, r = 0, u = 8 },
+        steps = 15
+      },
+      {
+        cap = 1,
+        ctl = { hi = 15, lo = 0, per = "redstone_relay_1", side = "top", unit = "redstone" },
+        id = "b2",
+        max = 29700,
+        pexp = 1,
+        pos = { f = -9, r = 0, u = 8 },
+        steps = 15
+      },
+      {
+        cap = 1,
+        ctl = { hi = 15, lo = 0, per = "redstone_relay_2", side = "top", unit = "redstone" },
+        id = "b3",
+        max = 29700,
+        pexp = 1,
+        pos = { f = 0, r = 0, u = 8 },
+        steps = 15
+      }
+    },
+    pos = { f = 0, r = 0, u = 8 }
+  },
+  mass = 6100,
+  name = "BIG AIRSHIP",
+  size = { height = 26, length = 58, span = 24 }
+}

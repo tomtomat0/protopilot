@@ -1,0 +1,736 @@
+{
+ "aeronautics:propeller_bearing": {
+  "kind": "propeller",
+  "name": "Propeller bearing with sail blades",
+  "force": {
+   "formula": "F = sails^1.5 * rpm * 0.2 * clamp(1 - v/a, 0, 1) * p   [a = sqrt(sails)*|rpm|*0.05 blocks/s; v = hub speed in thrust direction; p = air pressure at the hub]",
+   "constants": {
+    "propellerBearingThrust": 0.2,
+    "propellerBearingAirflow": 0.05,
+    "sailExp": 1.5
+   },
+   "pexp": 1,
+   "vdep": "4*sails*p per block/s (independent of rpm); zero thrust at v = a"
+  },
+  "torque": "no reaction torque and no gyroscopic torque: only a point force at the hub block (no other force code in the class)",
+  "tau": {
+   "law": "each tick rpm += (shaft - rpm)*0.4/sqrt(sails)",
+   "s_9_sails": 0.35,
+   "s_25_sails": 0.6
+  },
+  "control": {
+   "how": "shaft rpm, set with a Create Rotation Speed Controller (one per motor group) or slowed with an analog transmission",
+   "per": "Create_RotationSpeedController",
+   "call": "setTargetSpeed(rpm)",
+   "lo": -256,
+   "hi": 256,
+   "unit": "rpm",
+   "mainThread": true,
+   "alternative": "redstone 0..15 into simulated:analog_transmission (15 steps, cannot reverse)"
+  },
+  "stress": "max(sails,2) * 2.0 su per rpm (config stressValues.impact.propeller_bearing = 2.0)",
+  "mass": 1.0,
+  "source": "PropellerBearingBlockEntity#getThrust,getAirflow,updateRotationSpeed,findSails; sable BlockEntityPropeller#getScaledThrust,getAirflowScaling; BlockEntitySubLevelPropellerActor#applyForces",
+  "certain": true,
+  "notes": "Blades = blocks in tag create:windmill_sails (sail frame, sails, wool, symmetric sails), each counts 1 at any radius. force line = block FACING; sign = sign(FACING positive axis) * shaft rpm sign * (scroll option 'thrust direction' flips it). Force = -facing*T*eff*p with T = sails^1.5*0.2*that signed rpm. Check once in game and set inv. Contraption blade mass in the craft's mass: not checked."
+ },
+ "aeronautics:gyroscopic_propeller_bearing": {
+  "kind": "propeller",
+  "name": "Gyroscopic propeller bearing (keeps its thrust pointing up)",
+  "force": {
+   "formula": "F = sails^1.5 * rpm * 0.2 * clamp(1 - v/a, 0, 1) * p   [a = sqrt(sails)*|rpm|*0.05 blocks/s; v = hub speed in thrust direction; p = air pressure at the hub]",
+   "constants": {
+    "propellerBearingThrust": 0.2,
+    "propellerBearingAirflow": 0.05,
+    "sailExp": 1.5
+   },
+   "pexp": 1,
+   "vdep": "4*sails*p per block/s (independent of rpm); zero thrust at v = a"
+  },
+  "torque": "no reaction torque and no gyroscopic torque: only a point force at the hub block (no other force code in the class). The thrust vector tilts toward world up (opposite gravity) within a 12 deg cone around FACING, at up to 0.05 (unit vector) per tick = about 57 deg/s.",
+  "tau": {
+   "law": "same spin-up as propeller_bearing",
+   "tilt_cone_deg": 12,
+   "tilt_rate_deg_s": 57
+  },
+  "control": {
+   "how": "shaft rpm as propeller_bearing; any redstone signal on the bearing locks the tilt to FACING (no self levelling)",
+   "per": "Create_RotationSpeedController",
+   "call": "setTargetSpeed(rpm)",
+   "lo": -256,
+   "hi": 256,
+   "unit": "rpm",
+   "mainThread": true,
+   "tilt_lock": "redstone on/off (computer side or redstone_relay.setOutput)"
+  },
+  "stress": "max(sails,2) * 2.0 su per rpm",
+  "mass": 1.0,
+  "source": "GyroscopicPropellerBearingBlockEntity#updateTilt,setTilt,sable$physicsTick,updateSignal",
+  "certain": true,
+  "notes": "Tilt cannot be commanded: no analog cyclic and no peripheral. Only sensible facing up."
+ },
+ "aeronautics:andesite_propeller": {
+  "kind": "propeller",
+  "name": "Andesite propeller (single block)",
+  "force": {
+   "formula": "F = rpm * 1.0 * clamp(1 - v/a, 0, 1) * p   [a = 0.1*|rpm| blocks/s]",
+   "constants": {
+    "thrust": 1.0,
+    "airflow": 0.1
+   },
+   "pexp": 1,
+   "vdep": "10*p per block/s (independent of rpm); zero thrust at v = a"
+  },
+  "torque": "no reaction torque and no gyroscopic torque: only a point force at the hub block (no other force code in the class)",
+  "tau": {
+   "law": "each tick rpm += (shaft - rpm)*0.15",
+   "s": 0.31
+  },
+  "control": {
+   "how": "shaft rpm, set with a Create Rotation Speed Controller (one per motor group) or slowed with an analog transmission",
+   "per": "Create_RotationSpeedController",
+   "call": "setTargetSpeed(rpm)",
+   "lo": -256,
+   "hi": 256,
+   "unit": "rpm",
+   "mainThread": true,
+   "alternative": "redstone 0..15 into simulated:analog_transmission (15 steps, cannot reverse)"
+  },
+  "stress": "4 su per rpm",
+  "mass": 1.0,
+  "source": "BasePropellerBlockEntity#getThrust,getAirflow,updateRotationSpeed",
+  "certain": true,
+  "notes": "Force along FACING axis; sign from shaft direction and the REVERSED block state. Good small thruster for yaw/pitch/roll, any direction."
+ },
+ "aeronautics:wooden_propeller": {
+  "kind": "propeller",
+  "name": "Wooden propeller (single block)",
+  "force": {
+   "formula": "F = rpm * 1.0 * clamp(1 - v/a, 0, 1) * p   [a = 0.1*|rpm| blocks/s]",
+   "constants": {
+    "thrust": 1.0,
+    "airflow": 0.1
+   },
+   "pexp": 1,
+   "vdep": "10*p per block/s (independent of rpm); zero thrust at v = a"
+  },
+  "torque": "no reaction torque and no gyroscopic torque: only a point force at the hub block (no other force code in the class)",
+  "tau": {
+   "law": "each tick rpm += (shaft - rpm)*0.15",
+   "s": 0.31
+  },
+  "control": {
+   "how": "shaft rpm, set with a Create Rotation Speed Controller (one per motor group) or slowed with an analog transmission",
+   "per": "Create_RotationSpeedController",
+   "call": "setTargetSpeed(rpm)",
+   "lo": -256,
+   "hi": 256,
+   "unit": "rpm",
+   "mainThread": true,
+   "alternative": "redstone 0..15 into simulated:analog_transmission (15 steps, cannot reverse)"
+  },
+  "stress": "4 su per rpm",
+  "mass": 1.0,
+  "source": "BasePropellerBlockEntity#getThrust,getAirflow,updateRotationSpeed",
+  "certain": true,
+  "notes": "Force along FACING axis; sign from shaft direction and the REVERSED block state. Good small thruster for yaw/pitch/roll, any direction."
+ },
+ "aeronautics:smart_propeller": {
+  "kind": "propeller",
+  "name": "Smart propeller (self-levelling single block)",
+  "force": {
+   "formula": "F = rpm * 1.0 * clamp(1 - v/a, 0, 1) * p   [a = 0.1*|rpm| blocks/s]",
+   "constants": {
+    "thrust": 1.0,
+    "airflow": 0.1
+   },
+   "pexp": 1,
+   "vdep": "10*p per block/s (independent of rpm); zero thrust at v = a"
+  },
+  "torque": "no reaction torque and no gyroscopic torque: only a point force at the hub block (no other force code in the class). Hinge about one horizontal axis keeps thrust up, clamped to +-45 deg, follows within a tick.",
+  "tau": {
+   "s": 0.31
+  },
+  "control": {
+   "how": "shaft rpm, set with a Create Rotation Speed Controller (one per motor group) or slowed with an analog transmission",
+   "per": "Create_RotationSpeedController",
+   "call": "setTargetSpeed(rpm)",
+   "lo": -256,
+   "hi": 256,
+   "unit": "rpm",
+   "mainThread": true,
+   "alternative": "redstone 0..15 into simulated:analog_transmission (15 steps, cannot reverse)"
+  },
+  "stress": "4 su per rpm",
+  "mass": 1.0,
+  "source": "SmartPropellerBlockEntity#getHingeAngle,setThrustDirection,sable$physicsTick",
+  "certain": true,
+  "notes": "Tilt is automatic (world up projected on its hinge plane); it cannot be commanded. Block states axis=x|z (the hinge), ceiling, reversed; the shaft comes from below (ceiling=true: from above). It levels around ONE axis only. On a ceiling it is mirrored."
+ },
+ "aeronautics:adjustable_burner": {
+  "kind": "burner",
+  "name": "Adjustable (hot air) burner",
+  "force": {
+   "formula": "output = scrolled value (max 500) * signal/15 m3; balloon force = 11 * gas * 1.5 * p, straight up (lifts 1.5*p mass units per m3)",
+   "constants": {
+    "strength": 1.5,
+    "g": 11,
+    "fillingTime_ticks": 180,
+    "emptyingTime_ticks": 180
+   },
+   "pexp": 1,
+   "vdep": "none; balloon drag comes from the envelope"
+  },
+  "torque": "lift acts at the middle of the balloon's air blocks (slightly shifted by the pressure gradient); no own torque",
+  "tau": {
+   "law": "each tick d = min(sum outputs, capacity) - gas; gas += d/180 * (1 + 5/(1+3*(d/(0.05*capacity))^2))",
+   "far_from_target_s": 9.0,
+   "near_target_s": 1.5
+  },
+  "control": {
+   "how": "analog redstone 0..15 into the burner",
+   "per": "redstone_relay (or a computer side)",
+   "call": "setAnalogOutput(side, n)",
+   "lo": 0,
+   "hi": 15,
+   "unit": "redstone",
+   "mainThread": false
+  },
+  "stress": "none; no fuel found in the class",
+  "mass": 1.0,
+  "source": "HotAirBurnerBlockEntity#getGasOutput,updateSignal; ServerBalloon#updateGasAmounts,applyForces; DefaultLiftingGas",
+  "certain": true,
+  "notes": "Must sit under a closed envelope (ray up to 80 blocks). 15 steps of 33 m3 (50 mass units at p=1) on a 500 burner: scroll one burner down for fine trim."
+ },
+ "aeronautics:steam_vent": {
+  "kind": "burner",
+  "name": "Steam vent",
+  "force": {
+   "formula": "output = scrolled value (max 5000) * boiler efficiency 0..1 * signal/15 m3; balloon force = 11 * gas * 1.5 * p, straight up (lifts 1.5*p mass units per m3)",
+   "constants": {
+    "strength": 1.5,
+    "g": 11,
+    "fillingTime_ticks": 180,
+    "emptyingTime_ticks": 180
+   },
+   "pexp": 1,
+   "vdep": "none; balloon drag comes from the envelope"
+  },
+  "torque": "lift acts at the middle of the balloon's air blocks (slightly shifted by the pressure gradient); no own torque",
+  "tau": {
+   "law": "each tick d = min(sum outputs, capacity) - gas; gas += d/180 * (1 + 5/(1+3*(d/(0.05*capacity))^2))",
+   "far_from_target_s": 9.0,
+   "near_target_s": 1.5
+  },
+  "control": {
+   "how": "analog redstone 0..15 into any vent on the boiler tank; vents on the same tank share the strongest signal",
+   "per": "redstone_relay (or a computer side)",
+   "call": "setAnalogOutput(side, n)",
+   "lo": 0,
+   "hi": 15,
+   "unit": "redstone",
+   "mainThread": false
+  },
+  "stress": "uses boiler steam like a steam engine (no su)",
+  "mass": 1.0,
+  "source": "SteamVentBlockEntity#getGasOutput,signalSync; BoilerDataMixin; SteamLiftingGas",
+  "certain": true,
+  "notes": "Needs a working Create boiler (water + heat) on board."
+ },
+ "aeronautics:white_envelope": {
+  "kind": "envelope",
+  "name": "Envelope block",
+  "force": {
+   "formula": "drag = -0.33 * airtight_blocks * p * v (all axes)",
+   "constants": {
+    "floating_scale": 0.33,
+    "friction": 1.0
+   },
+   "pexp": 1,
+   "vdep": "0.33*p per block"
+  },
+  "torque": "drag torque about its cluster",
+  "tau": null,
+  "control": null,
+  "stress": "none",
+  "mass": 0.25,
+  "source": "data aeronautics/physics_block_properties/balloon_drag.json, floating_materials/simple_drag.json; sable FloatingBlockController#applyFriction",
+  "certain": true,
+  "notes": "Airtight balloon skin (all 16 colours, also *_encased_shaft; wool is airtight too). Gives air damping: each block drags 0.33*p per block/s in every direction."
+ },
+ "aeronautics:levitite": {
+  "kind": "levitite",
+  "name": "Levitite (also pearlescent_levitite)",
+  "force": {
+   "formula": "lift = 110 force (10 mass units) per block, straight up (confirmed in the game), capped so it can at most cancel gravity; damping per block per block/s: vertical 11*(0.1 + 2*w), horizontal 11*(0.05 + 1.5*w), w ~ exp(-v^2/6)",
+   "constants": {
+    "lift_strength": 10,
+    "transition_speed": 3,
+    "slow_vertical": 2,
+    "fast_vertical": 0.1,
+    "slow_horizontal": 1.5,
+    "fast_horizontal": 0.05
+   },
+   "pexp": 0,
+   "vdep": "strong damping at low speed"
+  },
+  "torque": "cap scales force and torque together",
+  "tau": null,
+  "control": {
+   "how": "none (passive, not switchable)",
+   "per": null,
+   "call": null,
+   "lo": null,
+   "hi": null,
+   "unit": null,
+   "mainThread": null
+  },
+  "stress": "none",
+  "mass": 1.0,
+  "source": "data floating_materials/levitite.json; sable FloatingBlockController#applyLift,applyFriction",
+  "certain": true,
+  "notes": "No pressure scaling. 1 block (mass 1, weight 11) lifts 10, so it never floats alone. The shape of w was read from a matrix expression: factor uncertain (+-)."
+ },
+ "create:white_sail": {
+  "kind": "wing",
+  "name": "Sail (all colours)",
+  "force": {
+   "formula": "lift = 0.475*p*|v| along the sail's FACING; drag = -0.75*p*(v.n)*n - 0.0689*p*v",
+   "constants": {
+    "lift": 0.475,
+    "parallelDrag": 0.75,
+    "directionlessDrag": 0.068882026
+   },
+   "pexp": 1,
+   "vdep": "linear in speed"
+  },
+  "torque": "force at block position",
+  "tau": null,
+  "control": {
+   "how": "none (passive); angle only by moving the structure",
+   "per": null,
+   "call": null,
+   "lo": null,
+   "hi": null,
+   "unit": null,
+   "mainThread": null
+  },
+  "stress": "none",
+  "mass": 0.25,
+  "source": "sable SailBlockMixin; BlockSubLevelLiftProvider#sable$contributeLiftAndDrag. v = velocity of the sail block; p = pressure there. Force applied at the block, so it makes torque about the centre of mass. Sails on a propeller contraption give no lift.",
+  "certain": true,
+  "notes": "Lift does not depend on angle of attack; the angle part is the normal drag term."
+ },
+ "create:sail_frame": {
+  "kind": "wing",
+  "name": "Sail frame",
+  "force": {
+   "formula": "lift = 0.475*p*|v| along the sail's FACING; drag = -0.75*p*(v.n)*n - 0.0689*p*v",
+   "constants": {
+    "lift": 0.475,
+    "parallelDrag": 0.75,
+    "directionlessDrag": 0.068882026
+   },
+   "pexp": 1,
+   "vdep": "linear in speed"
+  },
+  "torque": "force at block position",
+  "tau": null,
+  "control": {
+   "how": "none (passive); angle only by moving the structure",
+   "per": null,
+   "call": null,
+   "lo": null,
+   "hi": null,
+   "unit": null,
+   "mainThread": null
+  },
+  "stress": "none",
+  "mass": 0.25,
+  "source": "sable SailBlockMixin; BlockSubLevelLiftProvider#sable$contributeLiftAndDrag. v = velocity of the sail block; p = pressure there. Force applied at the block, so it makes torque about the centre of mass. Sails on a propeller contraption give no lift.",
+  "certain": true,
+  "notes": "Lift does not depend on angle of attack; the angle part is the normal drag term."
+ },
+ "simulated:white_symmetric_sail": {
+  "kind": "wing",
+  "name": "Symmetric sail (all 16 colours)",
+  "force": {
+   "formula": "lift = 0; drag = -1.75*p*(v.n)*n - 0.0689*p*v",
+   "constants": {
+    "lift": 0,
+    "parallelDrag": 1.75,
+    "directionlessDrag": 0.068882026
+   },
+   "pexp": 1,
+   "vdep": "linear in speed"
+  },
+  "torque": "force at block position",
+  "tau": null,
+  "control": {
+   "how": "none (passive)",
+   "per": null,
+   "call": null,
+   "lo": null,
+   "hi": null,
+   "unit": null,
+   "mainThread": null
+  },
+  "stress": "none",
+  "mass": 0.25,
+  "source": "simulated SymmetricSailBlock#sable$getLiftScalar,getParallelDragScalar; BlockSubLevelLiftProvider#sable$contributeLiftAndDrag. v = velocity of the sail block; p = pressure there. Force applied at the block, so it makes torque about the centre of mass. Sails on a propeller contraption give no lift.",
+  "certain": true,
+  "notes": "Fins and damping surfaces."
+ },
+ "create:rotation_speed_controller": {
+  "kind": "actuator",
+  "name": "Rotation Speed Controller",
+  "force": null,
+  "torque": "none",
+  "tau": 0.05,
+  "control": {
+   "how": "CC peripheral",
+   "per": "Create_RotationSpeedController",
+   "call": "setTargetSpeed(rpm); getTargetSpeed()",
+   "lo": -256,
+   "hi": 256,
+   "unit": "rpm",
+   "mainThread": true,
+   "getter_mainThread": false
+  },
+  "stress": "passes the network's stress",
+  "mass": 1.0,
+  "source": "create SpeedControllerPeripheral",
+  "certain": true,
+  "notes": "setTargetSpeed costs one tick: run several with parallel.waitForAll. Stopping, starting or reversing adds 5 to Create's flicker score (decays 1/tick, break above 128): put a deadband around 0."
+ },
+ "simulated:analog_transmission": {
+  "kind": "actuator",
+  "name": "Analog transmission",
+  "force": {
+   "formula": "speed factor (shaft to cog) = 1 if signal 0, else 1-(signal+1)/16 ; 0 at 15; the other way round it is divided",
+   "constants": {},
+   "pexp": null,
+   "vdep": null
+  },
+  "torque": "none",
+  "tau": 0.05,
+  "control": {
+   "how": "redstone 0..15",
+   "per": "redstone_relay",
+   "call": "setAnalogOutput(side, n)",
+   "lo": 0,
+   "hi": 15,
+   "unit": "redstone",
+   "mainThread": false
+  },
+  "stress": "none",
+  "mass": 1.0,
+  "source": "AnalogTransmissionBlockEntity#getRotationModifier,propagateRotationTo,tick",
+  "certain": true,
+  "notes": "Inverted: more signal = slower. Cheap throttle without main-thread calls. Which side is input: check in game."
+ },
+ "computercraft:redstone_relay": {
+  "kind": "actuator",
+  "name": "Redstone Relay",
+  "force": null,
+  "torque": "none",
+  "tau": null,
+  "control": {
+   "how": "CC peripheral",
+   "per": "redstone_relay",
+   "call": "setAnalogOutput(side, n); setOutput(side, b); getAnalogInput(side)",
+   "lo": 0,
+   "hi": 15,
+   "unit": "redstone",
+   "mainThread": false
+  },
+  "stress": "none",
+  "mass": 1.0,
+  "source": "cc-tweaked standard API (not re-read from the jar)",
+  "certain": false,
+  "notes": ""
+ },
+ "simulated:swivel_bearing": {
+  "kind": "actuator",
+  "name": "Swivel bearing (tilt a rotor or thruster)",
+  "force": {
+   "formula": "target angle += shaft_rpm*0.3 deg per tick (cog speed clamped to +-96 rpm); joint motor stiffness 1600, damping 40 (times inertia factor)",
+   "constants": {},
+   "pexp": null,
+   "vdep": null
+  },
+  "torque": "real joint: the reaction goes into the airframe",
+  "tau": "angle integrates the shaft; motor follows stiffly",
+  "control": {
+   "how": "shaft rpm into its cogwheel (speed controller); redstone locks/unlocks depending on the scroll setting (default 'locked by default': signal unlocks; 'unlocked by default': signal locks)",
+   "per": "swivel_bearing",
+   "call": "getTargetAngle() (read only, degrees)",
+   "lo": -96,
+   "hi": 96,
+   "unit": "rpm",
+   "mainThread": false
+  },
+  "stress": "4 su per rpm (config)",
+  "mass": 1.0,
+  "source": "SwivelBearingBlockEntity#tick,limitCogSpeed,updateServoCoefficients,LockingSetting#shouldLock; SwivelBearingPeripheral",
+  "certain": false,
+  "notes": "The only commandable tilt: helicopter cyclic or VTOL nacelle. The swivelled part is a separate sub-level. Carrying shaft power across the joint: not verified."
+ },
+ "simulated:portable_engine": {
+  "kind": "power",
+  "name": "Portable engine (all 16 colours)",
+  "force": null,
+  "torque": "none",
+  "tau": null,
+  "control": {
+   "how": "fuel item; no peripheral",
+   "per": null,
+   "call": null,
+   "lo": null,
+   "hi": null,
+   "unit": null,
+   "mainThread": null
+  },
+  "stress": "capacity 64 su/rpm at 32 rpm (2048 su); superheated 64 rpm (4096 su)",
+  "mass": 1.0,
+  "source": "PortableEngineBlockEntity#getGeneratedSpeed; simulated-server.toml capacity 64",
+  "certain": false,
+  "notes": "Capacity taken from config, speed 32 from the class; superheated doubles speed."
+ },
+ "simulated:torsion_spring": {
+  "kind": "actuator",
+  "name": "Torsion spring",
+  "force": null,
+  "torque": "none",
+  "tau": null,
+  "control": {
+   "how": "CC peripheral",
+   "per": "torsion_spring",
+   "call": "setLimit(deg); getAngle(); getLimit(); isRunning()",
+   "lo": null,
+   "hi": null,
+   "unit": "deg",
+   "mainThread": false
+  },
+  "stress": "16 su/rpm impact, 8 capacity (config)",
+  "mass": 1.0,
+  "source": "TorsionSpringPeripheral",
+  "certain": true,
+  "notes": "setLimit only works while the spring is static."
+ },
+ "simulated:docking_connector": {
+  "kind": "dock",
+  "name": "Docking connector",
+  "force": {
+   "formula": "magnetic constraint, strength 1000, acceleration clamp 500 (config)",
+   "constants": {},
+   "pexp": null,
+   "vdep": null
+  },
+  "torque": "none",
+  "tau": null,
+  "control": {
+   "how": "redstone extends it",
+   "per": "docking_connector",
+   "call": "getConnectedName()",
+   "lo": null,
+   "hi": null,
+   "unit": null,
+   "mainThread": false
+  },
+  "stress": "none",
+  "mass": 1.0,
+  "source": "DockingConnectorPeripheral; simulated-server.toml",
+  "certain": false,
+  "notes": "Also carries a CC wired network and FE between docked craft (class names; not tested)."
+ },
+ "simulated:altitude_sensor": {
+  "kind": "sensor",
+  "name": "Altitude sensor",
+  "force": null,
+  "torque": "none",
+  "tau": 0.05,
+  "control": {
+   "how": "CC peripheral; redstone: round(15*clamp((h-low)/(high-low))) with h = Y mapped to 0..1 over build height; low/high set on the block",
+   "per": "altitude_sensor",
+   "call": "getHeight() -> world Y; getAirPressure()",
+   "lo": null,
+   "hi": null,
+   "unit": null,
+   "mainThread": false
+  },
+  "stress": "none",
+  "mass": 1.0,
+  "source": "AltitudeSensorBlockEntity; AltitudeSensorPeripheral",
+  "certain": true,
+  "notes": ""
+ },
+ "simulated:velocity_sensor": {
+  "kind": "sensor",
+  "name": "Velocity sensor",
+  "force": null,
+  "torque": "none",
+  "tau": 0.05,
+  "control": {
+   "how": "CC peripheral; redstone: min(15, |v|/maxSpeed*15), maxSpeed scrolled; direction in block state",
+   "per": "velocity_sensor",
+   "call": "getVelocity() -> blocks/s along its axis, signed",
+   "lo": null,
+   "hi": null,
+   "unit": null,
+   "mainThread": false
+  },
+  "stress": "none",
+  "mass": 1.0,
+  "source": "VelocitySensorBlockEntity#tick; VelocitySensorPeripheral",
+  "certain": true,
+  "notes": "0 below 0.05 blocks/s. One axis only."
+ },
+ "simulated:gimbal_sensor": {
+  "kind": "sensor",
+  "name": "Gimbal sensor",
+  "force": null,
+  "torque": "none",
+  "tau": 0.05,
+  "control": {
+   "how": "CC peripheral; redstone: per side min(15, int(14.5*angle/maxAngle + 0.5)), max angle per axis scrolled",
+   "per": "gimbal_sensor",
+   "call": "getAngles() -> {xAngle, zAngle} deg; getAnglesRad()",
+   "lo": null,
+   "hi": null,
+   "unit": null,
+   "mainThread": false
+  },
+  "stress": "none",
+  "mass": 1.0,
+  "source": "GimbalSensorBlockEntity#tick,setPower; GimbalSensorPeripheral",
+  "certain": true,
+  "notes": "Local-frame tilt: xAngle = atan2(down.z, -down.y), zAngle = atan2(down.x, -down.y): positive = +z (x) end lower. No yaw."
+ },
+ "simulated:navigation_table": {
+  "kind": "sensor",
+  "name": "Navigation table",
+  "force": null,
+  "torque": "none",
+  "tau": 0.05,
+  "control": {
+   "how": "CC peripheral; redstone: per side from the held item (compass, map...)",
+   "per": "navigation_table",
+   "call": "getRelativeAngle() deg; getRelativeAngleRad()",
+   "lo": null,
+   "hi": null,
+   "unit": null,
+   "mainThread": false
+  },
+  "stress": "none",
+  "mass": 1.0,
+  "source": "NavTableBlockEntity; NavTablePeripheral",
+  "certain": true,
+  "notes": "Bearing to the target held in it; this is the only mod heading source. Sign: check in game."
+ },
+ "simulated:optical_sensor": {
+  "kind": "sensor",
+  "name": "Optical sensor",
+  "force": null,
+  "torque": "none",
+  "tau": 0.05,
+  "control": {
+   "how": "CC peripheral; redstone: on hit",
+   "per": "optical_sensor",
+   "call": "hasHit(); getDistance(); getBlock(); getRange(); setRange(n)",
+   "lo": null,
+   "hi": null,
+   "unit": null,
+   "mainThread": false
+  },
+  "stress": "none",
+  "mass": 1.0,
+  "source": "OpticalSensorPeripheral",
+  "certain": true,
+  "notes": "Range max 15 (config): landing only. setRange is main thread, the getters are not."
+ },
+ "simulated:linked_typewriter": {
+  "kind": "sensor",
+  "name": "Linked typewriter (pilot keys)",
+  "force": null,
+  "torque": "none",
+  "tau": 0.05,
+  "control": {
+   "how": "CC peripheral; redstone: linked redstone channels",
+   "per": "linked_typewriter",
+   "call": "getPressedKeyCodes()",
+   "lo": null,
+   "hi": null,
+   "unit": null,
+   "mainThread": false
+  },
+  "stress": "none",
+  "mass": 1.0,
+  "source": "LinkedTypewriterPeripheral",
+  "certain": true,
+  "notes": "Pilot keyboard input."
+ },
+ "simulated:directional_linked_receiver": {
+  "kind": "sensor",
+  "name": "Directional link receiver",
+  "force": null,
+  "torque": "none",
+  "tau": 0.05,
+  "control": {
+   "how": "CC peripheral; redstone: link signal",
+   "per": "directional_link",
+   "call": "getClosestAngle(); getClosestAngleRad()",
+   "lo": null,
+   "hi": null,
+   "unit": null,
+   "mainThread": false
+  },
+  "stress": "none",
+  "mass": 0.25,
+  "source": "DirectionalLinkPeripheral",
+  "certain": true,
+  "notes": "Direction to a transmitter (beacon homing)."
+ },
+ "simulated:modulating_linked_receiver": {
+  "kind": "sensor",
+  "name": "Modulating link receiver",
+  "force": null,
+  "torque": "none",
+  "tau": 0.05,
+  "control": {
+   "how": "CC peripheral; redstone: link signal",
+   "per": "modulating_link",
+   "call": "getClosestDistance()",
+   "lo": null,
+   "hi": null,
+   "unit": null,
+   "mainThread": false
+  },
+  "stress": "none",
+  "mass": 0.25,
+  "source": "ModulatingLinkPeripheral",
+  "certain": true,
+  "notes": "Distance to a transmitter (DME-like)."
+ },
+ "cc_sable:sublevel": {
+  "kind": "sensor",
+  "name": "CC:Sable sublevel API (no block: any computer on the craft)",
+  "force": null,
+  "torque": "none",
+  "tau": 0.05,
+  "control": {
+   "how": "CC peripheral; redstone: none",
+   "per": "(global API)",
+   "call": "sublevel.getLogicalPose() / getLinearVelocity() / getAngularVelocity() / getMass() / getCenterOfMass() / getInertiaTensor(); aerodynamics.getAirPressure(x,y,z) / getGravity() / getUniversalDrag() / getRaw()",
+   "lo": null,
+   "hi": null,
+   "unit": null,
+   "mainThread": true
+  },
+  "stress": "none",
+  "mass": 0,
+  "source": "cc_sable SubLevelAPI, AerodynamicsAPI",
+  "certain": true,
+  "notes": "All these are main-thread calls (1 tick each): use parallel. Best source for attitude, position, speed, mass, inertia."
+ }
+}

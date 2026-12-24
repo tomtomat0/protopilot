@@ -1,0 +1,41 @@
+# Protopilot
+
+An autopilot for your own aircraft in Minecraft with Create Aeronautics, CC: Tweaked and CC: Relative Routing. For planes, helicopters, multicopters, VTOLs and airships of any size.
+
+![The desktop program: an aircraft, and a flight played back](docs/program.jpg)
+
+- **Flies the whole way by itself:** takeoff, climb, cruise, approach, landing, go-around, holding, diversions.
+- **Easy screen or full MCDU**, with a map you can drag, runways with their own glideslope and speeds, no-fly zones, and real terrain.
+- **A desktop program sets it up:** it reads your aircraft from the world or a schematic, says whether it can fly, test-flies it in a simulator, tunes the autopilot and puts it on the computer. Later it plays your flights back and says what to improve.
+
+## Start
+| | |
+|---|---|
+| **Windows** | Download `Protopilot.exe` and double-click it. Windows may warn about an unknown program: *More info*, then *Run anyway*. |
+| **Linux** | Unpack `Protopilot-linux.tar.gz` and double-click `Protopilot-linux`. |
+| **Mac, or with your own Python** | Unpack the zip and follow the `README.md` inside. |
+
+Nothing has to be installed. The first start unpacks the program, which takes a few seconds. It opens in a window of its own, drawn by a browser that is there anyway (Edge on Windows), and works only on your computer.
+
+How to fly: [the pilot guide](MCDU-GUIDE.md). How the program works, step by step: [suite/app/README.md](suite/app/README.md).
+
+## What is where
+| Folder | What |
+|---|---|
+| `src/` | The flight computer of planes (`fms.lua`), its screens (`mcdu.lua`), the setup in the game, add-ons |
+| `suite/hover/` | The autopilot of everything that hovers |
+| `suite/ground/` | Tower and pocket remote |
+| `suite/voice/` | The cockpit voice |
+| `suite/app/`, `importer/` | The desktop program, and what reads and understands an aircraft |
+| `suite/parts/` | What the engines, propellers and wings of the mods do |
+| `tools/sim/` | The simulator of planes, with some 300 test flights |
+
+## Build and test
+Python 3.9 or newer and Lua 5.4 (LuaJIT for the hover tests). Nothing else.
+```
+python3 suite/app/protopilot_app.py                                  # start the program from here
+python3 -W ignore suite/app/tests/test_suite.py                      # its tests
+suite/hover/test.sh                                                  # hovering craft
+python3 tools/sim/regress.py src/fms.lua src/mcdu.lua zone           # planes; without a name: all of them
+```
+The one-file versions are built on GitHub: *Actions > build > Run workflow*, or a tag like `v3.2`, which also makes a draft release.

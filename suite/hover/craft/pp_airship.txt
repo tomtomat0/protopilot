@@ -1,0 +1,88 @@
+{
+  act = {
+    {
+      ctl = {
+        call = "setGeneratedSpeed",
+        hi = -256,
+        lo = 256,
+        per = {
+          router = { 5, -1, -2 }
+        },
+        unit = "rpm"
+      },
+      dir = { f = 1, r = 0, u = 0 },
+      id = "engR",
+      max = 256,
+      min = -256,
+      pexp = 1,
+      pos = { f = 1, r = 4, u = 0 },
+      steps = 0,
+      tau = 0.31,
+      tq = 0,
+      type = "aeronautics:wooden_propeller",
+      unsure = true,
+      vdep = 10
+    },
+    {
+      ctl = {
+        call = "setGeneratedSpeed",
+        hi = -256,
+        lo = 256,
+        per = {
+          router = { -3, -1, -2 }
+        },
+        unit = "rpm"
+      },
+      dir = { f = 1, r = 0, u = 0 },
+      id = "engL",
+      max = 256,
+      min = -256,
+      pexp = 1,
+      pos = { f = 1, r = -4, u = 0 },
+      steps = 0,
+      tau = 0.31,
+      tq = 0,
+      type = "aeronautics:wooden_propeller",
+      unsure = true,
+      vdep = 10
+    }
+  },
+  comOffset = { f = 0, r = 0, u = 5.56 },
+  computerAt = { f = -2, r = 0, u = 1 },
+  drag = {
+    f = 77.55,
+    pos = { f = 0, r = 0, u = 7.3 },
+    r = 77.55,
+    u = 77.55
+  },
+  format = 1,
+  forward = "north",
+  gear = 7,
+  inertia = { pitch = 2253, roll = 1371, yaw = 1746 },
+  kind = "airship",
+  lift = {
+    burn = {
+      {
+        cap = 0.44,
+        ctl = {
+          hi = 15,
+          lo = 0,
+          per = {
+            router = { -1, 0, -3 }
+          },
+          side = "all",
+          unit = "redstone"
+        },
+        id = "burner",
+        max = 8250,
+        pexp = 1,
+        pos = { f = 0, r = 0, u = 6.5 },
+        steps = 15
+      }
+    },
+    pos = { f = 0, r = 0, u = 6.5 }
+  },
+  mass = 81.25,
+  name = "PP AIRSHIP",
+  size = { height = 11, length = 13, span = 9 }
+}

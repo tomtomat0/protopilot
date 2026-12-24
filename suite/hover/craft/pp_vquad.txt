@@ -1,0 +1,199 @@
+{
+  act = {
+    {
+      ctl = {
+        call = "setPower",
+        hi = 15,
+        lo = 0,
+        per = {
+          router = { 5, -2, 0 }
+        },
+        unit = "redstone"
+      },
+      dir = { f = 0, r = 0, u = 1 },
+      id = "right",
+      max = 733,
+      min = 0,
+      pexp = 0,
+      pos = { f = -0, r = 4, u = -1 },
+      spool = 0.5,
+      steps = 15,
+      tau = 0.08,
+      tilt = {
+        axis = { f = -1, r = 0, u = 0 },
+        from = -30,
+        rate = 150,
+        steps = 30,
+        tau = 0.22,
+        to = 30
+      },
+      tilt2 = {
+        axis = { f = 0, r = -1, u = 0 },
+        from = -30,
+        rate = 150,
+        steps = 30,
+        tau = 0.22,
+        to = 30
+      },
+      tq = 0,
+      type = "createpropulsion:creative_vector_thruster",
+      vdep = 0,
+      vector = {
+        call = "setVector",
+        per = {
+          router = { 5, -2, 0 }
+        },
+        unsure = true
+      }
+    },
+    {
+      ctl = {
+        call = "setPower",
+        hi = 15,
+        lo = 0,
+        per = {
+          router = { -3, -2, 0 }
+        },
+        unit = "redstone"
+      },
+      dir = { f = 0, r = 0, u = 1 },
+      id = "left",
+      max = 733,
+      min = 0,
+      pexp = 0,
+      pos = { f = -0, r = -4, u = -1 },
+      spool = 0.5,
+      steps = 15,
+      tau = 0.08,
+      tilt = {
+        axis = { f = -1, r = 0, u = 0 },
+        from = -30,
+        rate = 150,
+        steps = 30,
+        tau = 0.22,
+        to = 30
+      },
+      tilt2 = {
+        axis = { f = 0, r = -1, u = 0 },
+        from = -30,
+        rate = 150,
+        steps = 30,
+        tau = 0.22,
+        to = 30
+      },
+      tq = 0,
+      type = "createpropulsion:creative_vector_thruster",
+      vdep = 0,
+      vector = {
+        call = "setVector",
+        per = {
+          router = { -3, -2, 0 }
+        },
+        unsure = true
+      }
+    },
+    {
+      ctl = {
+        call = "setPower",
+        hi = 15,
+        lo = 0,
+        per = {
+          router = { 1, -2, -4 }
+        },
+        unit = "redstone"
+      },
+      dir = { f = 0, r = 0, u = 1 },
+      id = "nose",
+      max = 733,
+      min = 0,
+      pexp = 0,
+      pos = { f = 4, r = 0, u = -1 },
+      spool = 0.5,
+      steps = 15,
+      tau = 0.08,
+      tilt = {
+        axis = { f = -1, r = 0, u = 0 },
+        from = -30,
+        rate = 150,
+        steps = 30,
+        tau = 0.22,
+        to = 30
+      },
+      tilt2 = {
+        axis = { f = 0, r = -1, u = 0 },
+        from = -30,
+        rate = 150,
+        steps = 30,
+        tau = 0.22,
+        to = 30
+      },
+      tq = 0,
+      type = "createpropulsion:creative_vector_thruster",
+      vdep = 0,
+      vector = {
+        call = "setVector",
+        per = {
+          router = { 1, -2, -4 }
+        },
+        unsure = true
+      }
+    },
+    {
+      ctl = {
+        call = "setPower",
+        hi = 15,
+        lo = 0,
+        per = {
+          router = { 1, -2, 4 }
+        },
+        unit = "redstone"
+      },
+      dir = { f = 0, r = 0, u = 1 },
+      id = "tail",
+      max = 733,
+      min = 0,
+      pexp = 0,
+      pos = { f = -4, r = 0, u = -1 },
+      spool = 0.5,
+      steps = 15,
+      tau = 0.08,
+      tilt = {
+        axis = { f = -1, r = 0, u = 0 },
+        from = -30,
+        rate = 150,
+        steps = 30,
+        tau = 0.22,
+        to = 30
+      },
+      tilt2 = {
+        axis = { f = 0, r = -1, u = 0 },
+        from = -30,
+        rate = 150,
+        steps = 30,
+        tau = 0.22,
+        to = 30
+      },
+      tq = 0,
+      type = "createpropulsion:creative_vector_thruster",
+      vdep = 0,
+      vector = {
+        call = "setVector",
+        per = {
+          router = { 1, -2, 4 }
+        },
+        unsure = true
+      }
+    }
+  },
+  comOffset = { f = 0, r = 0, u = -0.31 },
+  computerAt = { f = 0, r = 0, u = 1 },
+  drag = { f = 0.5, r = 0.5, u = 0.5 },
+  format = 1,
+  forward = "north",
+  gear = 4.2,
+  inertia = { pitch = 163, roll = 165, yaw = 227 },
+  kind = "multi",
+  mass = 27.5,
+  name = "PP VECTOR QUAD",
+  size = { height = 6, length = 9, span = 9 }
+}

@@ -1,0 +1,1122 @@
+# Protopilot – pilot guide
+
+Right-click the cockpit computer to open the MCDU. The left half of the screen works like an Airbus MCDU. The right half shows the flight mode annunciator (FMA), flight data and a heading-up map.
+
+## Words used on the screen
+
+| Short | Means |
+|---|---|
+| AP, A/THR | Autopilot, automatic thrust |
+| FPLN, F-PLN, WPT | Flight plan, waypoint (a point on the way) |
+| HDG, ALT, V/S | Heading (direction), altitude (the game's Y), vertical speed |
+| G/S, FPA | Glideslope (angle of the final approach), flight path angle |
+| Vapp, VMO | Approach speed, highest allowed speed |
+| RA | Radio altitude: metres above the ground |
+| Hold | Flying laps on the spot, waiting |
+| Go around, missed approach | Breaking off a landing, and the way flown after it |
+| Divert | Flying to another airport than planned |
+
+### The mode line
+
+The top line shows what flies the plane at the moment, for example `AP SPD LNAV CRZ`: autopilot on, thrust holds the speed, it follows the flight plan, and it is cruising.
+
+- Thrust: SPD (holds a speed), TOGA (full takeoff thrust), IDLE, THR (you set the thrust).
+- Direction: LNAV (flight plan), HDG (your heading), HOLD, RWY (straight on after takeoff), LOC (runway centre line).
+- Up and down: CLB, CRZ, DES (climb, cruise, descent), ALT (your altitude), G/S (glideslope), FLARE (touching down).
+- MANUAL in orange: you are flying.
+
+## Quick start
+
+1. Right-click the cockpit computer (or use the touch display). Engine or burner on, so that the controls have power.
+2. Tap where you want to go, then tap **TAKE OFF** twice. That is all: it takes off, flies there and lands by itself.
+3. Changed your mind in flight? **DIVERT** flies somewhere else, **LAND NEAREST** comes down as soon as possible, **HOLD HERE** waits.
+4. Want to steer a little? Use **−** and **+** at SPEED, HDG and ALT; **AUTO** gives each one back to the computer.
+5. Something wrong during the takeoff roll or the landing: **REJECT TAKEOFF** or **GO AROUND**.
+6. A new airport: stand at the start of the runway, looking along it, then **+ RUNWAY HERE** (or **AIRPORTS > + NEW RUNWAY**), type the **Length** or set it with −, + and **+500**, and **SAVE**. The page shows the shortest length your plane needs ("Min 838 m").
+
+The message row at the bottom always says what is going on. What each message means is under *What the message row says*.
+
+## Easy mode (no flying experience needed)
+
+Easy mode swaps the MCDU for a full-screen touch display. Switch it on with **DATA → EASY MODE>**. **MORE → EXTRAS → PRO MODE** (tap twice) switches back. The choice is remembered after a reboot.
+
+Buttons that change a lot need a **second tap within 10 seconds**: the button turns orange and says TAP AGAIN (small ones say SURE or GO ANYWAY), and the page says what the second tap will do.
+
+**?** at the top left explains the page you are on; WORDS there explains the pilots' words (LNAV, VNAV, RA and so on).
+
+- **On the ground:** the **DESTINATION?** screen lists the known airports, nearest first, with distance and flight time, or in red why this plane cannot land there (`too short`, `hill`, `no landing`, `thin air`). Tap one, check the summary, then tap **TAKE OFF** twice. The system picks the runway, the cruise height (from the trip length and the land), the route and the arrival.
+  - The first time it asks "How high is the land?", see *High land*. Not sure? Tap HILLS.
+  - `! NOT ON A RUNWAY`: TAKE OFF would roll straight ahead over whatever is there.
+  - **ROUND TRIP** flies round and lands here again.
+- **During the takeoff roll:** one tap on the red **REJECT TAKEOFF** lets it roll to a stop. The button is only there while the runway ahead is still long enough to stop. While the plane is rolling, the trip and the runway cannot be changed.
+- **In flight (FLY):** the screen shows what the plane is doing ("EN ROUTE TO FAR", "HOLDING", "FINAL APPROACH FAR"), what comes next, a progress bar, the distance and time left, and how long the fuel lasts. The top line shows what the autopilot is doing right now, then height above the ground (RA) and speed, see *The mode line*.
+  - **HOLD HERE** circles just ahead (between mountains: at the nearest place with room for the circle, also in PRO with HOLD HERE). A new destination chosen while you hold is kept until you tap EXIT HOLD; if the plane itself is circling and asks WHERE TO, it leaves at once. **EXIT HOLD** finishes the lap and flies on (up to 3 minutes); before the circle has begun it cancels it at once. **KEEP HOLDING** takes EXIT HOLD back.
+  - **DIVERT** sends the plane somewhere else. One tap on the airport is enough, and the stops of the old trip are removed.
+  - **LAND NEAREST** (tap twice) goes to the runway where the plane can be down soonest and safely (not always the closest one). The first tap shows the airport and the time.
+  - **AP OFF** (tap twice) hands you the controls: **S** nose up, **W** nose down, **A/D** bank left/right. Speed is held for you and the safety limits stay on. **AP ON** gives the plane back and it carries on with the trip.
+  - **The number between − and +** (SPEED, HDG, ALT) is a button, too: it opens a page with big steps, see *New buttons and pages*.
+  - Line 2 also says when the plane begins to come down (`descent in 4 min`). The fuel line says how much is left after landing: `fuel 40 min, 28 to spare`. In orange, `fuel 9 min, needs 12` means it will not reach: pick a closer place.
+- **While landing:** the only button is **GO AROUND** (tap twice). The plane climbs away and tries again.
+- **If landing does not work:** after three failed tries the plane flies to another airport by itself. If there is none it can use, or not enough fuel to get there, it circles and asks you to pick a place.
+- **After landing:** a card shows how soft the landing was (in m/s; under 2 is soft, 3 and more is hard), how far off the centre line, the trip, the fuel used, and whether the runway ahead is long enough to take off again. If it says "turn the plane round", do that first. **WHERE NEXT?** closes the card, **BACK TO ...** plans the flight home. The last 30 landings are kept in the file `/logbook.txt` on the computer.
+- **LIVE panel** (under the map):
+  - In flight: vertical speed (V/S), heading, engine %, bank, steam (control power), lava fuel, distance flown, flight time, air pressure (AIR) and target altitude (TGT).
+  - On the ground also: position, burner supply, and each engine's tank, or length and top height of the last flight.
+  - Other aircraft show CTRLS for steam, WEIGHT for lava, and FLIES (takeoff speed) for the burner.
+- **Small map** (on the right of most tabs): the nose points up. Tap it to open the big one; its top row changes the zoom (2 to 40 km).
+- **MAP:** the big map, see below.
+- **MORE:**
+  - SAVE WPT keeps the present position. Type a name first, or leave it empty for an automatic one.
+  - NEW RUNWAY (on the ground) opens the runway form, see AIRPORTS below.
+  - Saved routes: tap one to load it (twice in flight, because the plane follows it at once). SAVED F-PLANS shows them all, five on a page.
+  - SYSTEMS: tones, tuning and the controls check.
+
+### The big map (MAP tab)
+
+It shows the whole trip by itself: the plane (yellow), the leg it is flying (green), the rest (light blue), the way down to the runway (dashed), the way already flown (grey), runways, circles and all airports with names. Ground that is known to be high is brown, and red when the plane is not well above it.
+
+- **Tap an airport:** FLY HERE makes a new trip to it (in flight it asks for a second tap), OVERFLY IT adds a stop there, LANDING opens the choices for the runway if it is the destination already.
+- **Tap an empty place:** ADD WPT HERE. The stop goes where it makes the trip the least longer.
+- **Tap a stop:** REMOVE WPT, or EDIT WPT for its height, speed and circling.
+- **Move it:** drag it with the mouse in the computer's own window, or use the arrow keys. A monitor in the world knows only taps, so tap the small arrows at the edges there.
+- **Centre a place:** tap it twice, or tap it and then **CENTER**.
+- **FOLLOW** keeps the plane in the middle while it flies. **ALL** shows the whole trip again. The grey one of the two is on; both are blue when you moved the map yourself.
+- **+** and **-** zoom. The mouse wheel does too, and keeps the place under the mouse where it is.
+- **N / NOSE** turns the map: north up, or the nose of the plane up.
+- The three lines below say what comes next and when, where it lands, and where you are.
+
+### The screen on a monitor (touch display)
+
+Put an **advanced (golden) monitor of 3x2 blocks or more** against any side of the computer. It then shows the same page as the computer's own window, and you touch the buttons instead of clicking them. No setting is needed. The window keeps working at the same time.
+
+| Monitor (wide x high) | What it shows |
+|---|---|
+| 3x2 up to 5x5 | the whole screen, normal text |
+| 6x3 or bigger | the same with text twice as big |
+| 8x5 or bigger | text three times as big |
+| smaller, or less than 2 high or 3 wide | the flight instruments (speed, height, autopilot), as big as they fit |
+| left or right of the computer, too small for the page | the small instruments, as before |
+| normal (grey) monitor of any size | the instruments; a grey monitor cannot be touched |
+
+- **Two big monitors** show the same page, for pilot and co-pilot. A third one shows the instruments.
+- **Important buttons** still need a second tap (TAP AGAIN). It does not matter on which display.
+- **Typing:** touch a field (a name, X, Z) and keys come up on the right, over the map. NEXT FIELD goes on, CLOSE KEYS brings the map back. As soon as someone types on the real keyboard or clicks in the window, the keys go away. PRO mode has no touch keys: type on the computer.
+- **You can build on it in flight:** break the monitor, put it back or make it bigger. The autopilot flies on, and after about a second the page is there again.
+- **Monitors on a cable** (wired modem) are only used if you said so in setup, because anybody who touches such a display can steer. Think of the cabin before you say yes.
+
+**With a normal (grey) computer:** its window takes no clicks, and it says so in the message row. It flies all the same. Use a touch display, or the keyboard: the arrows left and right go from button to button (the marks show which one), Enter taps it. PRO mode needs clicks and stays off there.
+
+## What the message row says
+
+The row above the bottom buttons speaks plain words. **White on red** is a danger and stays as long as the cause lasts. **Orange** is a warning (15 seconds) or the answer to your last tap. **Light blue** is only news. On FLY, a red line starting with `!` near the top repeats what is still wrong. PRO mode shows short codes instead.
+
+| Red message | What to do |
+|---|---|
+| ENGINE 1 STOPPED: LAND SOON | Tap LAND NEAREST twice. |
+| THE RUDDER IS TOO WEAK: LANDING STRAIGHT AHEAD | Nothing. With the engine out it could stay up, but not keep level or get any nearer to the runway for 6 minutes. It lands while it still can. A bigger rudder, or engines closer to the middle, help. |
+| TOO WEAK TO STAY UP: LANDING STRAIGHT AHEAD · ALL ENGINES STOPPED · NO ENGINES: COMING DOWN STRAIGHT AHEAD | Nothing; the computer lands as softly as it can. See *If an engine stops*. |
+| PULL UP: TOO LOW · TOO LOW: THE AUTOPILOT TOOK OVER · TERRAIN AHEAD: PULLING UP · TERRAIN TOO HIGH: TURNING BACK | Keep your hands off the keys. |
+| TERRAIN TOO HIGH: HOLDING. PICK ANOTHER WAY | DIVERT, or add stops that lead round it. |
+| THE CONTROLS HAVE NO POWER | The plane cannot steer. Get the steam (or power) back, for example by filling the burner. |
+| FUEL LOW: LANDING AT ... | Nothing, it goes there by itself. |
+| FUEL FOR ONLY 4 MINUTES: LAND SOON | Tap LAND NEAREST twice, unless you are almost there. |
+
+| Orange message | What to do |
+|---|---|
+| THE FUEL MAY NOT REACH ... | Pick a closer place, or LAND NEAREST. |
+| ENGINE 1 HAS NO FUEL · THE CONTROLS HAVE NO POWER: CANNOT GO | Before takeoff: fill up, or wait until LIVE shows STEAM OK. |
+| TAKEOFF REJECTED: ... | See *Messages when a takeoff is stopped*. |
+| YOU STOPPED THE TAKEOFF | Nothing. When it stands still, tap TAKE OFF twice to try again; turn round first if the runway ahead is too short. |
+| TOO LATE TO STOP: IT TAKES OFF | Nothing. Let it climb, then LAND NEAREST if something is wrong. |
+| THE COMPUTER RESTARTED: LANDING GOES ON | Nothing. It was close to the runway and lands as planned. |
+| (airport) IS TOO SHORT FOR THIS PLANE (1200 m, NEEDS 1270 m): PICK ANOTHER | Shown soon after takeoff, when the hills before that runway turn out to need a steeper, longer landing. Tap DIVERT and choose another airport. If you do nothing, it flies there, checks again and goes to the nearest one that fits. |
+| THAT RUNWAY IS TOO SHORT: GOING TO ... | Nothing. It measured on the way that it could not stop there, and flies to the nearest one that fits. |
+| THIS RUNWAY IS TOO SHORT: HOLDING, PICK ANOTHER | No other saved runway fits. Tap DIVERT and choose one, or save a longer runway. |
+| NOT NOW: LANDING STRAIGHT AHEAD | The engines are too weak to stay up. It lands ahead; nothing can be changed any more. |
+| UNSTABLE APPROACH: GOING AROUND · FLOATED TOO FAR: GOING AROUND | Nothing, it comes round again. |
+| TOO FAST TO LAND: GOING AROUND · TOO HIGH TO LAND: GOING AROUND | Nothing, it comes round again. High up in thin air a fast plane cannot slow down on the short way to the runway. If it keeps happening, put the terrain map on the plane: over land it knows, the plane may come down earlier. After three tries it goes to another runway. |
+| TERRAIN AHEAD: TURNING AWAY | Nothing. A peak on the map was close ahead and there was no way round it: the plane turns tightly to the free side, stays on that heading and flies on by itself as soon as it has a clear way (CLEAR OF THE PEAKS: GOING ON). If it finds none within 2 minutes it circles and asks where to go. |
+| 3 TRIES AT ... FAILED | GOING TO ...: nothing. HOLDING: tap DIVERT. |
+| ALTITUDE SET BY HAND: TAP AUTO AT ALT TO LAND · MANUAL FLIGHT: APPROACH CANCELLED | To land after all, tap AUTO at ALT and at HDG, so that both are green. |
+| THIS RUNWAY IS TOO SHORT FOR THIS PLANE | GO AROUND, then DIVERT. |
+| END OF THE FLIGHT PLAN · NO RUNWAY ...: PICK A DESTINATION | Tap DIVERT. |
+| TOO SLOW ... · OVERSPEED: THRUST REDUCED · ... CORRECTED | Nothing, it is dealt with. |
+| THE COMPUTER RESTARTED: FLYING ON TO ... / HOLDING ON | Nothing, it goes on with what it was doing. |
+| HOLDING HEADING: PICK A DESTINATION | After a restart it does not know a trip to go on with. Tap DIVERT. |
+| THE COMPUTER RESTARTED: ROLLING TO A STOP / TAKEOFF REJECTED: THE COMPUTER RESTARTED | It stops on the runway. Then start again (turn round first if there is not enough runway left). |
+| FILE DAMAGED: OLDER COPY USED (...) / ... LOST | The power went while something was saved. Check what is named there (for SAVED RUNWAYS: the AIRPORTS page) before you fly. |
+| THE AIR SETTING DOES NOT FIT THIS WORLD | PLANE > AIR CURVES, choose one that says *fits*. |
+| THE THRUST LEVER DOES NOT MOVE | Use the buttons instead. |
+| COMPUTER PROBLEM: SEE MORE > MESSAGES | Something in the program went wrong. The full text is under MORE > MESSAGES: pass it on to whoever looks after the program. |
+
+## Holding patterns
+
+On the LAT REV page of any waypoint, choose **<HOLD**, then set:
+- the inbound course
+- the turn direction: L/R, or an empty entry to toggle
+- the leg: minutes like `1.0`, or a distance like `/5000`
+- the laps: a number, or `CLR` for "until I exit"
+- an optional hold height
+
+The page also shows which entry the plane will fly: DIRECT, TEARDROP or PARALLEL. Like real FMS changes, these edits go into a temporary plan, so press **INSERT*** to apply them.
+
+- The plane flies over the fix, then flies the entry, then the racetrack: about 5 km × 3.8 km, roughly 4½ min a lap. Timing starts abeam the fix.
+- While holding, the HOLD page shows the state and lap. **IMM EXIT*** leaves at the next pass over the fix; **RESUME*** cancels that.
+- Holds are saved with routes. F-PLN marks them `HR`/`HL`, and the map draws the racetrack.
+- **Missed-approach hold:** PERF page 2, **MA HOLD**. Set OFF, a number of laps, or `H` for manual exit. After a go-around the plane holds at MA1 before coming back in.
+
+## Using it
+
+- **Typing** goes into the **scratchpad** (the grey line under the display).
+- **Line select keys:** click a data line. The left half of a line is L1–L6 and the right half is R1–R6; a small arrow marks lines you can select.
+  - Selecting a line with text in the scratchpad enters that text into the field.
+  - Selecting it with an empty scratchpad opens or selects the item.
+- **Scratchpad keys:**
+  - Backspace (or **CLR**) deletes the last character. On an empty scratchpad it writes `CLR`.
+  - Delete (or **DEL**) writes `CLR`. Select a line while `CLR` is in the scratchpad to delete or reset that entry.
+- **Page keys:** DIR, PROG, PERF, INIT, DATA, F-PLN, FCU and ARPT (jumps to your destination in the F-PLN).
+- **Other keys:**
+  - `<PAGE` / `PAGE>` and the left/right arrow keys switch sub-pages.
+  - UP/DN, the arrow keys or the mouse wheel scroll lists.
+- **Raw commands:** type `/` plus a command, then press Enter (for example `/ap alt 150`).
+- **Map range:** click the map to change it.
+- **Colours:**
+  - white: active
+  - green: computed
+  - blue: you can change it
+  - magenta: constraints
+  - amber: required or warning
+  - yellow: temporary flight plan
+
+## Entering waypoints
+
+Type one of these into the scratchpad:
+
+| Entry | Meaning |
+|---|---|
+| `ALPHA` | Waypoint from the database, an airport (its runway threshold) or `PPOS` |
+| `2000/9000` | X/Z coordinates (named WP1, WP2 …) |
+| `HOME/04` | Runway threshold |
+| `HOME/090/5000` | Place/bearing/distance: 5000 m on bearing 090 from HOME |
+| `ALPHA/2000/9000` | New named point; it is also saved to the database |
+
+Altitude and speed constraints go on the right-hand line keys of the F-PLN page:
+
+| Entry | Meaning |
+|---|---|
+| `140` | At 140 |
+| `+140` | At or above 140 |
+| `-130` | At or below 130 |
+| `/90` | Speed 90 |
+| `90/+140` | Speed 90 and at or above 140 |
+| `CLR` | Remove the constraints |
+
+## Pages
+
+- **INIT**
+  - CO RTE: load a saved route.
+  - FROM/TO: for example `TST/HOME`. If the airport has more than one runway, the runway list opens.
+  - Also: cruise altitude, cruise speed and present position.
+- **F-PLN:** the flight plan.
+  - Insert a waypoint: type it, then select the line it should go *before*.
+  - Delete a waypoint: `CLR`, then select its line.
+  - Open its revision page: select the line with an empty scratchpad.
+  - Every change goes into a yellow **TMPY** plan. Press **INSERT\*** (R6) to apply it or **ERASE** (L6) to discard it.
+  - In flight, the plan is replanned from the current TO waypoint; it never turns back to waypoint 1.
+  - The approach legs come from the destination runway: pattern points, IF, FAF and the runway. Select one to open the ARRIVAL page.
+- **LAT REV:**
+  - DIR TO this waypoint
+  - DELETE
+  - NEXT WPT (insert after it)
+  - NEW DEST
+  - constraint
+  - store the point as a database waypoint
+- **DIR:** direct-to any remaining waypoint or the FAF, or type a new point (it becomes the next waypoint).
+- **PROG:**
+  - cruise altitude and VNAV target
+  - TO waypoint and destination, with distance and time
+  - cross-track error, vertical deviation, glideslope deviation and top of descent
+  - learned lift constant, air pressure and hydraulics
+- **PERF 1/2 (speeds):** VR, V2, climb/cruise/descent/approach speeds, climb and descent angles, max bank and default cruise altitude. These are saved.
+- **PERF 2/2 (approach) for each runway; saved with the runway:**
+  - glideslope angle
+  - FAF height
+  - IF distance
+  - threshold crossing height
+  - aim point
+  - missed-approach side and altitude
+  - **arrival via**: straight-in, or a left/right traffic pattern
+  - pattern width
+  - runway elevation and course
+- **DATA:**
+  - WAYPOINTS: add `NAME/X/Z`, or just `NAME` to store your present position.
+  - RUNWAYS: add a runway at your present position by typing `APT`. Its number comes from your heading.
+  - STORED ROUTES: select a route to load it, or save the active route under a name.
+  - POSITION.
+  - In any list, select an item to copy its name into the scratchpad, or use `CLR` to delete it.
+- **FCU 1/2:**
+  - SPD: a number selects a speed; an empty selection returns to managed speed.
+  - A/THR
+  - HDG / LNAV
+  - ALT / VNAV
+  - V/S and FPA
+  - AP1 on/off
+  - APPR arm
+  - **AUTO FLIGHT**: fully autonomous takeoff, route, approach and landing. Press it twice to confirm on the ground.
+- **FCU 2/2:** TAKEOFF, GO AROUND, MANUAL and PARK (each needs a second press to confirm), TAXI, flap override and manual thrust.
+
+## A typical flight
+
+1. INIT: type `TST/HOME`, press R1. Choose the runway if asked.
+2. F-PLN: type waypoints and select the line *before* which each one goes. Add constraints on the right-hand keys. Press INSERT\*.
+3. Optional: PERF, `PAGE>`, then ARRIVAL VIA to pick a traffic pattern.
+4. DATA, STORED ROUTES: type a name and press L6 to save the route.
+5. FCU: press AUTO FLIGHT twice.
+
+## Manual flying (at the typewriter)
+
+Manual flying is fly-by-wire:
+
+- **S** raises the flight path, **W** lowers it (2°/s).
+- **A/D** move the bank angle (8°/s).
+- Let go of the keys and the aircraft holds its path and bank. Bank under 4° levels out by itself.
+- Autothrust holds speed.
+
+Protections stay active in every mode:
+
+- top height, about Y 230 with the default air curve (the air gets too thin above it)
+- angle-of-attack limit
+- low-speed protection
+- ground proximity ("PULL UP")
+
+## Runways with two ends (length-aware landings and takeoffs)
+
+Save a runway from its two end points and the computer knows its length in both directions.
+
+- **PRO:** DATA > RUNWAYS, type `APT/X1/Z1/X2/Z2` (optionally `/ELEV`) and press the left key of the bottom row.
+  The list shows each runway's length. Typing only `APT` still saves a one-point runway at the plane's position (no length).
+- **Raw commands:** `/RWY START APT` at one end and `/RWY END` at the other, or
+  `/RWY LEN APT/NN 600` to give an existing runway a length.
+- **Landing:** if a normal landing does not fit, the computer flies a short-field landing: it aims at the threshold,
+  touches down more firmly and brakes fully as soon as the nose is down ("APPR: SHORT FIELD LDG"). If it floats too far
+  it goes around. Easy mode refuses to pick a runway shorter than the plane's short-field distance.
+- **Takeoff:** on a runway with a known length the takeoff is refused once if it is too short: `RUNWAY TOO SHORT:
+  400 m, NEEDS 549`. The button then says **GO ANYWAY**; one more tap within 15 s takes off all the same.
+- **Per plane:** the distances come from this plane's own last landings and takeoffs (file `/lperf.txt`).
+  Before its first takeoff nobody knows how far a new aircraft needs. From 300 m of runway on it simply tries, and stops by itself in time if
+  the runway is not enough (THE RUNWAY WAS ENDING: NEEDS A LONGER ONE). After the first flight it knows its own numbers, with extra room until it has done three.
+- **Stop or go:** like an airliner's V1. If something is wrong early in the takeoff roll it stops. Once it is too fast to stop
+  before the end, it goes on, but only if the way it gains speed says that it lifts off in time (other aircraft than the first one).
+
+## HOLD HERE
+
+The plane holds just ahead at its present height, but at least 80 m above the ground (it climbs first if needed).
+EXIT HOLD leaves after the present lap and carries on with the leg it was flying. It does not work below 15 m or while
+landing (GO AROUND first). The circle is about 5 to 7 km across, and a lap takes about 3 minutes.
+
+## Main screen (Easy mode)
+
+Row 2 has tabs: **FLY**, **MAP**, **FPLN** (flight plan), **AIRPORTS**, **PERF** (speeds, angles, approaches), **PLANE**, **MORE**.
+
+- **FLY** in the air shows the autopilot panel. Three rows: SPEED, HDG, ALT. The green AUTO button means the
+  computer decides. The two buttons left of it set your own value (speed in steps of 5, or 2 on slow planes, heading in
+  steps of 10 degrees, height in steps of 10 m); the number turns yellow. Tap AUTO to hand it back. While you set the
+  heading, the trip waits. The panel hides while circling, landing or flying by hand.
+- **FPLN** lists the stops of the trip. Each row has up, down and X (remove, one tap). **Tap the name of a stop** for more
+  choices: DIRECT TO (two taps, in flight) goes straight there and skips the stops before it; HOLD THERE: YES makes
+  the plane circle over that stop until you tap EXIT HOLD. *Altitude* sets the height it should have at that stop, for example to be high enough before a mountain; AS CRUISE takes it back. The blue button under it says how strictly: AT THIS ALTITUDE, AT OR ABOVE THIS or AT OR BELOW THIS. It levels off softly, so allow about 6 m. After a height below the cruise height (exact, or not higher) the plane stays that low for the rest of the flight. Heights it would not fly anyway cannot be set: it keeps 80 m above the airport it is going to. *Speed to it* sets the speed on the way to that stop; AUTO takes it back. High up, thin air may need more speed than you set; then it flies faster. Stops already behind the plane say `done`. + WAYPOINT picks a saved spot
+  (X there deletes the spot, two taps), CLEAR WPTS (two taps) removes all stops, SAVE F-PLN keeps the trip under the
+  name of its destination, for example `FAR 1`; load it with MORE > SAVED F-PLANS (X there
+  deletes a trip, two taps). Changes apply at once, also in flight.
+- **AIRPORTS** lists the airports with runway length: green is fine, yellow is short (firm landing), red cannot be used and
+  says why. Tap one to fly there (in flight: tap twice), EDIT to change its runway.
+  + NEW RUNWAY opens the form: name, START X/Z, END X/Z, Ground Y (HERE fills in the plane's position when on the ground).
+  Tap a field and type; the first key replaces the old number. It shows the length and whether this plane can land and
+  take off there before you save. You may look at other tabs meanwhile; BACK throws a new runway away.
+- **PLANE** shows what this plane needs (landing, short-field landing and takeoff distance, learned from its own
+  flights), the air (pressure at the plane, top height, gravity, which air curve is in use, see "Air curves" below) and the
+  room under nose, tail and wing tips. *Firm landing* is the distance for a short runway. FORGET LEARNED (two taps) goes back to estimates. FLIGHT DATA shows the exact numbers: position, heading and track, how far off the route and off the path it is, how far to the descent, flaps.
+- **Arriving from the wrong side:** when the plane is sent to the approach from close to the airport, it now flies a
+  base leg first instead of trying a turn that is too sharp.
+
+### More about these screens
+- **MAP: tap a place** to add a stop there. Zoom in first for a precise spot.
+- **AIRPORTS > EDIT > DELETE** (two taps) removes an airport with both runway directions. Not possible while flying there or during
+  takeoff or landing.
+- **Circle on the way down the final:** the circle is now placed on the runway's centreline, at least 2.5 km before the
+  final approach fix, flown along the runway course. Leaving it means the plane is already lined up.
+- **Joining the final from the side** (autopilot switched back on, a direct-to): the plane now steers onto the extended
+  centreline instead of straight at the fix. If there is not enough room left it says TOO CLOSE TO INTERCEPT FINAL: FLYING A PATTERN
+  and flies out to the start of the approach, which is quicker than a go-around.
+- **PLANE: Least tail room** (takeoff, landing) shows the smallest gap under the tail end during the last takeoff and landing, worked
+  out from the plane's dimensions, attitude and height. Yellow under 0.8 m, red under 0.4 m.
+
+### New buttons and pages
+
+**Big steps (FLY, tap the number between − and +).** It shows the same thing as the panel, with fewer taps.
+- *HDG*: eight directions, or 30 or 90 degrees to the left or right. LNAV (AUTO) goes back to the trip.
+- *ALT*: 50 or 100 m up or down. LEVEL OFF levels off now.
+- *SPEED*: 10 or 20 m/s more or less, SLOWEST, NORMAL, FASTEST.
+- **Exact numbers:** tap the field at *or type it*, type the number (keys appear on the screen), then SET.
+- *ALT* also has **V/S** (metres per second) and **FPA** (the angle of the path): how it gets to the new altitude. Below the lowest step it is automatic again.
+- *SPEED* also has **THRUST BY HAND**: the plane keeps flying, but you set the thrust with − and + on the panel. AUTO gives it back. The protection against flying too slowly stays on.
+- *HDG* also has **DIRECT TO FINAL** (two taps): skips all waypoints, flies to the final approach and lands. If there is no room to turn in, it flies out first. It is on the arrival page, too.
+- The limits are the same as with − and +. AUTO gives the setting back to the computer.
+
+**V/S (vertical speed; FLY, next to ALT).** Shows only while you set the height yourself. Each tap picks how fast the plane climbs or sinks: 1, 2, 3, 5, 8 m/s, then automatic again. Slow planes offer fewer steps. The plane keeps the rate until it is almost at the height you set, then levels off. AUTO at ALT forgets it. It is accurate to about half a metre per second.
+
+**Arrival page.** Tap the line *LAND FAR runway 36* on FPLN, or *Lands on runway 36* before takeoff.
+- Tap the end of the runway you want to use. In flight this needs two taps. An end this plane cannot use says so.
+- *Glideslope*: how steeply it comes down. Steeper keeps you higher above houses and hills for longer. Tap a yellow number to give it back to the computer. It is saved with the runway. APPROACH SETUP opens all settings of this approach, see *Speeds, angles and approaches*. A steep glideslope needs a longer runway: about 160 m more at 4 degrees. The computer counts that in.
+- On the final approach it is too late to change anything. Tap GO AROUND first, then choose the other end.
+- **MISSED APPR** sets what the plane does after an aborted landing on this runway: turn LEFT or RIGHT (choose the side without hills), then NEW APPROACH AT ONCE, HOLD ONCE, THEN RETRY (tap again for up to 9 laps), or HOLD AND WAIT (until you tap EXIT HOLD). *Climbs to* is the altitude it climbs to first; automatic is the cruise altitude. ALL AUTO: right, and again at once. It is saved with the runway.
+
+**Hold page.** Tap HOLD PATTERN while circling, or HOLD PATTERN on the page of a stop.
+- *Turns*: LEFT or RIGHT. A plane that is already circling changes over when it has finished the present round.
+- *Size*: SMALL is nearly round. MID and BIG add straight pieces of 1 and 2 minutes on each side; the bends stay the same.
+- *Leg*: the straight pieces exactly, a quarter of a minute to 5 minutes.
+- *Rounds*: how many rounds before it flies on by itself. `-` means until you tap EXIT HOLD.
+- *Height* (while circling) or *Hold alt* (at a stop): the altitude of the hold. Tap the yellow number at a stop for automatic.
+- *Passes it* (at a stop): the direction in which it flies over the stop on every round, in steps of 10 degrees. This turns the whole circle, for example away from a mountain. AUTO: the direction it arrives from.
+
+**A place by its numbers.** FPLN > + WAYPOINT > TYPE X AND Z. Tap a field and type; Enter goes to the next one. The page shows how far away the place is. ADD AS WPT saves it and adds it to the trip, ONLY SAVE IT just saves it.
+
+**Keep a waypoint of the trip:** tap its name on FPLN, then SAVE THIS WPT, and give it a name.
+
+**Name a flight plan:** MORE > SAVED F-PLANS > SAVE WITH A NAME (up to 9 letters and digits).
+
+**MORE > LOGBOOK.** The last 30 landings, newest first: how soft, how far, how long, how far off the centre line.
+
+**MORE > MESSAGES.** The last 20 messages with their age (s, m, h), in case one was gone too quickly. A computer problem is shown with its full text. The list is empty again after a restart.
+
+**MORE > TAXI** (on the ground; also on the card after a landing when the plane has to turn round). Rolls slowly, about 6 m/s, without lever or keys. ROLL needs two taps. LEFT, AHEAD and RIGHT steer; AHEAD holds the direction. **TURN ROUND** (from standing too, no ROLL first) turns to the opposite direction and stops: to the right, or to the left after LEFT. On a saved runway it then drives back onto the middle line and stops there, ready for the takeoff. On a long plane the main wheels help by steering the other way (only at walking pace on the ground, never in a takeoff or a landing). Your plane needs about 75 seconds and 150 m of room beside it for that, the time back to the middle line included. It stops by itself after 30 seconds; ROLL ON gives 30 more. STOP, BACK or the thrust lever end it. This plane has no brakes, so it rolls on for some metres. Look where you are going: it does not see houses. **BY HAND** (needs a typewriter in the plane) lets you do it all: A and D steer, − and + set the thrust, STOP + PARK ends it.
+
+**MORE > EXTRAS.** Look for radars, forget the ground heights, the version, PRO MODE.
+
+### PRO MODE
+
+You do not need it: everything it can set is in Easy mode, too. Where the two differ, Easy is the simpler one:
+
+| PRO page | In Easy mode |
+|---|---|
+| INIT, F-PLN, DIR, WPTS, ROUTES | FPLN, AIRPORTS and MORE > SAVED F-PLANS |
+| HOLD | FPLN > tap the waypoint > HOLD PATTERN |
+| PERF (takeoff, speeds, angles) | PERF > TAKEOFF, SPEEDS, VERTICAL |
+| PERF APPR, ARRIVAL | PERF > APPROACH and its button TOUCHDOWN + FINAL; MISSED APPR |
+| FCU (autopilot panel) | FLY, and the pages behind its numbers |
+| PROG, POS | FLY and PLANE > FLIGHT DATA |
+| PHASE | the buttons on FLY, PERF > TAKEOFF > JUST TAKE OFF |
+
+Left out on purpose: the FROM airport (only a label) and the commands for testing (`/set`, `/kick`, `/save`).
+
+## Several landings in one trip
+
+The plane can land somewhere, wait half a minute and fly on to the next place by itself, for example to TEST, then HOME, then FAR.
+
+- **Set it up:** pick the first place as usual. Then **FPLN → + THEN FLY ON TO → + ADD LANDING** and tap the next place. Up to five further landings. **X** removes one. FPLN and the page before TAKE OFF show the list: `then HOME, FAR`. You can change it in flight, too.
+- **After each landing** the plane stands still and counts down from 30 seconds. The top line shows `TAKES OFF IN 27 s` on every page. **Stay on board, or stop it.**
+  - **DON'T GO** (one tap): it stays until you tap TAKE OFF yourself. The rest of the trip is kept.
+  - **WAIT 1 MIN MORE** adds a minute, as often as you like (up to ten minutes).
+  - **GO NOW** (two taps) goes at once. In the first 25 seconds or so it may answer NOT YET: STILL CHECKING THE PLANE.
+  - Using the screen in the last seconds gives you at least ten seconds more. While you type in a form, or in PRO mode, it does not count.
+- **It does not go by itself if anything is not right.** It says `IT WAITS FOR YOU: ...`, and the page shows `Waits:` with the reason. When all is well again, tap TAKE OFF twice.
+
+| It says | Why |
+|---|---|
+| HARD LANDING · LANDED FAR FROM THE MIDDLE · IT NEEDED MORE THAN ONE TRY · AN ENGINE STOPPED IN FLIGHT · THE TAKEOFF WAS STOPPED | Something was not normal. Look at the plane first. |
+| RUNWAY AHEAD TOO SHORT · RUNWAY AHEAD IS NOT KNOWN | It cannot turn round by itself. Turn the plane, or save the runway with both ends (AIRPORTS > EDIT). |
+| THE HILL AHEAD IS TOO HIGH · NO TAKEOFF ALLOWED THIS WAY · MOUNTAINS TOO HIGH · CANNOT LAND AT ... | The way is not safe, or the next runway does not suit this plane. |
+| FUEL IS LOW · FUEL MAY NOT REACH ... · ENGINE 1 HAS NO FUEL · THE CONTROLS HAVE NO POWER | Fill up, or wait for steam. |
+| ... IS MISSING · PLANE WAS CHANGED | A part is gone. See the check line. |
+| THRUST LEVER IS NOT AT ZERO · THE PLANE WAS MOVED · YOU TOUCHED THE CONTROLS | You are doing something with the plane, so it leaves the takeoff to you. |
+| THE COMPUTER RESTARTED | After a restart it always asks first. The list is kept. |
+| YOU CHOSE LAND NEAREST · LANDED AT ANOTHER PLACE | It is not where the trip was meant to stop. |
+
+- **DIVERT** (or tapping another airport) starts a new trip: the further landings are removed, and it says so.
+- **LAND NEAREST**, or going somewhere else by itself (fuel, three failed tries), keeps them, but it asks before flying on.
+- **SAVE F-PLN** keeps the further landings; SAVED F-PLANS shows `lands 3x`. Stops to fly over belong to the first flight only; for the next one add them while it waits.
+- How much runway it needs: about 460 m to land, and to take off again about 530 m (800 m until it has flown its first short takeoff). A 1600 m runway is enough for both, straight ahead.
+
+## Air curves (PLANE > AIR CURVES)
+
+The air curve says how thin the air gets with height. It sets the plane's top height. Curves are kept as presets:
+
+- **DEFAULT** is the curve the mod ships with. It is built in and is the one in use until you pick another.
+- **SERVER** is read from Sable itself: the curve this server really applies in the dimension the plane is in.
+- **Your own files:** every imported Sable dimension-physics JSON file becomes a preset named after the file
+  (10 letters at most). X, then SURE, deletes it; DEFAULT and SERVER cannot be deleted.
+
+Tap a preset to use it. The choice is remembered across restarts.
+
+Each preset shows its top height and **fits** or **differs**: whether it matches the curve the server reports.
+**The plane obeys the curve you select**, nothing else: its top height becomes the plane's ceiling. Besides DEFAULT and
+your imported files there are two built-in choices: **SERVER** (the curve the server itself reports) and **MEASURED**
+(the air as measured at the plane right now). If the one in use differs from this world, the PLANE tab says
+"Air differs!" in orange and the message row says so at startup, but it still obeys your choice. Flying itself always uses
+the pressure the world reports at the plane.
+
+Two ways to import a file:
+- Drag the .json file onto the plane computer's own screen (the computer's window, not the monitors).
+- Put the file into the computer's `/air` folder as `NAME.json`.
+
+## Thrust lever
+
+The lever in the cockpit shows what the computer is doing with the thrust, and you can take over with it:
+
+- **Parked:** push it forward to taxi. Pull it back to zero and the plane parks itself once it has stopped.
+- **Takeoff roll:** pull it back to idle (below a third) before the nose lifts to reject the takeoff.
+- **In the air:** move it and you have the thrust (YOU SET THE THRUST). The SPEED row on FLY becomes a THRUST row;
+  minus and plus nudge it by one notch, AUTO hands it back and the speed settles gradually. A lever left forward cannot
+  run the plane away: above the top speed the thrust fades out (OVERSPEED: THRUST REDUCED) and the lever moves back. If the speed drops close to the takeoff safety speed with
+  the autopilot on, the computer takes the thrust back by itself.
+- **On approach:** push it fully forward for a go-around.
+
+A move counts only when the lever really moves to somewhere the computer did not send it. After your move the computer
+leaves the lever alone for 3 seconds. A lever that never follows the computer is reported (THE THRUST LEVER DOES NOT MOVE)
+and from then on only read.
+
+## Engine thrust setting
+
+Thruster strength is a game setting (Create Propulsion, `config/createpropulsion-common.toml`, one file for every
+world of this game instance) and also depends on the fuel. The engines report their thrust, so the computer reads it
+whenever they run and rescales itself. PRO mode says ENGINE THRUST IS x3.00 - ADJUSTED when it finds a new value and keeps
+it in `/thrust.txt`.
+
+- The lever shows engine power: 15 of 15 is everything the engines have. Takeoff uses all of it, cruise needs about 4.
+- Taxi by lever fades the thrust out towards 16 m/s, however far the lever is pushed.
+
+## After rebuilding the plane
+
+The computer finds the two routers by kind and looks for the wheels up to 4 blocks fore and aft of where they were.
+Anything moved further needs mapping again: `tools/scanplane.py` lists every part the router can see.
+
+## The check before takeoff (ALL SYSTEMS OK)
+
+After every good landing the computer notes which part stood where, and the plane's weight. While parked it looks at
+them again every 10 seconds. The line at the bottom of the READY TO FLY screen says what it found:
+
+| It says | What it means |
+|---|---|
+| ALL SYSTEMS OK | Every part is where it was on the last good flight, and the weight is the same. |
+| SYSTEMS OK | Nothing is wrong, but there is no record yet. It is made by the first landing. |
+| CHECKING ... | A part did not answer; it looks again. Wait about half a minute. |
+| ENGINE 2 MISSING, 2 PARTS MISSING ... | Tap it for the list. Put the part back, or run `setup` if you moved it on purpose (park, open the computer, hold Ctrl+T until Protopilot has stopped, type `setup`). |
+| PLANE WAS CHANGED | Other parts, or more than 3 % heavier or lighter. Tap it, do CONTROLS CHECK, or tap IT IS FINE (two taps). |
+| ENGINE 2 NO FUEL | Fill it up. |
+
+TAKE OFF then warns once; tap it again within 20 seconds to go anyway. Only a missing control surface always stops the takeoff.
+A wire that was moved is not noticed: after changing the wiring, do the controls check below.
+
+## Takeoff thrust
+
+You choose under PERF > TAKEOFF, or on the PRO page FLIGHT PHASE (T/O THRUST):
+
+- **FULL (TOGA)**, as delivered: always everything the engines have.
+- **FLEX**: only as much thrust as this runway needs, as airliners do it. Never less than 60 %, the same limit as in real life. The page and the start screen show the
+  value, for example "Thrust: FLEX 60 %". On the first plane it needs about 930 m of runway ahead; in the real game it left the ground after 632 m instead of 588 m.
+- With FLEX chosen it still takes full thrust when the runway is too short or its length is unknown, a hill is ahead, the air is thin, an engine has stopped,
+  the plane was changed, or it has never flown with full thrust. The page says why. Propeller planes always use full thrust.
+- **During a FLEX takeoff** the button **TOGA** gives full thrust at once. The computer does the same by itself when the plane gains speed too slowly.
+
+What happens on the roll is the same with both:
+
+- Between 64 and 76 m/s the thrust is eased back to climb thrust (the amount the plane was tuned on, a third of the
+  engines at the 3x setting), so the plane leaves the ground at its usual speed. The nose comes up faster than before.
+- After liftoff it climbs out on climb thrust, then speed hold takes over. **Speed hold may use up to 100%** when it
+  needs it (a steep climb, speed running low); normally it needs far less.
+- **Short runway (less than about 930 m ahead):** the elevator goes up at once instead of slowly, and the plane leaves the ground
+  after about 400 m instead of 650 m. In real life this is called a short-field takeoff. Once it has flown one, it accepts
+  runways from about 530 m; before that, 800 m. This only counts for the weight it was flown with: heavier, it asks for 800 m again.
+- The takeoff distance is learned from real full-thrust takeoffs; until one has been flown it is a cautious estimate.
+  PLANE shows "Takeoff needs"; the runway form says "Takeoff: OK" or "Takeoff: NO".
+- Pulling the lever well below where the computer has it, before the nose comes up, still rejects the takeoff.
+
+## After rebuilding the plane: controls check
+
+If the plane was taken apart and put back together, the control surfaces may answer the wrong way round, and that cannot
+be seen while parked. The computer can measure it on the ground:
+
+1. Park with about 800 m of clear, flat ground straight ahead.
+2. Tap PERF > SYSTEMS > CONTROLS CHECK (two taps), or type `/ctlchk` in PRO mode.
+3. The plane rolls straight ahead at about 40 m/s (far below flying speed), moves the elevators, ailerons and rudder both
+   ways, measures how the plane answers, coasts to a stop and parks.
+4. The message says the result, for example `CONTROLS: PITCH OK, ROLL OK, YAW OK`. An axis that was reversed is corrected
+   and remembered (`... WAS REVERSED - CORRECTED`). `NO ANSWER` means the answer was too small to judge; nothing is changed.
+
+It stops by itself if the plane leaves the ground, leans, turns more than 12 degrees off its line or rolls more than 2.2 km.
+Moving the thrust lever by hand also stops it.
+
+## Messages when a takeoff is stopped
+
+All begin with TAKEOFF REJECTED (`... WITH THE LEVER` if you pulled the lever back):
+
+- `THE NOSE DID NOT COME UP`: the elevator has been at its stop and the nose is still down. The elevators are not working, or the plane is too heavy in front.
+- `THE PLANE DID NOT LIFT OFF`: the roll is 2.5 times longer than this plane ever needed. If it leaves the ground after all,
+  it flies on (`IT LIFTED OFF AFTER ALL`): in the air, going on is safer than stopping.
+- `ENGINE 1 GIVES NO THRUST`: check that engine and its fuel.
+
+These say directly what to do:
+
+- `THE RUNWAY WAS ENDING: NEEDS A LONGER ONE`: there was only just room left to stop.
+- `TOO WEAK TO FLY: MORE ENGINES, OR LESS WEIGHT`: it stopped getting faster before it could fly.
+- `NOSE STAYS DOWN: NEEDS MORE THRUST OR ELEVATOR`: fast enough, but the elevator cannot lift the nose.
+- `TAIL COMES UP: BIGGER ELEVATOR, OR A NOSE WHEEL`: the plane stands on a tail wheel, and its elevator is too weak to hold the tail down while the wheels drag. Put the tail wheel under the nose and the main wheels about 2 blocks behind the balance point, all legs equally long. Moving the main wheels further forward does not help. The desktop program works out the number of blocks. A bigger elevator helps too.
+- `TAIL CAME UP: ONCE MORE, AT FULL POWER`: on this plane the drag of the wheels lifts the tail before the wings carry it. The autopilot has stopped safely and tries once more by itself, with full power and full up elevator, so that it is through that speed range in one or two seconds. It watches the nose and stops again if it comes down too far. Once a plane has flown like that, it does so on every takeoff.
+- `TAIL CAME UP: TAXI BACK AND TAKE OFF AGAIN`: the same, but there is less than 500 m of runway left. Turn round, go back to the start and press **TAKE OFF** again. If it stops a second time, the plane needs a rebuild: a nose wheel instead of the tail wheel, with the main wheels about 4 blocks further back, or a much bigger elevator.
+- `TAIL CAME UP: ELEVATOR REVERSED, TAKE OFF AGAIN`: the computer now tries the elevator the other way round. If the tail comes up once more, it was not that: see the line above.
+- `AIR TOO THIN UP HERE: TRY FROM A LOWER RUNWAY`: the same aircraft may well fly from lower ground.
+- `THIN AIR: NEEDS A LONGER OR A LOWER RUNWAY`: it was still getting faster when the runway ended. High up it needs more speed, so more runway.
+- `TAIL COMES UP: LOWER RUNWAY OR BIGGER ELEVATOR`: like *TAIL COMES UP* above, but thin air is part of the cause.
+
+**An elevator connected the wrong way round:** on its first takeoff the computer notices when the nose does not follow. It pushes the elevator the other way for about half a second and compares. If that is the right way, it keeps it, and says so. It remembers this only until the computer restarts, because you may turn the bearing round yourself: best correct the sign in setup.
+
+`THE NOSE DIRECTION WAS READ WRONG: CORRECTED`: the plane lies differently in its physics body than assumed (after a
+rebuild). The computer corrected it and stopped the takeoff; start again.
+
+## No wheel brakes
+
+The computer does not use the wheel brakes on this plane. After touchdown it cuts the thrust and the plane coasts to a
+stop on its own rolling drag: about 290 m from a normal landing. Parked, the brakes stay off as well. The brake key in
+manual taxi still works. Landing distances and the "runway too short" warnings are worked out for coasting.
+(To bring braking back: `wheelBrakes = true` in the configuration at the top of `fms.lua`.)
+
+## The test runway TEST 36 / 18
+
+A marked runway is built into the world for testing: centreline at x = 7000, from z = 6500 (south end) to z = 4900
+(north end), 1600 m long and 45 wide, flush with the grass. Gray surface, white edge lines, centreline dashes, threshold
+bars and two white aiming blocks about 300 m in from each end; lanterns in the ground along the edges.
+It is saved as `TEST/36` (landing northwards) and `TEST/18` (landing southwards) and shows up under AIRPORTS and DESTINATION?.
+`tools/runway_build.py undo` puts the grass back exactly.
+
+## Taking off from a runway
+
+Standing on a saved runway, the takeoff follows the runway centreline. If the plane stands askew (up to 30 degrees), it
+first rolls forward slowly and straightens out, then applies takeoff thrust.
+
+**Staying on the centreline.** A rolling plane often pulls to one side. Protopilot finds out how strongly while it rolls, and holds against it with the nose wheel and the rudder together, during the takeoff and after the landing. It remembers the pull until the computer is restarted. On the test plane this brought the distance from the centreline at liftoff from 15 m down to 1.4 m. If your plane still wanders off, look whether a nose wheel is set up and turns the right way (the controls check tells you).
+
+## If the computer is switched off in flight
+
+Switch it back on; it needs about 1.6 seconds. It holds heading and height for 4 seconds (THE COMPUTER RESTARTED: FLYING STRAIGHT ON)
+and then goes on with the trip by itself. If you chose another destination just before, it flies there. After more than 30 minutes
+it does not go on by itself: tap DIVERT. Any key or button you use in those 4 seconds keeps the plane in your hands.
+
+- Close to the runway and lined up, it simply goes on landing (THE COMPUTER RESTARTED: LANDING GOES ON).
+- Rolling on the ground (takeoff, landing, controls check, TAXI) it steers straight and stops; it never takes off by itself afterwards.
+- Circling, it goes on circling at the place where it is then. Landing in a field for lack of fuel, it goes on with that landing.
+
+**If the program itself has a fault in flight.** The autopilot does not let go of the plane. From the first failed step a small, simple control keeps the wings level and the height. After half a second it drops the route and says AUTOPILOT FAULT: HOLDING HEADING AND ALTITUDE. Pick the destination again: often that is enough, because the fault was in the route. If it says BASIC CONTROL, STEER WITH THE KEYS, only the simple control still works: A and D turn the plane, W and S descend and climb, and when you let go it holds what it has. When the fault is over it says AUTOPILOT WORKS AGAIN. During the takeoff run it stops the plane (TAKEOFF STOPPED), unless the runway left is too short for that. On the ground it sets the engines to idle. The exact text is kept in the file `error.txt` on the plane's computer.
+
+## Clearance under the tail, nose and wing tips (no sensors)
+
+The four distance sensors on the plane are no longer read. The computer works out the room under the tail, the nose and
+both wing tips from the plane's dimensions, its pitch and bank, and its height over the ground. The strike protections
+(tail at rotation and flare, nose near the ground, wing tips in a low bank) use those figures, and the PLANE tab shows them.
+This assumes flat ground at the usual height; a hill or a building under the plane is not seen.
+If the plane is rebuilt with other dimensions, change `geom`, `distPark`, `halfSpan` and `tailSensBack` at the top of `fms.lua`.
+
+## Speeds, angles and approaches (PERF tab)
+
+Light blue = the computer decides (AUTO), yellow = set by you. **Tap a yellow number to give it back to AUTO.** Everything can be changed on the ground and in flight, and is kept after a restart.
+
+**TAKEOFF**
+
+| Setting | What it does |
+|---|---|
+| VR | The speed at which the nose comes up. |
+| V2 | The speed of the first climb. |
+| Thrust | FULL or FLEX, see "Takeoff thrust". |
+| JUST TAKE OFF | Two taps, no destination needed: climbs straight ahead to the cruise altitude and holds its heading there. Then pick a destination or steer on FLY. It removes the flight plan. |
+
+You can normally leave VR and V2 on AUTO: on the first plane they hardly change the takeoff. They can be changed on the ground, and not before a new plane's first flight, because it finds them itself. The page also says how much runway the takeoff needs and how much is ahead.
+
+**SPEEDS**
+
+| Setting | What it does |
+|---|---|
+| Climb, Cruise, Descent | Speed in m/s for each part of the flight, in steps of 5. In thin air the plane may need more speed than you set; then it flies faster instead of stalling. There is also a top speed for each altitude (about 105 m/s at Y 160 on the first plane): above it the wings lift too much. The page then says `top speed at Y 160: 105`; higher up it can go faster. It still slows down by itself for turns that would not fit, holds and the approach. |
+| Vapp | The usual speed on the final approach. Slower lands shorter but harder, faster needs more runway. Only a few m/s either way are safe (83 to 92 on the first plane, normally 88). |
+| VMO (max) | The limit: the plane never cruises faster than this. |
+| Bank limit | How steeply it turns, 15 to 30 degrees. Gentle turns need more room, so below 18 degrees the final starts further out. |
+| Auto cruise | MAX CRUISE: as fast as the air and VMO allow. ECON: the normal, slower speed. Shown while Cruise is on AUTO. |
+
+**VERTICAL**
+
+| Setting | What it does |
+|---|---|
+| Cruise alt | Cruise altitude as the game's Y (F3), in steps of 10 m. |
+| new trips | AUTO: the cruise altitude fits the distance. Tap it to use the present altitude for every new trip. Trips are still kept clear of the ground. |
+| Climb FPA, Desc. FPA | How steeply it climbs (3 to 9 degrees) and descends (2 to 5 degrees). FPA = flight path angle. |
+| Glideslope | The usual angle of the final approach, for every airport that is on AUTO. |
+| Terrain line | The highest mountain on this server (Y). The plane stays 40 m above it, see *High land*. |
+
+**APPROACH: every runway has its own.** NEXT goes through all saved runways. On AUTO the computer fits the approach to the airport:
+
+- **Obstacle before the runway** (set under RULES): the glideslope gets as steep as needed to pass 15 m above it.
+- **Short runway:** the approach speed goes down as far as needed, at most 6 %, and a steep standard glideslope gets flatter.
+- **Hills or mountains around:** a steeper glideslope, 3 or 3.5 degrees.
+- **High airport with thin air:** a faster approach and a longer final.
+
+The grey line under the glideslope says why it is what it is. To set your own:
+
+| Setting | What it does |
+|---|---|
+| G/S | Glideslope for this runway, 2 to 10 degrees (8 on aircraft other than the first one), in steps of 0.5 or 0.1. If an obstacle needs a steeper one, that wins. |
+| Vapp | Approach speed for this runway. Slopes above 4 degrees allow less slowing down. |
+| Max arrival | Speed limit for the last 15 km before this airport. |
+| Final from | How high above the runway the final approach starts. |
+| Pattern | STRAIGHT-IN, or over a LEFT or RIGHT traffic pattern. |
+
+**TOUCHDOWN + FINAL** opens the finer settings of the same runway:
+
+| Setting | What it does |
+|---|---|
+| Aim point | Where on the runway it touches down, 150 to 400 m behind the start. AUTO: 170 m on runways under 800 m, 250 m under 1200 m, 300 m under 2400 m, 400 m on longer ones, like the aiming marks on real runways. On a runway that is too short for that it lands as early as it can. |
+| Threshold | How high it crosses the start of the runway (TCH). Higher means it lands further along. |
+| Final leg | How long it flies straight towards the runway. |
+| Pattern | How far beside the runway the traffic pattern lies. |
+
+The last line shows how much runway the landing needs. On the final approach it is too late for changes: tap GO AROUND first. The same page opens with APPROACH SETUP from the arrival page and from RULES.
+
+ALL AUTO (top right, two taps) resets speeds (VR and V2 too), angles, bank and the standard glideslope. What you set for single airports, the cruise altitude and the terrain stay.
+
+**SYSTEMS** has the warning tones. In flight also LEVEL OFF (stop climbing or sinking now) TUNE (two taps; rocks the plane for 30 seconds to learn its controls) and ENG. DRILL (practice: one engine off for 15 seconds, it comes back by itself). *Flaps* sets the wing flaps by hand in flight; for the landing they are automatic again. On the ground it has CONTROLS CHECK (two taps), which rolls about 600 m straight ahead.
+
+## High land (hills and mountains)
+Many worlds have hills and mountains, and Protopilot cannot see them without help. These things keep it clear of the ground:
+
+- **Terrain line.** Tell the plane once how high the highest mountain on your server is: **PERF > VERTICAL > Terrain line**, then tap a number (100 to 500), or FLAT. With - and + you change it by 10, or type any number. The start screen asks for it too: FLAT, HILLS (100 m above the sea), MOUNTAINS (Y 319, the top of a normal world), or SET for your own number. It is saved.
+- **MSA** (minimum safe altitude) is the terrain line + 40. With the line at 350 the MSA is Y 390 and the plane cruises at Y 400 or higher, even if you typed a lower cruise altitude or a stop has a lower one. It goes below the MSA only to take off, on the final approach, to land and to climb away from a missed landing.
+- **Climbing first.** If the mountains are so high that the plane cannot reach the MSA close to the airport, it circles up over the airport first: "CIRCLING UP TO MSA 540 BEFORE IT LEAVES". EXIT HOLD sends it on its way at the end of the lap.
+- **You decide.** If you select a lower altitude yourself, it flies there, but warns you. While you are below the MSA away from an airport, the screen shows **BELOW MSA 390** in orange. AUTO at ALT brings it back up.
+- **Too high for this air.** If the air is too thin to fly at the MSA, it says so, and again before takeoff. If you go anyway, the plane cannot clear the highest peaks: plan your stops around them.
+- The line does not know what stands right next to a runway: answer *HILLS BEFORE IT?* and type hilltops as before. If the approach is clear, say so: after one landing there the plane then touches down nearer the start of the runway.
+- Typed command: `terrain 350`, `terrain off`. PRO mode: PERF page, bottom left key.
+- **Hills before the runway.** With HILLS or MOUNTAINS chosen, TAKE OFF asks once for every runway and landing direction: *HILLS BEFORE IT?* The screen says how far to look (the last 3 km, further in high mountains, because the final descent begins higher up there). Answer:
+  - **NO, ALL LOW THERE**: it lands at its normal angle.
+  - **Type the hilltops:** stand on each top, read X, Y and Z from F3, type them and tap SAVE THE TOP. Start next to the runway: a low hill 200 m before it matters more than a high one 2 km away. Type every hill in the way, the computer finds out which one decides. The plane comes in just steeply enough to pass 15 m above it, or says TOO HIGH: LAND FROM THE OTHER SIDE.
+  - **OTHER SIDE**: lands on the same runway from the opposite direction.
+  - **STRAIGHT IN / CURVED** (the button under the runway): comes in round a bend instead, from the left or the right. If the tops you typed are too high, tap **TOO HIGH: BEST WAY IN?** and the plane picks the way that works. Then type the hills along the bend too, or tap NO MORE HILLS.
+  - **I DON'T KNOW**: it comes in as steeply as it can. That clears many hills but not all of them, so watch it and be ready to tap GO AROUND.
+
+  After a landing there, the plane knows that way is free and does not ask again. You can add or change hilltops any time with **HILLTOP** on the runway's RULES page. Typed command: `hill LAKE/18 5384 151 14260`, or `hill LAKE/18 no`.
+- **Steep approaches.** The first plane comes down at up to 10°, other aircraft at up to 8°. Steeper clears a hill sooner, but the plane then floats further: about 90 m more runway per degree. So with a hill in the way it tries every slope and takes the one that leaves the most runway.
+- **It touches down on the aim point.** The last part before the touchdown (the flare) is flown along a curve that ends exactly there, on every glideslope, the way real autoland systems do it. In the simulator most landings, on slopes from 2.5 to 35 degrees, came within about 120 m of the aim point; before, they varied by more than 400 m. If a plane has less lift than its data say, it lands up to 200 m early. **The first landing may miss it by up to 200 m.** Every plane answers a little differently, so Protopilot remembers where the last three landings really touched down (separately for normal, steep and very steep slopes) and moves the glideslope by that much. Where hills stand before the runway, or nobody has said that none do, it does not come in lower for this, and touches down further along. With hills before the runway it touches down later, often 400 to 700 m in: the way in has to pass over them, and a steep way down needs a longer flare. The needed runway length includes that, and with a terrain map it lands as early as the hills allow.
+- **Curved approaches.** The plane flies the bend as slowly as its wings safely carry it, because a slower plane turns tighter, and speeds up again for the touchdown. With an engine out it can bank less, so the bend is laid out wider. The last 1 to 2.5 km are always straight. A bend therefore goes round a tall peak from about 2.5 km before the runway on. It does not help with a hill right in front of the runway: land from the other side there, or build a longer runway. In thin air (high up, or in worlds with the normal Sable air) the bend gets much wider. Set it under PERF > APPROACH > Pattern (tap until it says CURVED FROM ...), and how far it turns (30° to 90°) under TOUCHDOWN + FINAL. With a map of the land, the whole curved way is checked for hills, not only the straight line. If the plane rolls out of the bend too late and has to go around, it rolls out earlier on the next try.
+- **Runway height.** When you add a runway, the form has a field *Ground Y (F3)*: the Y you stand at on that runway. HERE fills it in. For a place you only type in, you have to give it, because a landing 12 m off in height is a crash.
+- **Too high for this air.** If a runway or the highest peaks are too close to the greatest height the air allows, TAKE OFF first says so. Tapping it twice more flies anyway.
+- **It remembers.** Every ground height it learns is kept for each 128 m square. The next flight stays 40 m above the highest ground known on the way. **MORE > EXTRAS > FORGET THE GROUND** (two taps, on the ground) forgets them all.
+- **Radar (optional).** Fit one or two *Radar Mk.1* blocks (Create: Avionics): one under the belly facing down, one in the nose facing forward. No wiring or setup is needed: the computer looks for them once by itself, and again with MORE > EXTRAS > LOOK FOR RADARS, while parked.
+  - Belly radar: it knows the true height above the ground, climbs along with rising land and keeps about 50 m. Trees and houses are mostly ignored.
+  - Nose radar: it sees 256 m ahead. Over land it does not know yet, the plane flies at normal speed instead of full speed, so that this is enough warning.
+  - A mountain that is too high: it says MOUNTAIN TOO HIGH, turns back, and circles until you choose another way. If it gets over after all, it goes on by itself.
+
+### Terrain map: let it know every hill
+The easiest way to fly among mountains. The desktop program reads the ground heights from your world, or from what *Distant Horizons* has already seen on a server, and writes one small file, `heights.dat` (60 KB at most). It only reads your world and never changes it.
+
+1. In the desktop program press **Map of the land**, choose your world or server, then **Make the map**. For your runways to be covered, drop the file `airports.txt` from the plane's computer on the page first. With a closed world, **Put it on the computer** does steps 1 and 2 for you: it asks first and makes a backup.
+2. Drag `heights.dat` onto the screen of the plane's computer, as you did with the installer. It says TERRAIN MAP LOADED.
+
+If the map does not show all the land between your runways, the plane says THE MAP SHOWS ONLY A PART: HOW HIGH IS THE LAND? and still asks you for the terrain line. If you type a line that is lower than the ground on the map, it is raised at once (LINE RAISED).
+
+The same page shows the hills before each of your runways, suggests a terrain line, and finds places for a new runway: type the length, **Find a place**, and it gives you both ends, the height and how much earth has to be moved.
+
+From then on, without any typing:
+
+- **Hills before a runway** are known. It no longer asks *HILLS BEFORE IT?* where the map covers the way in, picks the slope that clears them, or says that the hill is too high. A top you typed, or "NO", still counts more than the map.
+- **The route goes round peaks** that are too high: ROUTE GOES ROUND THE PEAKS. The points RND1, RND2 ... on the way are the bends it added. If there is no way, it says so before the takeoff.
+- **It keeps checking in flight.** Every three seconds the plane works out where the rest of the route will take it, with its real speed and bank, and also a little slower, because a turn costs speed and is then tighter. If a peak is in that path, it changes the route in time (ROUTE GOES ROUND THE PEAKS). If it finds no way at all, it circles where there is room and asks: NO WAY ROUND THE PEAKS: HOLDING. PICK ANOTHER RUNWAY. While it circles it keeps looking, and goes on by itself when it finds a way (FOUND A WAY ROUND THE PEAKS: GOING ON). If you press HOLD among mountains, it may first fly a little to the side, to a place where the whole circle is clear. If there is no such place near by, it stays on its way: NO ROOM TO CIRCLE HERE: GOING ON. It can only avoid hills that are on the map: land that nobody has seen yet counts as unknown. For a hold it takes land the map knows, if there is room.
+- **Nobody answers?** If the plane circles and asks WHERE TO, it goes on looking for a way by itself. After 5 minutes without an answer it also looks for a clear way to your other runways, the nearest first, and goes there: NO WAY TO LAKE/04, NO ANSWER: GOING TO HOME/22. To go somewhere else, choose a destination at any time.
+- **Last way out.** If a peak is close ahead and there is neither a way round nor room to circle, the plane turns away tightly (up to 35 degrees of bank) to the side that is free on the map: TERRAIN AHEAD: TURNING AWAY. It then flies straight on over clear land and looks for a new way from there.
+- **Takeoff between hills.** It looks at the hills ahead and beside the runway: it climbs steeply with full thrust, goes straight on first, or turns to the free side. If the hill ahead is too high for that, it says so and names the other direction if that one is free: HILL AHEAD: TAKE OFF THE OTHER WAY, LAKE/18.
+- **The descent.** On the last straight leg the plane may go lower than the terrain line, but it plans to stay 40 m above the ground the map shows there (in simulated flights the closest passes were 25 to 60 m). It comes down in two steps, as on a real approach chart: it stays at the height of the terrain line until it is lined up with the runway *and* has passed the high ground, then goes down to the height where the glideslope begins. If peaks stand under the last leg, the leg is made shorter, as far as the plane still has room to line up. If that is not enough, it says MOUNTAINS TOO HIGH FOR THIS AIR before the takeoff: believe it, and take another runway. When the map shows that the other end of the same runway can be reached safely, it names that one: PEAKS IN THE WAY: BETTER LAKE/36. The same warning comes when more than a small part of the way lies outside the map, because nobody knows the hills there: make a bigger map in that case. In thin air this matters: high up a plane must fly fast, and it needs the way down to slow down. If it still comes in too fast it goes around (TOO FAST) and tries a better way, or says LAKE/18 WANTS A SLOWER PLANE and lands elsewhere. The READY page shows the same before the takeoff (`! PEAKS IN THE WAY`) with the better runway end below it: one tap on *land on 04* takes it.
+- **Going around between peaks.** With a map, the way of a go-around is checked too, including how fast the plane can climb. If peaks are in the way, it climbs straight on for longer, turns to the other side, or flies round them.
+- **Turns.** High up a fast plane swings 1 to 5 km off the line in a turn. The whole route is flown in thought before the takeoff, with the turns this aircraft really makes; where one would come too close to a peak, a point is added. The time the aircraft needs to roll into and out of a bank counts, too: some big ones need 15 seconds.
+- **Room to line up.** If the way round the peaks leaves too little straight way before the runway for this aircraft, the last leg begins further out, so that the first approach works.
+- **If the terrain check itself fails** (TERRAIN CHECK HAS A FAULT), the autopilot flies on, but nothing looks out for peaks any more: watch them yourself and choose a way you know.
+- **Too steep for this aircraft.** Heavy planes with a weak elevator begin the descent earlier. If one still cannot slow down on a steep final behind a hill, the runway is refused: HILL BEFORE LAKE/18 TOO HIGH.
+- **A hill that nothing gets over.** If the map shows a hill before a runway that no way in passes, the plane does not fly there at all, neither from the ground nor when you choose it in flight: THE MAP SHOWS A HILL BEFORE LAKE/18: NOT FLOWN THERE. If the other end of the runway will do, the message names it (TRY LAKE/36). If the hill is gone in the world, make a new map, or type `hill LAKE/18 no`.
+- **The terrain line** is set from the map if you have not given one, and raised if yours is lower than the highest peak on it.
+- **The map page** shows the land in colours: green is low, brown and gray are high, red is above the plane. Tap a point to see its height (GND).
+
+A place that is not on the map is treated as before: the terrain line and your own hilltops count there. After big changes to the land (a new tower, a mountain removed) make the map again.
+
+**What it cannot do:** a steep wall much higher than the plane flies (300 m of rock in front of a plane at 80 m) comes up faster than any plane can climb or turn, even with both radars. Set the land height for worlds like that.
+
+All heights on the screens are the game's Y, the same number as in F3.
+
+## No-fly zones
+Mark areas the plane must stay out of, for example around automatic anti-air turrets. It then flies round them by itself, like round a mountain: on the way, on the approach, and when it changes its destination.
+
+**Draw one:** MAP tab, tap the place, then **NO-FLY ZONE**. The new zone is yellow until you save it.
+- **SMALLER / BIGGER** change the radius. Tap the map again to move the centre.
+- **CORNERS** makes it a polygon: tap the corner points one after another, in the order you would walk round it. UNDO takes the last one back. Three corners are the least. If its sides cross each other the zone would have holes, and the message says so.
+- **HEIGHT** decides how far up it goes: ANY HEIGHT, or up to a Y. With a height the plane may also fly over it. Take the range of the turrets, and rather too much than too little.
+- **SAVE**. The zone is red on the map.
+
+**Change one:** tap it on the map, or tap **ZONES** at the right edge for the list. ON / OFF switches a zone off without deleting it. TYPE NUMBERS is for a circle whose X, Z and radius you know.
+
+What the plane does with them:
+- **Before takeoff** it plans the way round. If the runway cannot be reached without crossing a zone, it takes the other landing direction or a curved approach. If nothing helps, it says so and stays on the ground; tapping TAKE OFF again flies through, for this flight only.
+- **In flight** a zone you add is flown round from then on. If the plane is already inside one, it takes the shortest way out.
+- **When you steer yourself** (HDG or by hand) it does not turn for you. It warns 30 seconds before the edge: *NO-FLY ZONE GUNS IN 30 s: TURN AWAY*.
+- **In an emergency** (engine out, fuel nearly gone) reaching a runway counts more than a zone.
+- **HOLD HERE** looks for a circle that stays clear.
+
+Zones are known only where you draw them: the plane cannot see turrets. Helicopters, quadcopters, VTOLs and airships know them too: see "No-fly zones for hovering craft" below. To take the zones over, copy the file `zones.txt` from one aircraft's computer to the other (a floppy disk will do) and restart that computer.
+
+At the keyboard: `zone GUNS 13800 -9100 900` (name, X, Z, radius), a height limit as fifth value, `zone BASE corner 9800 -8100` for each corner, `zone BASE top 200` or `top any`, `zone GUNS off`, `zone GUNS del`, `zone` for the list.
+
+## Fastest cruise altitude (PERF > VERTICAL > Fastest at)
+
+Thin air makes this plane faster: at Y 150 it can do about 104 m/s, at Y 340 130 m/s. **Fastest at** shows the altitude where it flies fastest and the speed there. One tap takes it and switches the cruise speed to MAX CRUISE. The message says how much time that saves on this trip.
+
+- It is the *lowest* altitude that reaches the top speed (VMO): climbing higher gains almost nothing. Raise VMO on the SPEEDS page and the suggestion moves up (VMO 170: about Y 570).
+- On short trips it only suggests what climb and descent leave room for. Under about 20 km a higher cruise saves nothing, so it stays low.
+- It never suggests an altitude below the highest terrain you entered.
+- PRO mode: PROG shows it as OPT next to CRZ. Type OPT and press the CRZ key to take it.
+
+## Extended limits (PERF > VERTICAL > Limits)
+
+Normally the autopilot flies like that of an airliner: gentle banks, glideslopes of 10 degrees at most. **Limits: EXTENDED** (two taps) raises the maximum it *may* use when hills leave no other way in. In easy land nothing changes. It stays on until you tap it again or tap ALL AUTO. On other aircraft than the first one it is not available yet.
+
+| | NORMAL | EXTENDED |
+|---|---|---|
+| Glideslope | up to 10 degrees | up to about 32 degrees, with an early pull-up |
+| Bank in a curved approach | 20 degrees | 33 degrees: the bend is about 40 % tighter |
+| Bank limit you can set (PERF > SPEEDS) | 30 degrees | 45 degrees |
+| Load when pulling up | about 1.2 g | up to about 2 g |
+
+- **How a very steep approach works:** it brakes to about 75 m/s, tips over with the engines at idle, comes down the steep line and pulls up with full power well above the runway. From there it lands as usual (the Space Shuttle did it that way). For the steepest ones it first makes a short hop upwards: at the top it is slow, and a slow plane tips over in much less room.
+- **Slow is the key.** At normal approach speed 26 degrees was the limit. Coming in slowly the same plane manages 32 (flown for real: 20, 26, 28, 30 and 34 degrees, each landed at the first try). 45 degrees would need a ceiling 100 blocks higher.
+- **Steeper is not always better.** The pull-up and the flat part behind it are long. A very steep approach helps over a high wall far out; a low hill close to the runway is cleared better with 6 to 12 degrees. The computer tries them all and takes what fits.
+- **The risk:** the way down takes about 20 seconds. If an engine stops, the dive is broken off at once and the plane lands ahead on the other engine. In the simulator (26 and 33 degrees) 6 of 10 of these landings were soft enough (about 3 m/s or less); at the worst moment, slow and just nosing over, it is still a crash (8 to 16 m/s). With both engines gone it is a crash.
+- **By itself:** when a hill top you typed in blocks the normal way, it takes the gentlest steep angle that passes 30 m above it.
+- **By hand:** tap + at *Glideslope* past 10 degrees: 12, 15, 20, 25 ...
+- **How steep is possible** depends on the height under the ceiling: tipping over needs room, because the wings carry nearly the whole weight even with the nose level. If you ask for more than fits, it takes the steepest that does and says so.
+- **It only goes down when it is lined up.** Not lined up when the steep part begins, or more than about 45 m off the path on the way down: it goes around at once, while it is still high, and tries again.
+- **It needs the hill tops** (HILL BEFORE RUNWAY). Where nobody has said what stands there, it does not come in this way.
+- Runways of 2 km and more gain the most. On short ones with a wall right before them there is no room for the pull-up either.
+
+## Runway rules (AIRPORTS > EDIT > RULES)
+
+Rules count for one landing direction. The button at the top switches to the other one.
+
+- **APPROACH** (blue): opens glideslope, speeds and pattern for this runway, see *Speeds, angles and approaches*.
+- **Obstacle / its height:** a hill (or tower) this far in front of the runway and this high. Measure to the side of the hilltop nearest to the runway, because the plane is lowest there; the height is above the runway. The plane comes in steeper, and touches down further along the runway if that is not enough. If it cannot work, the page says so. Taking off towards that hill, it warns you or climbs out steeply.
+- **LANDING OK / NO LANDING, TAKEOFF OK / NO TAKEOFF:** for one-way airports. Tap to change.
+- **CLEAR RULES** removes them all at once (no second tap).
+
+## Air curves
+
+The air curve decides how high the plane can go. `curves/high_air.json` is the repaired version of the curve with zero air at 1000: the plane's top height on it is about 635. Lift is proportional to air pressure, so half the air needs twice the speed for the same lift.
+
+## Putting Protopilot into another aircraft
+
+There are two ways: this setup in the game, or the desktop program on your PC (chapter "Set up another aircraft with the desktop program"), which does nearly everything for you.
+
+You need: a computer (best an ADVANCED one: golden, takes clicks), a peripheral router and a redstone router, all three on the aircraft and both routers **touching the computer**; engines (thrusters), at least three wheels, and flaps on flap bearings with power. Put the computer near the middle of a very big plane: the routers reach 128 blocks.
+
+1. Drag the files from the folder `protopilot` onto the window of the new computer in two rounds, because the game takes no more than 512 KB at once: first `fms.lua` alone, then `mcdu.lua`, `setup.lua` and `startup.lua`. Restart it (hold Ctrl+R). Park on flat ground with free space ahead.
+2. A list shows what is still missing and what to do. It looks again every second, so just build on. When all is there, it goes on.
+3. It looks for the parts, about half a minute, and draws your plane from above. **Count the parts.** Tap THAT IS ALL, or SOMETHING IS MISSING to search on.
+4. Tap PUSH: the engines push for a moment, and it knows where the nose is.
+5. It moves the flaps in three groups: NOSE UP, ROLL RIGHT, NOSE RIGHT. The drawing shows what you should see. Look from outside, then tap ALL RIGHT, ALL THE WRONG WAY, ONLY SOME ARE WRONG (it asks flap by flap) or NOTHING MOVED. **Look closely: a wrong answer here can crash the plane.** If it finds landing flaps, it asks about them too (FLAPS DOWN). Air brakes stay unused.
+6. Compare the sizes and the name, tap LOOKS RIGHT. It saves and starts the autopilot by itself.
+7. Stand at the start of your runway, looking along it. Tap SAVE RUNWAY, set its Length with − and +, and SAVE. Then ROUND TRIP FROM HERE, say how high the land is, and tap TAKE OFF twice. **Use the longest runway you have:** the plane does not know its flying speed yet and finds it by lifting off.
+
+Every button also has a key, shown in brackets, for grey computers. If the setup is interrupted, restart the computer: engines and flaps go to zero and it begins again. To repeat it later, hold Ctrl+T until Protopilot has stopped, then type `setup`. `setup test` goes through everything without changing the saved plane.
+
+If the nose stays down on the first takeoff, the computer tries the elevator the other way round by itself (THE CONTROLS WORKED THE WRONG WAY: CORRECTED). This does not always save the plane.
+
+On the first long straight stretch above 60 m the plane makes small movements for 30 seconds to measure how it answers. To repeat that: PERF > SYSTEMS > TUNE.
+
+Engines on one side only do not work. Without a rudder it flies; without a typewriter it flies too, but nobody can take over by hand. Any number of engines, one or several steered wheels and any weight work. A big advanced monitor becomes a touch display. A throttle lever is only used if it touches the computer. Planes that park nose-high on a tail wheel are the least tested kind.
+
+## If an engine stops, and fuel
+
+- **An engine stops (`ENGINE 1 STOPPED: LAND SOON`):** noticed within about half a second. The rudder holds the nose straight, and the other engines only get as much power as the rudder can hold. Without that limit the plane spins round (found on a real test flight). The computer measures in flight how much that is, so it works for any aircraft.
+- **If the rest is enough:** it flies on to your destination with a longer final approach.
+- **If not (`TOO WEAK TO STAY UP: LANDING STRAIGHT AHEAD`):** it lands straight ahead at once, because holding the height would only cost speed. **Your plane belongs here:** its rudder cannot hold as much power on one side as level flight needs. The nose goes down at once to keep the speed, and it flares just above the ground. In the simulator nearly all of these landings end well (2 crashes in 171 flights; 26 before version 102). Off an airport the computer has to guess the height of the ground; a radar block pointing down measures it and makes this landing safer, sometimes with the tail touching first. Not tried in the real game. It assumes flat land ahead. A rudder about three times as strong, or engines closer to the middle, would let it fly on; then every simulated case ends on the runway.
+- **Other jets:** Protopilot works out from the engines' place and the weight how hard the plane will swing, and holds against it at once. A jet with three or more engines flies on and lands on a runway in almost every simulated case (86 of 88, no crash). With two engines it depends on the plane: 78 of 113 simulated failures ended on a runway, 24 in the open, 10 in a crash (36 before version 156). Most of those crashes are two planes that cannot fly on one engine at all. If the rest cannot hold the height, it levels the wings and lands straight ahead, with a short burst of full power just before the ground. If it then turns out that it does hold (8 seconds without sinking), it flies on after all: `FLYING ON`. Height and speed help, and so do engines close to the middle and a bigger rudder. Propeller planes use the older, simpler emergency landing. All of this is tried in the simulator only.
+- **Building your own? Use three or four engines.** One engine was stopped in the simulator while made-up jets crossed high mountains. With three or more engines 106 of 139 still landed on a runway, 13 in the open, 18 were still on their way after 20 minutes, 2 crashed. With two engines none of 91 got to a runway: 37 came down softly in the open, 54 crashed. (Close to the runway about half of the twins still make it.) If it has to be two: put them close to the middle and make the rudder big.
+- **The engine comes back:** it flies on (`FLYING ON`), or climbs away and tries again if that happens during the landing.
+- **On the runway:** the takeoff is always stopped when the remaining engine would push the plane sideways.
+- **All engines stop:** this plane comes down too fast for a safe landing. Watch the fuel.
+- **Fuel:** the computer learns on each flight how much is burnt. `THE FUEL MAY NOT REACH ...` comes when the trip is too long, and with less than 5 minutes left it lands at a clearly closer runway by itself. The start screen warns before takeoff (`! Fuel for 38 km only`).
+- **Circling with little fuel:** it leaves the circle in time for the nearest runway (`FUEL LOW: LANDING AT ...`). If a landing then fails, it flies a short way round for the next try. If the fuel ends before any runway is reached, it lands under power in the field ahead (`TOO LITTLE FUEL: LANDING IN THE FIELD AHEAD`), only over flat land. Afterwards the screen says `LANDED IN A FIELD`; your destination is kept: fill the tanks, tap WHERE NEXT? and take off from there. This needs tanks the computer can read, as on your plane.
+- **The game's computer stands still for some seconds (server lag):** the plane flies on with the controls as they were. When it happens again within a minute, the autopilot steers more gently for 30 seconds.
+- **Practice (above 60 m, PRO mode):** `/drill 1 15` switches engine 1 off for 15 seconds, `/drill off` ends it. If the plane cannot hold its height without that engine, the practice ends by itself (`PRACTICE ENDED`), but it has lost height by then.
+
+## Small and slow planes
+
+A slow plane needs less room, so Protopilot flies a smaller landing pattern with it. A light plane that flies about 30 m/s starts its final about 3 km before the runway, not 9 km, and one circuit takes about 5 minutes in the simulator (it was 14). You do not have to set anything.
+
+You can still change it for each runway: the length of the final and the width of the pattern can be set shorter for a slow plane than for a fast one.
+
+## Planes with propellers
+
+The autopilot can fly planes with thrusters or with propellers. It sets a propeller's speed through a *Rotation Speed Controller* in the shaft, reached by the peripheral router or on a wired modem. A clutch or gearshift alone is not enough. Several propellers may share one controller; the autopilot then treats them as one engine.
+
+Setup turns one controller after the other for a moment and asks you once which way the plane rolled. With the mod *Create: Avionics* it reads the size and push of every propeller itself. Without that mod it asks you how many propellers and sails there are. If it says "A propeller does not push", look at that propeller: overstressed means more engines or fewer sails; not turning means a gap in the shaft, a powered clutch, or a bearing without its sails. If it says DO NOT FLY, repair it first.
+
+A propeller pushes less the faster you fly and the higher you are. So a propeller plane has its own top speed and top height, and the autopilot works them out. On the first takeoff it weighs the real thrust ("PROPELLERS WEIGHED").
+
+With Create: Avionics the autopilot is made to notice within about half a second when a propeller stops, is overstressed or comes apart, and names it, counted from the left: "PROPELLER 2 (RIGHT) STOPPED - LAND SOON". On the runway it stops the takeoff. Without the mod it can only tell from the way the plane slows down and swings; that takes a few seconds, and it can miss it.
+
+**If a propeller stops:** the computer holds the nose straight, gives the other propellers only as much power as the rudder can hold, and lands ahead. In simulated flights over flat land in calm air, with at least one propeller still pulling, 3 of 280 crashed; most came down in a field, not on a runway. All three were small twins that lost one of their two propellers in the climb. Very heavy planes with much drag do worse. A bigger rudder helps most.
+
+If **all** propellers stop, nearly every propeller plane hits the ground hard: most fall too fast without thrust for any pilot to catch them (in the simulator 78 of 90 crashed; perfect flying would have saved 24). So keep an eye on the power supply of the shafts.
+
+A small propeller plane (one propeller with 25 sails, approach at 25 m/s) was set up with the one-file installer and has flown in the real game five times in a row without a mishap: takeoff after about 55 m, circuits with a go-around, and with the newest version a landing 300 m behind the start of the runway at 1 m/s, on the centreline. An earlier version crashed on its very first takeoff, and the cause is fixed. Not yet tried in the game: several propellers, heavy planes, wind, and a propeller that stops in flight; those were flown in the simulator only. Make the first flight without anything you would miss.
+
+Two things to know: the thrust a propeller shows is what it pulls standing still, in flight it is less. And if you remove a plane with `/sable remove`, its propeller may stay hanging in the air; remove it separately.
+
+## Gusts and turbulence
+
+The mods of this pack have no wind that pushes such aircraft (only *Create: High Seas* has wind, and it pushes the sails of its boats). The autopilot is ready for it all the same, and for anything else that shakes the plane:
+
+- It feels how rough the air is from the way the plane rises and sinks. There is nothing to set.
+- In rough air it flies the approach faster (up to 18 %), so that a gust does not take the lift away, and lets the extra speed go before the touchdown.
+- Close to the ground it keeps the nose up, so that the main wheels touch first.
+- A slow plane that keeps floating along the runway in gusts gets slower bit by bit until it settles. (Before version 2.7 it could hang just above the ground until it had to go around, again and again.)
+- Touchdowns are harder and scatter more than in calm air. Leave 300 m more runway than usual.
+- Very small, slow planes (approach at 15 to 17 m/s, 60 km/h) are the most sensitive. In simulated gusts of a quarter of their speed, 3 of 22 flights had a hard or misplaced landing; none crashed.
+
+## Do landing flaps help?
+
+Yes, but less than on a real aircraft. In this game every sail block pushes on its own. Its push grows with speed and with how steeply it meets the air; there is no curve over the whole wing, and a wing never stalls. (Worked out from the mod's formula, wing 5 degrees nose up.)
+
+| Flap angle | Lift of that block | Drag of that block |
+|---|---|---|
+| 0 | normal | normal |
+| 15 | +28 % | 5 times |
+| 30 | +38 %, the most there is | 11 times |
+| 45 | +25 % | 17 times |
+
+- A quarter of the wing at 25 degrees gives about 9 % more lift, so the plane can fly about 8 % slower. Raising the nose by 3 to 4 degrees does the same with less drag.
+- They help most when the tail would touch the ground with the nose that high, or as a brake on a steep approach.
+- *Symmetric* sails give no lift lying flat, but react more than twice as strongly when tilted. Good for rudders and elevators; as part of a wing they carry little while they are not tilted.
+- Without landing flaps, Protopilot can lower both ailerons a little instead (PERF > SYSTEMS, in flight). On the first plane 8 of 15 steps let the nose sink by only about half a degree in level flight, because its ailerons are small.
+
+### Landing flaps of their own
+
+**Building them:** one flap bearing on each wing, close to the balance point (seen from the side) and closer in than the ailerons. Both the same size, with symmetric sails, and 25 degrees set on the bearing. Connect them to the redstone router like the other flaps, then run `setup` again (or read the aircraft in with the desktop program). Setup moves them and asks *FLAPS DOWN: is this right?*: the rear edges of both must point down.
+
+**The first flight:** once the aircraft is trimmed, the autopilot tries the flaps in five steps while flying straight and level (TRYING THE LANDING FLAPS: it slows down to near its approach speed first, then about half a minute, in several pieces if it has to turn; a straight leg of 2 km is enough for a slow plane, a fast one needs more). It measures what each step gives in lift, drag and pull on the nose, and picks the best one for landing. It remembers that.
+
+**After that it works by itself:**
+
+| When | Landing flaps |
+|---|---|
+| Takeoff | half way, up again when fast enough |
+| Approach | half way first, fully down once slow |
+| Go-around | half way, then up |
+| Cruise, very steep approaches | up |
+
+Aircraft that reach flying speed in less than two seconds take off with the flaps up: they need no help, and the flaps would only throw them upwards.
+
+**Which sails?** Symmetric ones. Tried in the real game on the same small propeller plane, with 10 flap blocks on each wing (a tenth of its wing) and 25 degrees:
+
+| Flaps made of | Extra lift by lowering them | Approach, flaps up | Approach, flaps down | Touchdown, flaps up / down |
+|---|---|---|---|---|
+| normal sails | 0.019 | 24 m/s | 23 m/s | 339 / 252 m |
+| symmetric sails | 0.060 | 26 m/s | 23 m/s | 322 / 272 m |
+
+- With the flaps down both land at the same speed.
+- Symmetric flaps carry almost nothing while they are up. Added to a plane that flies well already, they leave its cruise as it is, and they hardly push the nose down when lowered.
+- Normal sails carry all the time, up or down. They are extra wing more than they are flaps: right if the plane needs a lower takeoff speed anyway.
+- If you *replace* wing blocks by symmetric flaps, the plane needs more speed whenever they are up. Add them, do not swap them.
+
+In the simulator, 18 of 21 aircraft with normal flaps could use them on their first flight and landed 3 to 12 % slower. Very strong flaps are lowered only as far as the 12 % need, otherwise the plane floats far down the runway. When one of the two flaps failed on final approach, the small plane landed normally with one degree of bank.
+
+**PERF > SYSTEMS > LANDING FLAPS** shows what they do now and how much slower the final approach is. UP, HALF, FULL and AUTO set them by hand in flight; *For landing* chooses how far they go down when landing. MEASURE AGAIN is for when you have changed them.
+
+**They stay up, and the page says why,** when they go the wrong way round, only one of them works, they are too small, they pull the nose too hard (move them closer to the balance point) or they brake too much for the engines (set a smaller angle). If they pull to one side in flight, they go up at once and the aircraft lands without them (FLAPS UNEVEN).
+
+In PRO: `flap 0` to `flap 15`, `flap` (automatic), `flap ldg 0`, `flap ldg 1`, `flap ldg full`, `flap test`.
+
+## Good to know
+
+- **Parked and nobody at the controls:** after 20 seconds the computer rests: it looks after the plane four times a second instead of twenty and draws its screens once a second. That saves the server most of the work. A tap, a key, the lever or a command wakes it at once.
+- **Touching the flight keys during the automatic landing** hands the plane to you (MANUAL FLIGHT: APPROACH CANCELLED): it no longer lands by itself. The direction you did not touch is held. Tap AUTO at ALT and at HDG, so that both are green, and it lands.
+- **ALTITUDE SET BY HAND: TAP AUTO AT ALT TO LAND:** the plane is passing its runway while following the route only sideways. Tap the same two AUTO buttons in the same order and it comes round and lands.
+- **Airports close by (less than 9 km away):** the plane lines up closer to the runway and chooses the shorter side, so a hop or a round takes about 5 minutes instead of 6.5. If it does not get lined up in time, it uses the usual longer way for the next try. Other aircraft always use the longer way, because it is more reliable for them.
+- **TOO CLOSE TO INTERCEPT FINAL: FLYING A PATTERN:** the plane noticed early that it cannot line up with the runway from where it is (usually after a sudden change of destination). It descends to the approach height, slows down and flies round for a proper final, instead of breaking off the landing at the last moment.
+- **Hands off while flying by hand:** if you leave the controls alone for 8 seconds and the plane is sinking close to the ground, the autopilot takes over by itself, levels the wings and climbs to 80 m (TOO LOW: THE AUTOPILOT TOOK OVER). It stays out of it when the thrust is at idle or you are over or just before a saved runway, so you can still land by hand.
+- **Near a high airport** the automatic height stays 60 m above it (STAYING HIGH ABOVE ...), whatever cruise height is set. The computer knows only the heights of saved airports and the ground it has flown over, so for hills on the way set *Terrain* and *Highest* under PERF > VERTICAL.
+- **High airports and thin air:** the final approach gets longer by itself there, because the plane flies faster and turns wider. The plane is always down at the final-approach height and slowed down before it lines up.
+- **Tones:** put a speaker block next to the flight computer and it plays a warning tone (ground, stall, speed, go-around), a tone when the autopilot goes off, and one tone each at 100, 50, 40, 30, 20 and 10 m before landing. Switch: PERF > SYSTEMS > Tones.
+
+## Add-ons (MORE > ADD-ONS)
+
+Each add-on is a file of its own. If one has a problem, the plane flies on without it. ADD-ONS shows which ones are there and opens their pages.
+
+### Radio link: other aircraft
+
+Aircraft with the same group code see each other and keep apart.
+
+1. Put an **ender modem** on the plane's computer. A normal wireless modem reaches only 64 blocks on the ground.
+2. MORE > ADD-ONS > RADIO LINK: tap NEW CODE, then type the same code into the other aircraft. A code of your own needs at least 6 letters or digits.
+3. **RADIO ON**: the list shows who is near, how far away, how much higher or lower, and what they are doing.
+4. **RULES ON**: your plane waits before the takeoff, circles or goes around while the runway is taken, and climbs, descends or turns away from others. Whatever you choose yourself counts.
+5. Somebody is parked in the way, but you know it is fine? Tap that row twice: it is ignored until it moves.
+6. **REMOTE ALLOWED** (two taps): the tower and your pocket computer may send this plane somewhere. Off means only you decide. Whoever touches the controls always wins.
+7. AIRPORTS: SHARE MINE sends your runways to the others. Runways from others are only saved when you tap ADD.
+
+If a runway stays blocked, the plane circles until you decide something else or the fuel gets low. If the radio stops, the flight goes on as planned. Tried in the real game with two planes on two runways, twelve landings: one waited with its takeoff until the other had passed or landed, went around, circled while the runway was taken (even across a restart of its computer), and flew in when it was free. Give the group code only to friends: whoever knows it can see your aircraft.
+
+### Airline mode: the plane flies a line by itself
+
+The aircraft flies A > B > C > A, again and again, with a stop at each airport.
+
+1. MORE > ADD-ONS > AIRLINE > ADD STOP: pick at least two airports, eight at most.
+2. Tap a stop to choose what it waits for: **TIME** (30 s to 1 h), **SIGNAL** (redstone on a side of the computer, from a loading station for example), or **GO TAP** (somebody on board taps GO NOW).
+3. **Rounds**: once, a number, or forever.
+4. Tap START twice. The page shows what comes next, and the countdown is on every page: TAKES OFF IN 9 s.
+
+Every stop needs a runway whose **length** is known. A stop without one is red in the list, and START names it. Open that runway under AIRPORTS and set *Length* with - and +.
+
+- Every takeoff has the same checks as always: parts, runway ahead, fuel, hills, traffic. The airline never overrides a "no". It then pauses and says why.
+- **Runway too short from where it stopped?** Tap the stop and choose the side where it may turn round, N SIDE for example. That side must be flat and free; the page says how many metres (230 at first; after the first turn it knows what your aircraft really needs, for a jet about 150). With STAY it waits for you.
+- **You can always step in.** Touch the controls, move the thrust lever, or pick another airport, and it pauses. CONTINUE goes on.
+- It also pauses after a hard landing, when the plane has changed its weight (something broke off?), or when an engine stopped.
+- While it waits: GO NOW leaves at once, + 1 MIN waits longer, PAUSE AFTER THIS LANDING lets it finish the flight first, STOP NOW ends the airline.
+- **DOOR SIGNAL** gives redstone while the plane stands and it is safe to board. It goes off before the plane moves.
+- It goes on after the world was closed or the computer restarted. The parts of the world along the route must stay loaded: somebody on board is enough.
+- On the very first flight nobody knows yet how much fuel it needs. Fill up before you let it go on alone.
+
+Tried in the real game: two flights in a row without anybody touching anything, from TEST to HOME and back, both landings on the line.
+
+### Tower and pocket remote
+
+A computer on the ground shows all your aircraft on a map, can send them orders, and has an arrivals and departures board like a real airport. A pocket computer shows where your aircraft is and calls it with COME HERE. The files are in the folder `ground`; its README explains the setup in five steps. An aircraft only obeys when REMOTE is allowed on its own RADIO LINK page. Where no player is near, Minecraft stops everything, so an aircraft there cannot hear you.
+
+Tried in the real game: a tower beside the runway sent the parked plane off with TAKE OFF, sent it to another airport with GO TO in the air, and showed ON TIME and LANDING on its board. While REMOTE was not allowed, the button stayed grey. The pocket remote has called and sent a hovering craft in the real game as well. If it hears several aircraft it first asks which one is yours; the airports appear by themselves.
+
+### Cockpit voice
+
+It needs a **speaker**: next to the computer, on a wired modem, or simply anywhere within 12 blocks of the computer, without a cable. The computer looks for the nearest one by itself while parked, and uses it for its warning tones too. The voice says what an airliner's crew hears: V1, rotate, positive rate, the heights before the landing, retard, and warnings such as "terrain, pull up". MORE > ADD-ONS > VOICE switches it on or off and sets the volume and what it says; TEST plays a sample. NO SPEAKER means that there is none that near; after you have placed one, press TEST and it looks again.
+
+The callouts were recorded with a neural voice (Qwen3-TTS), a deep, calm cockpit voice that was made up for this and belongs to no real person. They need no internet and no extra mod: the sounds are in the file `pp_voice.dat` (64 KB). If you record your own, put them into `suite/voice/takes` and run `suite/voice/build.py`.
+
+### Head-up display
+
+With the mod **HUD Glasses CC**: put its HUD modem next to the computer, hold the glasses, right-click the HUD modem, and put the glasses on. MORE > ADD-ONS > HUD chooses the picture; AUTO always shows the right one.
+
+- The circle with the dot shows where the plane is really flying to. Put it on the runway.
+- Pink marks are what the autopilot is aiming for. Red stripes are speeds or heights to stay out of.
+- If the letters are hard to read, change EDGE.
+
+**Without the mod**: tap the button next to "Monitor" on the same page until your monitor is shown. It becomes a flight display with blue sky and brown ground, 2 x 2 blocks or larger.
+
+## Set up another aircraft with the desktop program
+`download/Protopilot-3.1.zip` is a program for your PC (Windows, Mac, Linux). Unpack it, double-click the start file, and follow its six steps: choose the aircraft, look at it, will it fly, tune, install, after flying.
+- It opens in its own window. Closing the window ends the program.
+- It works for planes, helicopters, multicopters, VTOLs and airships.
+- It runs on Python 3.9 or newer. If Windows has none, the start file offers to install it: press Y. The test flights need nothing extra: they borrow the Java of your Minecraft launcher and the Lua inside CC: Tweaked.
+- On a server, or while the world is open: press **Get the file**, drag `protopilot.lua` onto the computer in the aircraft and type `protopilot`. It unpacks itself in a few seconds, clears out what an earlier aircraft left there, and starts the autopilot.
+- **Stuck?** Each step has one main button and says what is missing. Missing blocks (computer, router) are marked in the 3D picture with the place and the exact block name. An error stays on the page with a **Try again** button.
+- **Green, but with a yellow point?** Read "Good to know before you fly". It can say, for example, that the aircraft crashes if one engine stops.
+- **After flying** (step 6): in single player the program finds the flight logs itself. On a server, ask its owner for them: they lie in the world folder in `computercraft/computer/` and the number of your computer (type `id` on it). Drop them on the page. Helicopters, multicopters, VTOLs and airships: `hover_log.txt`, `hover_tune.txt`, `hover_cfg.txt`. Planes: `log.csv` (and `log.old`), `logbook.txt`, `airports.txt`, `lperf.txt`, `fms_learn.txt`.
+- It only reads your worlds and schematics. It writes to an aircraft only when you press Install in a world that is closed, and keeps a copy of the old files.
+- Planes check themselves once in the game after that: are all parts there, where is the nose, do the flaps move the right way? Look closely at the flaps. `setup check` on the computer repeats it.
+- Four small aircraft to try are in `download/example-aircraft` (schematics for the Create schematicannon; give the finished one an assembler).
+- After you rebuilt an aircraft, run it through the program again. The autopilot notices the change and repeats its test movements at the next takeoff.
+
+## Every flight again: the replay (desktop program, step 6)
+
+The desktop program plays your flights back in 3D and says what was good and what to change.
+
+1. Open your aircraft in step 1 and press *Read computer* in step 6. On a server, ask its owner for the files named in step 6 and drop them on the page; only `log.csv` is really needed. *Show me an example* works without any files.
+2. Every flight gets a grade from A to E. Click one: watch it from behind, from the tower or as a whole, with the instruments and curves beside it.
+3. The debriefing names the points that count most. Press a time and you see that moment.
+4. *Save to share* makes one file for friends. It opens in every browser and does not tell where in the world you flew.
+
+The computer in the plane writes everything near the ground and only a little in cruise, so the last flight fits on it. It never takes more than four fifths of the free space. Read it after a flight you want to keep: the desktop program remembers 80 flights of each aircraft.
+
+## Helicopters, multicopters, VTOLs, airships
+They get their own flight core with its own touch screen, not this MCDU.
+- **First flight:** it climbs 3 blocks and makes small test movements for about 30 seconds. Leave 15 blocks free on every side.
+- **HOME** is where it first took off. `land HOME` brings it back.
+- **Airships:** put the engines a little above the centre of mass, towards the middle of the balloon, and heavy blocks in the keel. Engines far below make it lean and crawl.
+- **Quadcopters:** propellers have no turning force in this mod, so it needs two small side propellers to turn its nose.
+- **Rotors with sails** (propeller bearings): make the aircraft one piece *while the rotors stand still*. A bearing that already turns has taken its sails with it, and they stay behind in the world. Afterwards the rotors put themselves together as soon as the flight computer turns them.
+- **Slow controls** (long relay lines, routers, big rotors): on the first flight it measures how late its commands arrive, up to half a second, and steers that much ahead.
+- `ONLY ON AND OFF`: the lift engines can only be switched, nothing between. It cannot balance on that and stays on the ground. Give each engine its own speed controller.
+- **If a lifting engine stops,** the computer notices it, usually within half a second (up to 3 seconds in a calm hover), and lands. Whether that works depends on how you build. Tested in the real game, one engine cut in the air: **six engines in a ring** and **four swivelling nozzles hung about 4 blocks below the arms** stayed level enough (21 degrees at most) and landed softly within about 2 blocks of the pad. **Four nozzles level with the centre of mass tipped over and crashed.** The computer works this out before every takeoff: `IF A LIFT ENGINE FAILS IT MAY TIP OVER: SIX ENGINES, OR HANG THE NOZZLES LOWER`. No such message (and no `NO SPARE LIFT`) means the calculation says it can level itself on what is left.
+- **`WEAK PITCH CONTROL: SHAKY WHEN THE SERVER LAGS`** (or ROLL): it flies well on a smooth server, but can wobble badly when the server keeps pausing. More distance between the engines, or more swivel angle, cures it.
+- **`DRIFTED AWAY: TEST MOVEMENTS ONCE MORE`:** something pushed it away during the first test movements (uneven thrust, a bump, or lag). It goes back and tries again; if that fails too, it lands where it started.
+
+### Terrain map for helicopters, quadcopters, VTOLs and airships
+
+Hovering craft can use the same terrain map as the planes. With it, the craft no longer climbs above the highest mountain of the whole server for every trip. It climbs only as high as the hills on its own way ask for. There is nothing to set.
+
+1. Make `heights.dat` with the desktop program (**Map of the land**, then **Make the map**), the same file as for the planes.
+2. Drag it onto the screen of the craft's computer. It says TERRAIN MAP LOADED, and the FLY page shows TERRAIN MAP: LOADED.
+
+What it does with the map:
+
+- **Height.** It flies 35 m above the highest ground on the way: 25 m of air, and 10 m for trees and houses, which are not in the map. When the craft can hardly climb that high, it accepts 25 m. If you ask for more height, it flies higher. If you ask for less than is safe, it is raised.
+- **Round the mountains.** If a mountain is too high for the craft, or going round is quicker, it flies round: GOING ROUND THE MOUNTAINS: Y 169, 1 BEND. The MAP page shows the bends.
+- **No way.** Then it stays on the ground and says so: MOUNTAINS IN THE WAY. If you send it there while it flies, it hovers: NO WAY OVER OR ROUND THE MOUNTAINS: HOVERING. PICK ANOTHER PLACE.
+- **In flight** it checks the rest of the way every three seconds, also after you pick another place or the wind pushes it aside. It climbs in time (HIGHER GROUND AHEAD) and never flies faster towards a hill than it can stop before it.
+- **Landing** at a place whose ground height nobody gave: it comes down fast to 25 m above the ground, then slowly.
+- **Emergencies.** With an engine out or little fuel it does not climb over hills to reach a pad. It lands at a pad it can reach at its height, or where it is. If the fuel will not last to the place it is going to, it says THE FUEL DOES NOT LAST THAT FAR: LANDING NEARER and comes down while the engines still run (only for craft whose fuel it can read).
+
+The line on the FLY page:
+
+| It says | It means |
+|---|---|
+| MAP: SAFE HEIGHT Y201 | the map has chosen this height |
+| MAP: Y169, GOES ROUND | the same, on a way with bends |
+| MAP: HILL AHEAD | it slows down or waits until it is high enough |
+| MAP: HILL AHEAD, CLIMB | the same warning while you steer by hand |
+| MAP: ONLY A PART KNOWN, MAP: THIS LAND UNKNOWN | the terrain line counts here, as without a map |
+| TERRAIN MAP: UNREADABLE | make the file again and drag it once more. It flies as without a map |
+| TERRAIN MAP: OFF (FAULT) | the map part had an error and is switched off. The craft flies on by the terrain line |
+
+Good to know:
+
+- **Keep a terrain line** (TUNE page). It still counts wherever the map does not know the land. An order by radio is accepted with a terrain line, or with a map that shows all of the way.
+- When you steer by hand (STICK, FLY HEADING) it only warns: HILL AHEAD: CLIMB OR STOP. It does not stop for you.
+- Trees higher than 10 m and tall towers are not in the map. Fly higher there.
+- Forget the map: TUNE, the terrain line, **FORGET THE MAP** (two taps, on the ground).
+
+### No-fly zones for hovering craft
+
+The same zones as for the planes, for example around automatic turrets. They work with and without a terrain map.
+
+**Make one:** MAP page, then **NO-FLY ZONES**.
+
+- **+ CIRCLE** asks for the middle, the radius and, if you like, a height. If you tapped a spot on the map first, its X and Z are already filled in. Without a height the zone reaches up to any height.
+- **+ CORNERS** takes you back to the map: tap the corners one after another, in the order you would walk round the area. UNDO takes the last one back, MOVE MAP puts it in the middle. Then SAVE.
+- In the list, ON / OFF switches a zone off without deleting it, CHANGE is for its name, height and radius, and a tap on the zone shows it on the map. Zones are red there, light grey when switched off.
+
+What the craft does with them:
+
+- **On the way** it flies round them: GOING ROUND NO-FLY ZONE SAM: Y 89, 2 BENDS. It may also fly over a zone with a height, if that is quicker. A zone you add in flight counts at once.
+- **A place inside a zone, or no way round:** on the ground it stays there and says so, in the air it hovers. Give the same order again and it flies through, for this flight only.
+- **If it stands in a zone** or you draw one over it, it leaves by the nearest way out.
+- **When you steer yourself** (STICK, FLY HEADING) it only warns: NO-FLY ZONE AHEAD: TURN OR STOP.
+- **In an emergency** (engine out, fuel low) landing counts more than a zone.
+
+Tried in the real game with a craft on four thrusters: round a circle and an area with corners on the way there and back, and a place inside a zone refused.
+
+The commands are the same as for the planes: `zone GUNS 13800 -9100 900`, `zone BASE corner 9800 -8100`, `zone GUNS off` and so on.
+
+### Radio for helicopters, multicopters, VTOLs and airships
+Put an ender modem on the computer in the aircraft. Tap PLANE, then RADIO LINK.
+
+- **NEW CODE** makes a group code. Type the same code into your other aircraft, the tower and the remote. Without a code nothing is sent.
+- Now everybody in the group sees each other on the map, and aircraft on autopilot keep apart by themselves. If a pad is taken, yours waits beside it. Four aircraft on three pads work well; eight get along, but it is tight and some wait long.
+- **REMOTE ALLOWED** (tap twice) lets the tower and the pocket remote send this aircraft. It is off until you want it. Whoever touches the controls always wins.
+- The first flight needs somebody on board, and you must have told it once how high the land is (TUNE).
+- **COME HERE, RIGHT TO ME** on the remote: it lands some metres beside you and says on which side. Keep away from that side.
+- "PP-12 TAKES OFF THERE. ONCE MORE = ANYWAY" means somebody is moving close by. Wait, or tap again if you are sure.
+- When you fly by hand it only warns you. Keeping apart is then your job.
+
+- **GO TO, ITS PAD (HOME)** sends it back to where it first took off. **HOLD** stops it in the air, FLY ON lets it go on.
+- The remote says beforehand what is still missing ("FIRST FLIGHT: SOMEBODY HAS TO BE ON BOARD", "SAY FIRST ON BOARD HOW HIGH THE LAND IS").
+
+Tried in the real game with a craft on four thrusters: COME HERE (it landed 13 m beside the player), HOLD and FLY ON on the way, and back to its pad (0.1 m beside the middle). Several hovering aircraft at the same pad have been tested in the simulator only.

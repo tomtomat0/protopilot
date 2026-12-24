@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Protopilot Import</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="wrap head">
+    <div>
+      <h1>Protopilot Import</h1>
+      <p>Pick your aircraft. You get an autopilot that is set up for it.</p>
+    </div>
+    <button id="quit" class="quiet" type="button">Close program</button>
+  </div>
+</header>
+<main class="wrap">
+  <noscript><p class="note bad">This page needs JavaScript. Switch it on for this page, or use the program on the command line (see README).</p></noscript>
+
+  <section id="s1" aria-labelledby="h1">
+    <h2 id="h1"><span class="no">1</span> Where is your aircraft?</h2>
+    <div class="body">
+      <p>Your worlds and schematics are only read, never changed. An aircraft from a world is taken as it was when the game last saved.</p>
+      <div id="places" aria-live="polite"><p class="soft">Looking for Minecraft on this computer ...</p></div>
+      <details id="own">
+        <summary>It is somewhere else</summary>
+        <form id="lookForm">
+          <label for="path">Path of a world, a schematic (.nbt) or a Minecraft folder</label>
+          <div class="row"><input id="path" type="text" autocomplete="off" spellcheck="false"><button type="submit">Look there</button></div>
+        </form>
+      </details>
+      <div id="lookMsg" role="alert"></div>
+    </div>
+  </section>
+
+  <section id="s2" aria-labelledby="h2" hidden>
+    <h2 id="h2" tabindex="-1"><span class="no">2</span> Which one is it?</h2>
+    <div class="body">
+      <div id="listMsg" aria-live="polite"></div>
+      <div id="filterRow" hidden><label for="filter">Search by name</label><input id="filter" type="search" autocomplete="off"></div>
+      <ul id="crafts" class="crafts"></ul>
+      <button id="more" class="quiet" type="button" hidden>Show more</button>
+      <button id="small" class="quiet" type="button" hidden>Show small parts</button>
+    </div>
+  </section>
+
+  <section id="s3" aria-labelledby="h3" hidden>
+    <h2 id="h3" tabindex="-1"><span class="no">3</span> Analyse and tune</h2>
+    <div class="body">
+      <p id="chosen"></p>
+      <div id="chosenPic" class="pics"></div>
+      <label for="name">Its name on the autopilot's screen</label>
+      <input id="name" type="text" maxlength="20" autocomplete="off" placeholder="For example SKYLINER">
+      <label class="check"><input id="flights" type="checkbox" checked> <span>Fly it in the simulator as well. It takes longer, but shows whether it really flies.</span></label>
+      <div class="row"><button id="run" class="big" type="button">ANALYSE AND TUNE</button><button id="stop" class="big stop" type="button" hidden>STOP</button></div>
+      <div id="work" hidden>
+        <ol id="stages" class="stages"><li data-s="read">Read the blocks</li><li data-s="analyse">Find the parts</li><li data-s="tune">Tune and fly</li><li data-s="report">Report</li></ol>
+        <progress id="bar" aria-label="Progress"></progress>
+        <p id="now" aria-live="polite"></p>
+        <details><summary>Details</summary><div id="log" class="log" tabindex="0"></div></details>
+      </div>
+      <div id="runMsg" role="alert"></div>
+    </div>
+  </section>
+
+  <section id="s4" aria-labelledby="h4" hidden>
+    <h2 id="h4" tabindex="-1"><span class="no">4</span> Does it fly?</h2>
+    <div class="body" id="result"></div>
+  </section>
+
+  <section id="s5" aria-labelledby="h5" hidden>
+    <h2 id="h5" tabindex="-1"><span class="no">5</span> Save the files</h2>
+    <div class="body">
+      <p>This makes a new folder with everything for the computer in your plane, the report, and INSTALL.txt, which says step by step how it gets into the game.</p>
+      <form id="saveForm">
+        <label for="place">New folder</label>
+        <input id="place" type="text" autocomplete="off" spellcheck="false">
+        <div class="row"><button type="submit" class="big">SAVE FILES</button></div>
+      </form>
+      <div id="saveMsg" role="alert"></div>
+      <div id="install"></div>
+    </div>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

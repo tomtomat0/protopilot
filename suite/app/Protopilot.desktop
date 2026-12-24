@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Protopilot
+Comment=Autopilot for Create Aeronautics: check, tune, install
+Exec=sh -c "cd \\"\\$(dirname \\"\\$1\\")\\" && exec ./start.sh" sh %k
+Terminal=false
+StartupWMClass=Protopilot
+Categories=Utility;

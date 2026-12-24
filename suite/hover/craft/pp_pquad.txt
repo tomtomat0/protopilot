@@ -1,0 +1,149 @@
+{
+  act = {
+    {
+      ctl = {
+        call = "setGeneratedSpeed",
+        hi = -256,
+        lo = 0,
+        per = {
+          router = { 5, 0, 0 }
+        },
+        unit = "rpm"
+      },
+      dir = { f = 0, r = 0, u = 1 },
+      id = "right",
+      max = 256,
+      min = 0,
+      pexp = 1,
+      pos = { f = -0, r = 4, u = 2 },
+      steps = 0,
+      tau = 0.31,
+      tq = 0,
+      type = "aeronautics:wooden_propeller",
+      vdep = 10
+    },
+    {
+      ctl = {
+        call = "setGeneratedSpeed",
+        hi = -256,
+        lo = 0,
+        per = {
+          router = { -3, 0, 0 }
+        },
+        unit = "rpm"
+      },
+      dir = { f = 0, r = 0, u = 1 },
+      id = "left",
+      max = 256,
+      min = 0,
+      pexp = 1,
+      pos = { f = -0, r = -4, u = 2 },
+      steps = 0,
+      tau = 0.31,
+      tq = 0,
+      type = "aeronautics:wooden_propeller",
+      vdep = 10
+    },
+    {
+      ctl = {
+        call = "setGeneratedSpeed",
+        hi = -256,
+        lo = 0,
+        per = {
+          router = { 1, 0, -4 }
+        },
+        unit = "rpm"
+      },
+      dir = { f = 0, r = 0, u = 1 },
+      id = "nose",
+      max = 256,
+      min = 0,
+      pexp = 1,
+      pos = { f = 4, r = 0, u = 2 },
+      steps = 0,
+      tau = 0.31,
+      tq = 0,
+      type = "aeronautics:wooden_propeller",
+      vdep = 10
+    },
+    {
+      ctl = {
+        call = "setGeneratedSpeed",
+        hi = -256,
+        lo = 0,
+        per = {
+          router = { 1, 0, 4 }
+        },
+        unit = "rpm"
+      },
+      dir = { f = 0, r = 0, u = 1 },
+      id = "tail",
+      max = 256,
+      min = 0,
+      pexp = 1,
+      pos = { f = -4, r = 0, u = 2 },
+      steps = 0,
+      tau = 0.31,
+      tq = 0,
+      type = "aeronautics:wooden_propeller",
+      vdep = 10
+    },
+    {
+      ctl = {
+        call = "setGeneratedSpeed",
+        hi = -256,
+        lo = 256,
+        per = {
+          router = { 1, 0, -2 }
+        },
+        unit = "rpm"
+      },
+      dir = { f = 0, r = 1, u = 0 },
+      id = "sideN",
+      max = 256,
+      min = -256,
+      pexp = 1,
+      pos = { f = 2, r = 1, u = 1 },
+      steps = 0,
+      tau = 0.31,
+      tq = 0,
+      type = "aeronautics:wooden_propeller",
+      unsure = true,
+      vdep = 10
+    },
+    {
+      ctl = {
+        call = "setGeneratedSpeed",
+        hi = -256,
+        lo = 256,
+        per = {
+          router = { 1, 0, 2 }
+        },
+        unit = "rpm"
+      },
+      dir = { f = 0, r = -1, u = 0 },
+      id = "sideT",
+      max = 256,
+      min = -256,
+      pexp = 1,
+      pos = { f = -2, r = -1, u = 1 },
+      steps = 0,
+      tau = 0.31,
+      tq = 0,
+      type = "aeronautics:wooden_propeller",
+      unsure = true,
+      vdep = 10
+    }
+  },
+  comOffset = { f = 0, r = 0, u = 0.47 },
+  computerAt = { f = 0, r = 0, u = 1 },
+  drag = { f = 0.5, r = 0.5, u = 0.5 },
+  format = 1,
+  forward = "north",
+  gear = 3,
+  inertia = { pitch = 165, roll = 165, yaw = 230 },
+  kind = "multi",
+  mass = 27.5,
+  name = "PP PROPELLER QUAD",
+  size = { height = 5, length = 9, span = 9 }
+}

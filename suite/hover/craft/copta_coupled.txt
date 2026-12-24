@@ -1,0 +1,82 @@
+{
+  act = {
+    {
+      ctl = { call = "setTargetSpeed", hi = 256, lo = 0, per = "Create_RotationSpeedController_0", unit = "rpm" },
+      dir = { f = 0, r = 0, u = 1 },
+      id = "fl",
+      max = 6019.87,
+      min = 0,
+      pexp = 1,
+      pos = { f = 7, r = -7, u = 1 },
+      steps = 0,
+      tau = 0.607018,
+      tq = 0,
+      type = "aeronautics:propeller_bearing",
+      vdep = 96
+    },
+    {
+      ctl = { call = "setTargetSpeed", hi = 256, lo = 0, per = "Create_RotationSpeedController_0", unit = "rpm" },
+      dir = { f = 0, r = 0, u = 1 },
+      follow = { id = "fl", k = 1 },
+      id = "fr",
+      max = 6019.87,
+      min = 0,
+      pexp = 1,
+      pos = { f = 7, r = 7, u = 1 },
+      steps = 0,
+      tau = 0.607018,
+      tq = 0,
+      type = "aeronautics:propeller_bearing",
+      vdep = 96
+    },
+    {
+      ctl = { call = "setTargetSpeed", hi = 256, lo = 0, per = "Create_RotationSpeedController_0", unit = "rpm" },
+      dir = { f = 0, r = 0, u = 1 },
+      follow = { id = "fl", k = 1 },
+      id = "bl",
+      max = 6019.87,
+      min = 0,
+      pexp = 1,
+      pos = { f = -7, r = -7, u = 1 },
+      steps = 0,
+      tau = 0.607018,
+      tq = 0,
+      type = "aeronautics:propeller_bearing",
+      vdep = 96
+    },
+    {
+      ctl = { call = "setTargetSpeed", hi = 256, lo = 0, per = "Create_RotationSpeedController_0", unit = "rpm" },
+      dir = { f = 0, r = 0, u = 1 },
+      follow = { id = "fl", k = 1 },
+      id = "br",
+      max = 6019.87,
+      min = 0,
+      pexp = 1,
+      pos = { f = -7, r = 7, u = 1 },
+      steps = 0,
+      tau = 0.607018,
+      tq = 0,
+      type = "aeronautics:propeller_bearing",
+      vdep = 96
+    }
+  },
+  com = { x = 100, y = 70, z = 100 },
+  drag = { f = 36.8426, r = 52.6323, u = 63.1588 },
+  format = 1,
+  forward = "north",
+  gear = 2.5,
+  inertia = { pitch = 42325.8, roll = 42325.8, yaw = 80110.3 },
+  kind = "multi",
+  lift = {
+    parts = {
+      {
+        force = 990,
+        pexp = 0,
+        pos = { f = 0, r = 0, u = 0 }
+      }
+    }
+  },
+  mass = 1080,
+  name = "ONE-SHAFT QUAD, NO TRANSMISSIONS",
+  size = { height = 5, length = 21, span = 21 }
+}

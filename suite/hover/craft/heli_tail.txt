@@ -1,0 +1,72 @@
+{
+  act = {
+    {
+      cone = 12,
+      ctl = { call = "setTargetSpeed", hi = 128, lo = 0, per = "Create_RotationSpeedController_0", unit = "rpm" },
+      dir = { f = 0, r = 0, u = 1 },
+      id = "main",
+      level = true,
+      max = 3200,
+      min = 0,
+      pexp = 1,
+      pos = { f = 0.1, r = 0, u = 3 },
+      steps = 0,
+      tau = 0.619653,
+      tq = 0,
+      type = "aeronautics:gyroscopic_propeller_bearing",
+      vdep = 100
+    },
+    {
+      ctl = { call = "setTargetSpeed", hi = 128, lo = -128, per = "Create_RotationSpeedController_1", unit = "rpm" },
+      dir = { f = 0, r = 1, u = 0 },
+      id = "tail",
+      max = 128,
+      min = -128,
+      pexp = 1,
+      pos = { f = -8, r = 0, u = 0.5 },
+      steps = 0,
+      tau = 0.31,
+      tq = 0,
+      type = "aeronautics:wooden_propeller",
+      vdep = 10
+    },
+    {
+      ctl = { call = "setTargetSpeed", hi = 256, lo = -256, per = "Create_RotationSpeedController_2", unit = "rpm" },
+      dir = { f = 1, r = 0, u = 0 },
+      id = "push",
+      max = 256,
+      min = -256,
+      pexp = 1,
+      pos = { f = -1, r = 0, u = 0 },
+      steps = 0,
+      tau = 0.31,
+      tq = 0,
+      type = "aeronautics:wooden_propeller",
+      vdep = 10
+    },
+    {
+      ctl = { call = "setTargetSpeed", hi = 128, lo = -128, per = "Create_RotationSpeedController_3", unit = "rpm" },
+      dir = { f = 0, r = 1, u = 0 },
+      id = "nose",
+      max = 128,
+      min = -128,
+      pexp = 1,
+      pos = { f = 4, r = 0, u = 0 },
+      steps = 0,
+      tau = 0.31,
+      tq = 0,
+      type = "aeronautics:wooden_propeller",
+      vdep = 10
+    }
+  },
+  com = { x = 100, y = 70, z = 100 },
+  drag = { f = 10.7407, r = 15.3439, u = 18.4127 },
+  format = 1,
+  forward = "north",
+  gear = 2.5,
+  inertia = { pitch = 3159.64, roll = 714.85, yaw = 3159.64 },
+  kind = "heli",
+  mass = 170,
+  name = "TAIL ROTOR HELI",
+  size = { height = 5, length = 14, span = 5 }
+}

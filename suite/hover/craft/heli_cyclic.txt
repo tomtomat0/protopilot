@@ -1,0 +1,60 @@
+{
+  act = {
+    {
+      ctl = { call = "setTargetSpeed", hi = 160, lo = 0, per = "Create_RotationSpeedController_0", unit = "rpm" },
+      dir = { f = 0, r = 0, u = 1 },
+      id = "main",
+      max = 4000,
+      min = 0,
+      pexp = 1,
+      pos = { f = 0, r = 0, u = 3 },
+      steps = 0,
+      tau = 0.619653,
+      tilt = {
+        axis = { f = 0, r = 1, u = 0 },
+        ctl = { call = "setTargetAngle", hi = 10, lo = -10, per = "tilt_adapter_0", unit = "deg" },
+        from = -10,
+        rate = 60,
+        steps = 15,
+        tau = 0.15,
+        to = 10
+      },
+      tilt2 = {
+        axis = { f = 1, r = 0, u = 0 },
+        ctl = { call = "setTargetAngle", hi = 10, lo = -10, per = "tilt_adapter_1", unit = "deg" },
+        from = -10,
+        rate = 60,
+        steps = 15,
+        tau = 0.15,
+        to = 10
+      },
+      tq = 0,
+      type = "aeronautics:propeller_bearing",
+      vdep = 100
+    },
+    {
+      ctl = { call = "setTargetSpeed", hi = 256, lo = -256, per = "Create_RotationSpeedController_1", unit = "rpm" },
+      dir = { f = 0, r = 1, u = 0 },
+      id = "tail",
+      max = 256,
+      min = -256,
+      pexp = 1,
+      pos = { f = -8, r = 0, u = 0.5 },
+      steps = 0,
+      tau = 0.31,
+      tq = 0,
+      type = "aeronautics:wooden_propeller",
+      vdep = 10
+    }
+  },
+  com = { x = 100, y = 70, z = 100 },
+  drag = { f = 12.3656, r = 17.6651, u = 21.1981 },
+  format = 1,
+  forward = "north",
+  gear = 2.5,
+  inertia = { pitch = 3903.08, roll = 883.05, yaw = 3903.08 },
+  kind = "heli",
+  mass = 210,
+  name = "CYCLIC HELI",
+  size = { height = 5, length = 14, span = 5 }
+}

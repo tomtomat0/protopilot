@@ -1,0 +1,122 @@
+{
+"note": "Create: Propulsion 1.1.5: thrust at full power (kN) and fuels [thrust %, use %], the mod's defaults; the game's own config/createpropulsion-common.toml goes first. Used by ppimport/analyze_engines.py",
+"base": {
+"thruster": 533.333,
+"ion_thruster": 800.0,
+"vector_thruster": 733.333,
+"liquid_vector_thruster": 733.333,
+"solid_fuel_thruster": 200.0,
+"creative_thruster": 666.667,
+"creative_vector_thruster": 733.333
+},
+"fuels": {
+"createpropulsion:turpentine": [
+100.0,
+150.0
+],
+"minecraft:lava": [
+75.0,
+100.0
+],
+"createdieselgenerators:plant_oil": [
+55.0,
+170.0
+],
+"immersiveengineering:plantoil": [
+55.0,
+170.0
+],
+"createdieselgenerators:ethanol": [
+70.0,
+140.0
+],
+"immersiveengineering:ethanol": [
+70.0,
+140.0
+],
+"mekanismgenerators:bioethanol": [
+75.0,
+135.0
+],
+"northstar:biofuel": [
+80.0,
+125.0
+],
+"createdieselgenerators:biodiesel": [
+90.0,
+110.0
+],
+"immersiveengineering:biodiesel": [
+90.0,
+110.0
+],
+"immersiveengineering:high_power_biodiesel": [
+105.0,
+95.0
+],
+"createdieselgenerators:diesel": [
+100.0,
+100.0
+],
+"tfmg:diesel": [
+100.0,
+100.0
+],
+"stellaris:diesel": [
+100.0,
+100.0
+],
+"tfmg:naphtha": [
+95.0,
+105.0
+],
+"tfmg:kerosene": [
+230.0,
+90.0
+],
+"createdieselgenerators:gasoline": [
+125.0,
+80.0
+],
+"tfmg:gasoline": [
+125.0,
+80.0
+],
+"tfmg:lpg": [
+120.0,
+85.0
+],
+"northstar:hydrocarbon": [
+130.0,
+75.0
+],
+"stellaris:fuel": [
+115.0,
+100.0
+],
+"mekanism:hydrogen": [
+230.0,
+90.0
+],
+"createaddition:bioethanol": [
+75.0,
+135.0
+],
+"createaddition:seed_oil": [
+55.0,
+170.0
+],
+"northstar:methane": [
+105.0,
+95.0
+],
+"northstar:liquid_hydrogen": [
+230.0,
+90.0
+],
+"immersivepetroleum:diesel_sulfur": [
+100.0,
+100.0
+]
+}
+}

@@ -1,0 +1,1912 @@
+{
+ "_meta": {
+  "config": "instance config/createpropulsion-common.toml: all thruster bases x3 of default; useAtmosphericPressure=false (also the default); AeroEngine config at defaults",
+  "from_": "agent PARTS-B, javap of the jars in the instance's mods folder",
+  "fuel_note": "thrust = datapack thrust_multiplier * config efficiency/100; burn = config burnRate/100 (instance config). Fluids of absent mods omitted.",
+  "thruster_fuels_thrust_then_burn": {
+   "createaddition:bioethanol": [
+    0.75,
+    1.35
+   ],
+   "createaddition:seed_oil": [
+    0.55,
+    1.7
+   ],
+   "createdieselgenerators:biodiesel": [
+    0.9,
+    1.1
+   ],
+   "createdieselgenerators:diesel": [
+    1.1,
+    1.0
+   ],
+   "createdieselgenerators:ethanol": [
+    0.665,
+    1.4
+   ],
+   "createdieselgenerators:gasoline": [
+    1.5,
+    0.8
+   ],
+   "createdieselgenerators:plant_oil": [
+    0.495,
+    1.7
+   ],
+   "createpropulsion:turpentine": [
+    1.0,
+    1.5
+   ],
+   "minecraft:lava": [
+    0.75,
+    1.0
+   ]
+  },
+  "units": "force in kpg*m/s2 at air pressure 1, standing still; gravity 11"
+ },
+ "aeroengineering:adjustable_copycat_sail": {
+  "certain": false,
+  "control": null,
+  "force": {
+   "constants": {
+    "liftScalar": 0.475
+   },
+   "formula": "sable lift surface (default scalar 0.475)",
+   "pexp": 1,
+   "vdep": 0
+  },
+  "fuel": null,
+  "kind": "wing",
+  "mass": 0.2,
+  "name": "Copycat sail (+top/bottom)",
+  "notes": "",
+  "source": "AdjustableCopycatSailBlock",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "aeroengineering:adjustable_copycat_symmetric_sail": {
+  "certain": true,
+  "control": null,
+  "force": {
+   "constants": {
+    "liftScalar": 0,
+    "parallelDrag": 1.75
+   },
+   "formula": "no lift; drag 1.75 * pressure * v along its normal",
+   "pexp": 1,
+   "vdep": 0
+  },
+  "fuel": null,
+  "kind": "fin",
+  "mass": 0.2,
+  "name": "Copycat symmetric sail",
+  "notes": "",
+  "source": "AdjustableCopycatSymmetricSailBlock#sable$getLiftScalar/getParallelDragScalar",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "aeroengineering:airflow_engine_afterburner": {
+  "certain": false,
+  "control": null,
+  "force": null,
+  "fuel": null,
+  "kind": "engine_structure",
+  "mass": 1.0,
+  "name": "Adjustable afterburner",
+  "notes": "structure part, no own force",
+  "source": "data/aeroengineering/physics_block_properties",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "aeroengineering:airflow_nozzle": {
+  "certain": false,
+  "control": null,
+  "force": null,
+  "fuel": null,
+  "kind": "engine_structure",
+  "mass": 1.0,
+  "name": "Adjustable tail nozzle (looks only)",
+  "notes": "structure part, no own force",
+  "source": "data/aeroengineering/physics_block_properties",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "aeroengineering:copycat_engine_casing": {
+  "certain": false,
+  "control": null,
+  "force": null,
+  "fuel": null,
+  "kind": "engine_structure",
+  "mass": 0.5,
+  "name": "Copycat casing",
+  "notes": "structure part, no own force",
+  "source": "data/aeroengineering/physics_block_properties",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "aeroengineering:copycat_engine_nozzle": {
+  "certain": false,
+  "control": null,
+  "force": null,
+  "fuel": null,
+  "kind": "engine_structure",
+  "mass": 0.5,
+  "name": "Copycat nozzle",
+  "notes": "structure part, no own force",
+  "source": "data/aeroengineering/physics_block_properties",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "aeroengineering:engine_afterburner": {
+  "certain": true,
+  "control": {
+   "call": null,
+   "hi": 15,
+   "how": "redstone link frequency",
+   "lo": 0,
+   "mainThread": false,
+   "per": null,
+   "unit": "redstone",
+   "with_ccaeroengine": {
+    "call": "setStrength(0..15), release()",
+    "per": "aeroengine_afterburner"
+   }
+  },
+  "force": {
+   "constants": {},
+   "formula": "S 0.8 -> 5.0 (x6.25) while signalled, combustor at level 15 and start mode; fuel x4",
+   "pexp": 0,
+   "vdep": 0
+  },
+  "fuel": null,
+  "kind": "engine_control",
+  "mass": 1.0,
+  "name": "Afterburner",
+  "notes": "",
+  "source": "EngineAfterburnerBlockEntity#isAfterburnerSignalActive",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "aeroengineering:engine_casing": {
+  "certain": false,
+  "control": null,
+  "force": null,
+  "fuel": null,
+  "kind": "engine_structure",
+  "mass": 0.5,
+  "name": "Engine casing",
+  "notes": "structure part, no own force",
+  "source": "data/aeroengineering/physics_block_properties",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "aeroengineering:engine_combustor": {
+  "certain": true,
+  "control": {
+   "call": "redstone relay setAnalogOutput(side, 0..15)",
+   "hi": 15,
+   "how": "redstone on the combustor (GUI 'external redstone' mode, then 0-15 = throttle) or redstone-link pulses (up/down by pulse step, start toggle). No CC peripheral in this pack: ccaeroengine is disabled",
+   "lo": 0,
+   "mainThread": false,
+   "per": "redstone (on the combustor)",
+   "unit": "redstone",
+   "with_ccaeroengine": {
+    "call": "setStartMode(bool), setThrottle(0..15, fractional), getThrottle(), setExternalRedstoneMode(bool), getFuel(), getFuelConsumption()",
+    "mainThread": true,
+    "per": "aeroengine_combustor"
+   }
+  },
+  "force": null,
+  "fuel": "aviation kerosene only: mB/s = 0.5 + n (n = combustor level 0-15), x4 on the n part with afterburner; combustor tank 200 mB",
+  "kind": "engine_control",
+  "mass": 1.5,
+  "name": "Combustor",
+  "notes": "",
+  "source": "blockentity.EngineCombustorBlockEntity#setRedstoneStrength/consumeFuel/receiveLinkedSignal",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "aeroengineering:engine_compressor": {
+  "certain": false,
+  "control": null,
+  "force": null,
+  "fuel": null,
+  "kind": "engine_structure",
+  "mass": 1.5,
+  "name": "Compressor",
+  "notes": "structure part, no own force",
+  "source": "data/aeroengineering/physics_block_properties",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "aeroengineering:engine_encased_fluid_pipe": {
+  "certain": false,
+  "control": null,
+  "force": null,
+  "fuel": null,
+  "kind": "engine_structure",
+  "mass": 0.5,
+  "name": "Encased pipe",
+  "notes": "structure part, no own force",
+  "source": "data/aeroengineering/physics_block_properties",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "aeroengineering:engine_encased_shaft": {
+  "certain": false,
+  "control": null,
+  "force": null,
+  "fuel": null,
+  "kind": "engine_structure",
+  "mass": 0.5,
+  "name": "Encased shaft",
+  "notes": "structure part, no own force",
+  "source": "data/aeroengineering/physics_block_properties",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "aeroengineering:engine_exhaust_cone": {
+  "certain": true,
+  "control": {
+   "call": null,
+   "hi": 15,
+   "how": "redstone link frequency set on the block",
+   "lo": 0,
+   "mainThread": false,
+   "per": null,
+   "unit": "redstone",
+   "with_ccaeroengine": {
+    "call": "setReverseThrust(0..15), release()",
+    "per": "aeroengine_exhaust_cone"
+   }
+  },
+  "force": {
+   "constants": {},
+   "formula": "turbofan types: a redstone-link signal >0 reverses thrust at 30 %",
+   "pexp": 0,
+   "vdep": 0
+  },
+  "fuel": null,
+  "kind": "engine_control",
+  "mass": 0.5,
+  "name": "Exhaust cone / thrust reverser",
+  "notes": "",
+  "source": "EngineExhaustConeBlockEntity#isReverseThrustActive",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "aeroengineering:engine_exhaust_nozzle": {
+  "certain": false,
+  "control": null,
+  "force": null,
+  "fuel": null,
+  "kind": "engine_structure",
+  "mass": 0.5,
+  "name": "Exhaust nozzle",
+  "notes": "structure part, no own force",
+  "source": "data/aeroengineering/physics_block_properties",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "aeroengineering:engine_fan": {
+  "certain": false,
+  "control": {
+   "call": "redstone relay setAnalogOutput(side, 0..15)",
+   "hi": 15,
+   "how": "redstone on the combustor (GUI 'external redstone' mode, then 0-15 = throttle) or redstone-link pulses (up/down by pulse step, start toggle). No CC peripheral in this pack: ccaeroengine is disabled",
+   "lo": 0,
+   "mainThread": false,
+   "per": "redstone (on the combustor)",
+   "unit": "redstone",
+   "with_ccaeroengine": {
+    "call": "setStartMode(bool), setThrottle(0..15, fractional), getThrottle(), setExternalRedstoneMode(bool), getFuel(), getFuelConsumption()",
+    "mainThread": true,
+    "per": "aeroengine_combustor"
+   }
+  },
+  "force": {
+   "constants": {
+    "Am_other": 1.0,
+    "Am_turbofan": 0.9,
+    "S_abOff": 0.8,
+    "S_abOn": 5.0,
+    "S_incompleteCasing": 0.5,
+    "S_nozzle": 2.0,
+    "k": 145.3125,
+    "reverse": 0.3,
+    "rpm_per_level": 8.533334,
+    "tq": 0
+   },
+   "formula": "force = 620 * S * 0.234375 * rpm (*0.3 reversed); rpm = 8.533*n from its own turbine, so force = 1240 * S * n (18600*S at n=15); then * clamp(1 - v_forward/airflow, 0, 1) * airPressure ; airflow = 10*Am*0.234375*rpm",
+   "pexp": 1,
+   "vdep": "force * (1 - v/airflow); airflow = 270 at full for the turbofan"
+  },
+  "fuel": "aviation kerosene only: mB/s = 0.5 + n (n = combustor level 0-15), x4 on the n part with afterburner; combustor tank 200 mB",
+  "kind": "jet",
+  "mass": 1.0,
+  "name": "Engine fan (turbojet/turbofan core)",
+  "notes": "S = (casing complete and 1 or 0.5) * (nozzle complete and 2) * (afterburning type: 0.8 off / 5.0 on). No force unless core complete, start mode on and level>0. Variable-airflow type: airflow * lerp(0.65,1.35,n/15) (*1.3 with afterburner). VECTORING type: direction follows the vector bearing. Which sign of v reduces thrust for every facing is inferred, not proven.",
+  "source": "blockentity.EngineFanBlockEntity#getConfigThrust/getStructureMultiplier; sable BlockEntityPropeller#getScaledThrust/getAirflowScaling; EngineTurbineBlockEntity#refreshCache",
+  "stress": "16 per rpm (fan); the turbine supplies 256 per rpm",
+  "tau": {
+   "note": "rotor speed lerps 15 % per tick",
+   "rpm_tau_s": 0.31
+  },
+  "torque": "none: a point force only (tq = 0)"
+ },
+ "aeroengineering:engine_propeller": {
+  "certain": false,
+  "control": {
+   "call": "redstone relay setAnalogOutput(side, 0..15)",
+   "hi": 15,
+   "how": "redstone on the combustor (GUI 'external redstone' mode, then 0-15 = throttle) or redstone-link pulses (up/down by pulse step, start toggle). No CC peripheral in this pack: ccaeroengine is disabled",
+   "lo": 0,
+   "mainThread": false,
+   "per": "redstone (on the combustor)",
+   "unit": "redstone",
+   "with_ccaeroengine": {
+    "call": "setStartMode(bool), setThrottle(0..15, fractional), getThrottle(), setExternalRedstoneMode(bool), getFuel(), getFuelConsumption()",
+    "mainThread": true,
+    "per": "aeroengine_combustor"
+   }
+  },
+  "force": {
+   "constants": {
+    "Am_other": 1.0,
+    "Am_turbofan": 0.9,
+    "S_abOff": 0.8,
+    "S_abOn": 5.0,
+    "S_incompleteCasing": 0.5,
+    "S_nozzle": 2.0,
+    "k": 145.3125,
+    "reverse": 0.3,
+    "rpm_per_level": 8.533334,
+    "tq": 0
+   },
+   "formula": "force = 620 * S * 0.234375 * rpm * scale (*0.3 reversed); rpm = 8.533*n from its own turbine, so force = 1240 * S * n * scale (18600*S at n=15); then * clamp(1 - v_forward/airflow, 0, 1) * airPressure ; airflow = 10*Am*0.234375*rpm",
+   "pexp": 1,
+   "vdep": "force * (1 - v/airflow); airflow = 270 at full for the turbofan"
+  },
+  "fuel": "aviation kerosene only: mB/s = 0.5 + n (n = combustor level 0-15), x4 on the n part with afterburner; combustor tank 200 mB",
+  "kind": "jet",
+  "mass": 2.0,
+  "name": "Engine propeller (turboprop)",
+  "notes": "turboprop type: force * scale (1.5 by default, so 1.5x the fan); reverse by propeller pitch controller (*0.3) is the only reverse.",
+  "source": "blockentity.EnginePropellerBlockEntity#getConfigThrust",
+  "stress": "16 per rpm (fan); the turbine supplies 256 per rpm",
+  "tau": {
+   "note": "rotor speed lerps 15 % per tick",
+   "rpm_tau_s": 0.31
+  },
+  "torque": "none: a point force only (tq = 0)"
+ },
+ "aeroengineering:engine_turbine": {
+  "certain": true,
+  "control": null,
+  "force": {
+   "constants": {},
+   "formula": "rpm = 8.533 * max(n,1) while start mode (max 128); capacity 256 SU per rpm",
+   "pexp": 0,
+   "vdep": 0
+  },
+  "fuel": "via combustor",
+  "kind": "shaft_source",
+  "mass": 1.0,
+  "name": "Turbine",
+  "notes": "",
+  "source": "blockentity.EngineTurbineBlockEntity#refreshCache/calculateAddedStressCapacity",
+  "stress": "source",
+  "tau": null,
+  "torque": null
+ },
+ "aeroengineering:folding_landing_gear_bearing": {
+  "certain": false,
+  "control": {
+   "call": null,
+   "hi": null,
+   "how": "shaft rotation",
+   "lo": null,
+   "mainThread": null,
+   "per": null,
+   "unit": null,
+   "with_ccaeroengine": {
+    "call": "assemble(), disassemble(), getAngle()",
+    "per": "aeroengine_landing_gear"
+   }
+  },
+  "force": null,
+  "fuel": null,
+  "kind": "gear",
+  "mass": 1.0,
+  "name": "Folding landing gear bearing",
+  "notes": "",
+  "source": "FoldingLandingGearBearingBlockEntity#assemble",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "aeroengineering:gas_turbine_gearbox": {
+  "certain": false,
+  "control": {
+   "call": null,
+   "hi": 15,
+   "how": "combustor level",
+   "lo": 0,
+   "mainThread": false,
+   "per": null,
+   "unit": "redstone"
+  },
+  "force": {
+   "constants": {},
+   "formula": "64 rpm; capacity per rpm lerp(128,1024,n/15) => up to 65536 SU",
+   "pexp": 0,
+   "vdep": 0
+  },
+  "fuel": "via bound combustor",
+  "kind": "shaft_source",
+  "mass": 0.5,
+  "name": "Gas turbine gearbox",
+  "notes": "",
+  "source": "EngineGearboxBlockEntity#getGeneratedSpeed/calculateAddedStressCapacity",
+  "stress": "source",
+  "tau": null,
+  "torque": null
+ },
+ "aeroengineering:large_engine_fan": {
+  "certain": false,
+  "control": {
+   "call": "redstone relay setAnalogOutput(side, 0..15)",
+   "hi": 15,
+   "how": "redstone on the combustor (GUI 'external redstone' mode, then 0-15 = throttle) or redstone-link pulses (up/down by pulse step, start toggle). No CC peripheral in this pack: ccaeroengine is disabled",
+   "lo": 0,
+   "mainThread": false,
+   "per": "redstone (on the combustor)",
+   "unit": "redstone",
+   "with_ccaeroengine": {
+    "call": "setStartMode(bool), setThrottle(0..15, fractional), getThrottle(), setExternalRedstoneMode(bool), getFuel(), getFuelConsumption()",
+    "mainThread": true,
+    "per": "aeroengine_combustor"
+   }
+  },
+  "force": {
+   "constants": {
+    "Am_other": 1.0,
+    "Am_turbofan": 0.9,
+    "S_abOff": 0.8,
+    "S_abOn": 5.0,
+    "S_incompleteCasing": 0.5,
+    "S_nozzle": 2.0,
+    "k": 145.3125,
+    "reverse": 0.3,
+    "rpm_per_level": 8.533334,
+    "tq": 0
+   },
+   "formula": "force = 620 * S * 0.234375 * rpm * (scale/1.5 for high-bypass) (*0.3 reversed); rpm = 8.533*n from its own turbine, so force = 1240 * S * n * (scale/1.5 for high-bypass) (18600*S at n=15); then * clamp(1 - v_forward/airflow, 0, 1) * airPressure ; airflow = 10*Am*0.234375*rpm",
+   "pexp": 1,
+   "vdep": "force * (1 - v/airflow); airflow = 270 at full for the turbofan"
+  },
+  "fuel": "aviation kerosene only: mB/s = 0.5 + n (n = combustor level 0-15), x4 on the n part with afterburner; combustor tank 200 mB",
+  "kind": "jet",
+  "mass": 2.0,
+  "name": "Large engine fan (high bypass)",
+  "notes": "scale = scroll value (v+150)/100 on the block; airflow also * scale/1.5.",
+  "source": "blockentity.LargeEngineFanBlockEntity#getConfigThrust/getConfigAirflow",
+  "stress": "16 per rpm (fan); the turbine supplies 256 per rpm",
+  "tau": {
+   "note": "rotor speed lerps 15 % per tick",
+   "rpm_tau_s": 0.31
+  },
+  "torque": "none: a point force only (tq = 0)"
+ },
+ "aeroengineering:propeller_pitch_controller": {
+  "certain": true,
+  "control": {
+   "call": null,
+   "hi": 1,
+   "how": "redstone on/off",
+   "lo": 0,
+   "mainThread": false,
+   "per": null,
+   "unit": "redstone",
+   "with_ccaeroengine": {
+    "call": "setReversePitch(bool)",
+    "per": "aeroengine_propeller_pitch"
+   }
+  },
+  "force": {
+   "constants": {},
+   "formula": "redstone on/off reverses the turboprop next to it (30 % reverse thrust)",
+   "pexp": 0,
+   "vdep": 0
+  },
+  "fuel": null,
+  "kind": "shaft_control",
+  "mass": 0.5,
+  "name": "Propeller pitch controller",
+  "notes": "",
+  "source": "PropellerPitchControllerBlockEntity#tick",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "aeroengineering:turboshaft_gearbox": {
+  "certain": true,
+  "control": {
+   "call": null,
+   "hi": 15,
+   "how": "combustor level (redstone 0-15)",
+   "lo": 0,
+   "mainThread": false,
+   "per": null,
+   "unit": "redstone"
+  },
+  "force": {
+   "constants": {},
+   "formula": "rpm = 16 + 240*n/15 (16..256); total capacity = 8192 + 122880*n/15 SU",
+   "pexp": 0,
+   "vdep": 0
+  },
+  "fuel": "via bound combustor, 0.5+n mB/s",
+  "kind": "shaft_source",
+  "mass": 0.5,
+  "name": "Turboshaft gearbox",
+  "notes": "best throttle-to-rpm source for big rotors: one redstone level sets rpm directly",
+  "source": "EngineGearboxBlockEntity#getGeneratedSpeed/calculateAddedStressCapacity",
+  "stress": "source",
+  "tau": null,
+  "torque": null
+ },
+ "aeroengineering:vector_bearing": {
+  "certain": true,
+  "control": {
+   "call": null,
+   "hi": 15,
+   "how": "4 redstone-link directions (strength weighted)",
+   "lo": 0,
+   "mainThread": false,
+   "per": null,
+   "unit": "redstone",
+   "with_ccaeroengine": {
+    "call": "setVector(a,b), setControl(i,strength), setMaxAngle(deg), getAngles(), getThrustDirection(), setAfterburner(n)",
+    "mainThread": true,
+    "per": "aeroengine_vector_bearing"
+   }
+  },
+  "force": {
+   "constants": {},
+   "formula": "rotates the thrust of a vectoring turbofan; max angle set on block, 0..90 deg",
+   "pexp": 0,
+   "vdep": 0
+  },
+  "fuel": null,
+  "kind": "vectoring",
+  "mass": 1.0,
+  "name": "Vector afterburner mechanism",
+  "notes": "",
+  "source": "VectorBearingBlockEntity#tick/calculateTarget (4 deg per tick)",
+  "stress": null,
+  "tau": {
+   "rate_deg_s": 80
+  },
+  "torque": null
+ },
+ "aeroworks:gyroscope": {
+  "certain": true,
+  "control": {
+   "call": null,
+   "hi": 256,
+   "how": "only by shaft rpm (RPM controller, clutch); no redstone, no peripheral",
+   "lo": 0,
+   "mainThread": null,
+   "per": null,
+   "unit": "rpm"
+  },
+  "force": null,
+  "fuel": null,
+  "kind": "stabiliser",
+  "mass": 4.0,
+  "name": "Gyroscope",
+  "notes": "Never acts in yaw. It also CANCELS pitch/roll torques from your own rotors (disturbance feed-forward), so a tilt-to-move craft cannot tilt past it.",
+  "source": "aeroworks content.gyroscope.GyroscopeController#tick/computeGains; GyroscopeBlockEntity#tick",
+  "stress": "16 per rpm (4096 SU at 256)",
+  "tau": {
+   "flywheel_tau_s": 3.2
+  },
+  "torque": {
+   "constants": {
+    "authorityPerUnit": 5000,
+    "dampingRatio": 0.9,
+    "feedForwardGain": 1,
+    "omegaTarget": 3.0,
+    "referenceRpm": 256,
+    "smoothing": 0.2
+   },
+   "formula": "levels pitch and roll to world-up: angular accel = s*(9*sin(tilt_error) - 5.4*rate) - s*filtered(other pitch/roll torques)/I ; s = min(mean rpm scale, 5000*sum(rpm/256)/I_avg), rpm scale = min(rpm/256,1)",
+   "pexp": 0,
+   "vdep": 0
+  }
+ },
+ "aeroworks:joystick": {
+  "certain": false,
+  "control": {
+   "call": null,
+   "hi": 15,
+   "how": "sends 2 axes as redstone-link frequencies; read with redstone links",
+   "lo": 0,
+   "mainThread": false,
+   "per": null,
+   "unit": "redstone"
+  },
+  "force": null,
+  "fuel": null,
+  "kind": "pilot_input",
+  "mass": 0.0,
+  "name": "Joystick",
+  "notes": "",
+  "source": "aeroworks:joystick tooltip; no peripheral",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "create:clutch": {
+  "certain": false,
+  "control": {
+   "call": null,
+   "hi": 1,
+   "how": "redstone",
+   "lo": 0,
+   "mainThread": false,
+   "per": null,
+   "unit": "redstone"
+  },
+  "force": {
+   "constants": {},
+   "formula": "redstone on = shaft disconnected",
+   "pexp": 0,
+   "vdep": 0
+  },
+  "fuel": null,
+  "kind": "shaft_control",
+  "mass": 1.0,
+  "name": "Clutch",
+  "notes": "",
+  "source": "create content.kinetics.transmission (not decompiled)",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "create:gearshift": {
+  "certain": false,
+  "control": {
+   "call": null,
+   "hi": 1,
+   "how": "redstone",
+   "lo": 0,
+   "mainThread": false,
+   "per": null,
+   "unit": "redstone"
+  },
+  "force": {
+   "constants": {},
+   "formula": "redstone on = direction reversed",
+   "pexp": 0,
+   "vdep": 0
+  },
+  "fuel": null,
+  "kind": "shaft_control",
+  "mass": 1.0,
+  "name": "Gearshift",
+  "notes": "",
+  "source": "create content.kinetics.transmission (not decompiled)",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "create:rotation_speed_controller": {
+  "certain": true,
+  "control": {
+   "call": "setTargetSpeed(rpm int), getTargetSpeed()",
+   "hi": 256,
+   "how": "scroll value or peripheral",
+   "lo": -256,
+   "mainThread": true,
+   "per": "Create_RotationSpeedController",
+   "unit": "rpm"
+  },
+  "force": {
+   "constants": {},
+   "formula": "output rpm = target (-256..256)",
+   "pexp": 0,
+   "vdep": 0
+  },
+  "fuel": null,
+  "kind": "shaft_control",
+  "mass": 1.0,
+  "name": "Rotation speed controller",
+  "notes": "BEWARE: every start/stop/direction reversal adds 5 to Create's flicker score (-1 per tick); above 128 the block breaks. Keep a rotor's rpm one-signed and above 0.",
+  "source": "create SpeedControllerPeripheral#setTargetSpeed; create-server.toml maxRotationSpeed=256",
+  "stress": "passes through",
+  "tau": {
+   "s": 0.05
+  },
+  "torque": null
+ },
+ "create:sequenced_gearshift": {
+  "certain": false,
+  "control": {
+   "call": "rotate(deg,[modifier -2..2]), move(dist,[modifier]), isRunning()",
+   "hi": null,
+   "how": "peripheral",
+   "lo": null,
+   "mainThread": true,
+   "per": "Create_SequencedGearshift",
+   "unit": "deg"
+  },
+  "force": {
+   "constants": {},
+   "formula": "turns by an angle / distance then stops",
+   "pexp": 0,
+   "vdep": 0
+  },
+  "fuel": null,
+  "kind": "shaft_control",
+  "mass": 1.0,
+  "name": "Sequenced gearshift",
+  "notes": "for tilting/gear; create_avionics adds setInstructions/start/stop",
+  "source": "create SequencedGearshiftPeripheral#runInstruction",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "create_aeronautics_transmission_linkage:damping_stress_bearing": {
+  "certain": false,
+  "control": null,
+  "force": null,
+  "fuel": null,
+  "kind": "linkage",
+  "mass": 1.0,
+  "name": "Kinetic conversion bearing",
+  "notes": "mechanical linkage between moving parts (e.g. to a tilting rotor); no thrust; behaviour not analysed",
+  "source": "lang en_us; no CC peripheral",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "create_aeronautics_transmission_linkage:giant_hydraulic_rod": {
+  "certain": false,
+  "control": null,
+  "force": null,
+  "fuel": null,
+  "kind": "linkage",
+  "mass": 1.0,
+  "name": "Giant hydraulic rod",
+  "notes": "mechanical linkage between moving parts (e.g. to a tilting rotor); no thrust; behaviour not analysed",
+  "source": "lang en_us; no CC peripheral",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "create_aeronautics_transmission_linkage:hydraulic_regulator": {
+  "certain": false,
+  "control": null,
+  "force": null,
+  "fuel": null,
+  "kind": "linkage",
+  "mass": 1.0,
+  "name": "Pneumatic regulator",
+  "notes": "mechanical linkage between moving parts (e.g. to a tilting rotor); no thrust; behaviour not analysed",
+  "source": "lang en_us; no CC peripheral",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "create_aeronautics_transmission_linkage:hydraulic_rod": {
+  "certain": false,
+  "control": null,
+  "force": null,
+  "fuel": null,
+  "kind": "linkage",
+  "mass": 1.0,
+  "name": "Pneumatic rod",
+  "notes": "mechanical linkage between moving parts (e.g. to a tilting rotor); no thrust; behaviour not analysed",
+  "source": "lang en_us; no CC peripheral",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "create_aeronautics_transmission_linkage:universal_joint_rod": {
+  "certain": false,
+  "control": null,
+  "force": null,
+  "fuel": null,
+  "kind": "linkage",
+  "mass": 1.0,
+  "name": "Universal joint rod",
+  "notes": "mechanical linkage between moving parts (e.g. to a tilting rotor); no thrust; behaviour not analysed",
+  "source": "lang en_us; no CC peripheral",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "create_avionics:added_peripherals": {
+  "certain": true,
+  "control": {
+   "call": {
+    "analog_transmission": "setSignal(0..15) MAIN, releaseSignal(), getRotationModifier(), getOutputSpeed()",
+    "gas_provider": "setTargetAmount(n) MAIN, getBalloonLift(), getBalloonVolumeChange() (airship burners/vents)",
+    "gyroscopic_propeller_bearing": "setManualTarget({x,y,z}) MAIN, clearManualTarget(), getTiltAngle(), getStabilizationStrength() (type string not confirmed)",
+    "physics_assembler": "getMass(), getCenterOfMass(), getInertiaTensor() MAIN",
+    "portable_engine": "getGeneratedSpeed(), getBurnTime()",
+    "propeller_bearing": "getThrust(), getAirflow(), getRotationSpeed(), setThrustHandedness(s), assemble()",
+    "steering_wheel": "getAngle(), getNormalizedAngle()",
+    "swivel_bearing": "assemble(), getTargetAngle(), getLockingMode(), setLockingMode(s)",
+    "throttle_lever": "getState(), setSignal(0..15) MAIN",
+    "wheel_mount": "setSteering(x), setBrake(x) MAIN"
+   },
+   "hi": null,
+   "how": "peripheral",
+   "lo": null,
+   "mainThread": null,
+   "per": [
+    "analog_transmission",
+    "throttle_lever",
+    "swivel_bearing",
+    "propeller_bearing",
+    "gyroscopic_propeller_bearing",
+    "gas_provider",
+    "steering_wheel",
+    "physics_assembler",
+    "wheel_mount",
+    "portable_engine"
+   ],
+   "unit": null
+  },
+  "force": null,
+  "fuel": null,
+  "kind": "peripheral_list",
+  "mass": null,
+  "name": "Peripherals create_avionics adds to Create / Aeronautics blocks",
+  "notes": "blocks belong to the base mods (see PARTS-A for their physics)",
+  "source": "ink.astrius.create_avionics.compat.computercraft.*Peripheral#getType",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "create_avionics:almanac": {
+  "certain": true,
+  "control": null,
+  "force": null,
+  "fuel": null,
+  "kind": "sensor",
+  "mass": 1.0,
+  "name": "Almanac",
+  "notes": "instruments answer getValue()/read()",
+  "source": "create_avionics compat.computercraft peripherals",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "create_avionics:avionics_controller": {
+  "certain": true,
+  "control": null,
+  "force": null,
+  "fuel": null,
+  "kind": "sensor",
+  "mass": 1.0,
+  "name": "Avionics controller (transponder: isTransponderOn/setTransponder)",
+  "notes": "instruments answer getValue()/read()",
+  "source": "create_avionics compat.computercraft peripherals",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "create_avionics:barometer": {
+  "certain": true,
+  "control": null,
+  "force": null,
+  "fuel": null,
+  "kind": "sensor",
+  "mass": 1.0,
+  "name": "Barometer",
+  "notes": "instruments answer getValue()/read()",
+  "source": "create_avionics compat.computercraft peripherals",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "create_avionics:hygrometer": {
+  "certain": true,
+  "control": null,
+  "force": null,
+  "fuel": null,
+  "kind": "sensor",
+  "mass": 1.0,
+  "name": "Hygrometer",
+  "notes": "instruments answer getValue()/read()",
+  "source": "create_avionics compat.computercraft peripherals",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "create_avionics:radar_mk1": {
+  "certain": true,
+  "control": null,
+  "force": null,
+  "fuel": null,
+  "kind": "sensor",
+  "mass": 1.0,
+  "name": "Radar Mk.1 (getContact, getRange)",
+  "notes": "instruments answer getValue()/read()",
+  "source": "create_avionics compat.computercraft peripherals",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "create_avionics:rain_gauge": {
+  "certain": true,
+  "control": null,
+  "force": null,
+  "fuel": null,
+  "kind": "sensor",
+  "mass": 1.0,
+  "name": "Rain gauge",
+  "notes": "instruments answer getValue()/read()",
+  "source": "create_avionics compat.computercraft peripherals",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "create_avionics:thermometer": {
+  "certain": true,
+  "control": null,
+  "force": null,
+  "fuel": null,
+  "kind": "sensor",
+  "mass": 1.0,
+  "name": "Thermometer",
+  "notes": "instruments answer getValue()/read()",
+  "source": "create_avionics compat.computercraft peripherals",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "create_connected:brake": {
+  "certain": false,
+  "control": {
+   "call": null,
+   "hi": 15,
+   "how": "redstone",
+   "lo": 0,
+   "mainThread": false,
+   "per": null,
+   "unit": "redstone"
+  },
+  "force": null,
+  "fuel": null,
+  "kind": "shaft_control",
+  "mass": 1.0,
+  "name": "Brake",
+  "notes": "redstone powered: stops/loads the shaft (16384 SU)",
+  "source": "create_connected lang/config (not decompiled)",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "create_connected:centrifugal_clutch": {
+  "certain": false,
+  "control": {
+   "call": null,
+   "hi": 15,
+   "how": "redstone",
+   "lo": 0,
+   "mainThread": false,
+   "per": null,
+   "unit": "redstone"
+  },
+  "force": null,
+  "fuel": null,
+  "kind": "shaft_control",
+  "mass": 1.0,
+  "name": "Centrifugal clutch",
+  "notes": "connects above a set speed",
+  "source": "create_connected lang/config (not decompiled)",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "create_connected:freewheel_clutch": {
+  "certain": false,
+  "control": {
+   "call": null,
+   "hi": 15,
+   "how": "redstone",
+   "lo": 0,
+   "mainThread": false,
+   "per": null,
+   "unit": "redstone"
+  },
+  "force": null,
+  "fuel": null,
+  "kind": "shaft_control",
+  "mass": 1.0,
+  "name": "Freewheel clutch",
+  "notes": "one direction only",
+  "source": "create_connected lang/config (not decompiled)",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "create_connected:inverted_clutch": {
+  "certain": false,
+  "control": {
+   "call": null,
+   "hi": 15,
+   "how": "redstone",
+   "lo": 0,
+   "mainThread": false,
+   "per": null,
+   "unit": "redstone"
+  },
+  "force": null,
+  "fuel": null,
+  "kind": "shaft_control",
+  "mass": 1.0,
+  "name": "Inverted clutch",
+  "notes": "connected only while powered",
+  "source": "create_connected lang/config (not decompiled)",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "create_connected:inverted_gearshift": {
+  "certain": false,
+  "control": {
+   "call": null,
+   "hi": 15,
+   "how": "redstone",
+   "lo": 0,
+   "mainThread": false,
+   "per": null,
+   "unit": "redstone"
+  },
+  "force": null,
+  "fuel": null,
+  "kind": "shaft_control",
+  "mass": 1.0,
+  "name": "Inverted gearshift",
+  "notes": "",
+  "source": "create_connected lang/config (not decompiled)",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "create_connected:overstress_clutch": {
+  "certain": false,
+  "control": {
+   "call": null,
+   "hi": 15,
+   "how": "redstone",
+   "lo": 0,
+   "mainThread": false,
+   "per": null,
+   "unit": "redstone"
+  },
+  "force": null,
+  "fuel": null,
+  "kind": "shaft_control",
+  "mass": 1.0,
+  "name": "Overstress clutch",
+  "notes": "",
+  "source": "create_connected lang/config (not decompiled)",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "create_submarine:arresting_hook": {
+  "certain": false,
+  "control": null,
+  "force": null,
+  "fuel": null,
+  "kind": "gear",
+  "mass": 1.0,
+  "name": "Arresting hook",
+  "notes": "carrier landing hook; not examined",
+  "source": "create_submarine lang",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "create_submarine:ballast_tank": {
+  "certain": false,
+  "control": null,
+  "force": null,
+  "fuel": null,
+  "kind": "water_only",
+  "mass": 1,
+  "name": "Ballast tank",
+  "notes": "forces act in water only: dead weight on an aircraft",
+  "source": "create_submarine submarine.block.entity (countWaterAbove gates the forces)",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "create_submarine:floater": {
+  "certain": false,
+  "control": null,
+  "force": null,
+  "fuel": null,
+  "kind": "water_only",
+  "mass": 1,
+  "name": "Floater",
+  "notes": "forces act in water only: dead weight on an aircraft",
+  "source": "create_submarine submarine.block.entity (countWaterAbove gates the forces)",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "create_submarine:rudder": {
+  "certain": false,
+  "control": null,
+  "force": null,
+  "fuel": null,
+  "kind": "water_only",
+  "mass": 1,
+  "name": "Rudder",
+  "notes": "forces act in water only: dead weight on an aircraft",
+  "source": "create_submarine submarine.block.entity (countWaterAbove gates the forces)",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "create_submarine:submarine_propeller": {
+  "certain": false,
+  "control": null,
+  "force": null,
+  "fuel": null,
+  "kind": "water_only",
+  "mass": 1,
+  "name": "Submarine propeller",
+  "notes": "forces act in water only: dead weight on an aircraft",
+  "source": "create_submarine submarine.block.entity (countWaterAbove gates the forces)",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "create_submarine:water_thruster": {
+  "certain": false,
+  "control": null,
+  "force": null,
+  "fuel": null,
+  "kind": "water_only",
+  "mass": 1,
+  "name": "Water thruster",
+  "notes": "forces act in water only: dead weight on an aircraft",
+  "source": "create_submarine submarine.block.entity (countWaterAbove gates the forces)",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "create_tweaked_controllers:tweaked_lectern_controller": {
+  "certain": true,
+  "control": {
+   "call": "getAxis(i), getButton(i), hasUser(), setFullPrecision(true)",
+   "hi": 1,
+   "how": "peripheral",
+   "lo": -1,
+   "mainThread": false,
+   "per": "tweaked_controller",
+   "unit": "axis"
+  },
+  "force": null,
+  "fuel": null,
+  "kind": "pilot_input",
+  "mass": 1.0,
+  "name": "Lectern with gamepad controller",
+  "notes": "best pilot stick for hover craft: real gamepad axes, no main-thread cost. Axis/button numbering not checked.",
+  "source": "compat.ComputerCraft.TweakedLecternPeripheral",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "createaddition:electric_motor": {
+  "certain": true,
+  "control": {
+   "call": "setSpeed(rpm), stop(), getSpeed(), getStressCapacity(), getEnergyConsumption()",
+   "hi": 256,
+   "how": "scroll value, redstone off, or peripheral",
+   "lo": -256,
+   "mainThread": true,
+   "per": "electric_motor",
+   "unit": "rpm"
+  },
+  "force": {
+   "constants": {
+    "fe_at_256": 480,
+    "rpm_max": 256,
+    "su_at_256": 16384
+   },
+   "formula": "rpm -256..256, capacity 64 SU per rpm (16384 SU at 256); FE/t = max(8, 480*|rpm|/256)",
+   "pexp": 0,
+   "vdep": 0
+  },
+  "fuel": "FE",
+  "kind": "shaft_source",
+  "mass": 1.0,
+  "name": "Electric motor",
+  "notes": "BEST rotor drive for quadcopters: one motor per rotor, direct rpm, no 15 steps. Setting the same speed again is ignored.",
+  "source": "ElectricMotorBlockEntity#setRPM/tick/getEnergyConsumptionRate; config createaddition-common.toml",
+  "stress": "source",
+  "tau": {
+   "note": "applied on the next tick",
+   "s": 0.05
+  },
+  "torque": null
+ },
+ "createaddition:servo_motor": {
+  "certain": false,
+  "control": {
+   "call": "setTargetAngle(deg), setSpeed(n), setMinAngle/setMaxAngle, assemble()",
+   "hi": null,
+   "how": "peripheral",
+   "lo": null,
+   "mainThread": true,
+   "per": "servo_motor",
+   "unit": "deg"
+  },
+  "force": null,
+  "fuel": null,
+  "kind": "actuator",
+  "mass": 1.0,
+  "name": "Servo motor (bearing)",
+  "notes": "for tilt rotors",
+  "source": "ServoMotorPeripheral",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "createdieselgenerators:diesel_engine": {
+  "certain": false,
+  "control": {
+   "call": null,
+   "hi": 15,
+   "how": "redstone off / analog lever",
+   "lo": 0,
+   "mainThread": false,
+   "per": null,
+   "unit": "redstone"
+  },
+  "force": {
+   "constants": {},
+   "formula": "diesel: 96 rpm, strength 6144, burn 0.05 mB/t; turbocharger x2 speed; redstone stops it",
+   "pexp": 0,
+   "vdep": 0
+  },
+  "fuel": "diesel, biodiesel, gasoline, ethanol, plant oil",
+  "kind": "shaft_source",
+  "mass": 1.0,
+  "name": "Diesel engine",
+  "notes": "block ids and unit of 'strength' not checked",
+  "source": "data/createdieselgenerators/createdieselgenerators/fuel_type/diesel.json; config createdieselgenerators-server.toml",
+  "stress": "source",
+  "tau": null,
+  "torque": null
+ },
+ "createdieselgenerators:huge_diesel_engine": {
+  "certain": false,
+  "control": {
+   "call": null,
+   "hi": 15,
+   "how": "redstone off / analog lever",
+   "lo": 0,
+   "mainThread": false,
+   "per": null,
+   "unit": "redstone"
+  },
+  "force": {
+   "constants": {},
+   "formula": "diesel: 224 rpm, strength 16384, burn 0.05 mB/t; turbocharger x2 speed; redstone stops it",
+   "pexp": 0,
+   "vdep": 0
+  },
+  "fuel": "diesel, biodiesel, gasoline, ethanol, plant oil",
+  "kind": "shaft_source",
+  "mass": 1.0,
+  "name": "Huge diesel engine",
+  "notes": "block ids and unit of 'strength' not checked",
+  "source": "data/createdieselgenerators/createdieselgenerators/fuel_type/diesel.json; config createdieselgenerators-server.toml",
+  "stress": "source",
+  "tau": null,
+  "torque": null
+ },
+ "createdieselgenerators:large_diesel_engine": {
+  "certain": false,
+  "control": {
+   "call": null,
+   "hi": 15,
+   "how": "redstone off / analog lever",
+   "lo": 0,
+   "mainThread": false,
+   "per": null,
+   "unit": "redstone"
+  },
+  "force": {
+   "constants": {},
+   "formula": "diesel: 96 rpm, strength 8192, burn 0.05 mB/t; turbocharger x2 speed; redstone stops it",
+   "pexp": 0,
+   "vdep": 0
+  },
+  "fuel": "diesel, biodiesel, gasoline, ethanol, plant oil",
+  "kind": "shaft_source",
+  "mass": 1.0,
+  "name": "Modular diesel engine",
+  "notes": "block ids and unit of 'strength' not checked",
+  "source": "data/createdieselgenerators/createdieselgenerators/fuel_type/diesel.json; config createdieselgenerators-server.toml",
+  "stress": "source",
+  "tau": null,
+  "torque": null
+ },
+ "createpropulsion:advanced_tilt_adapter": {
+  "certain": false,
+  "control": {
+   "call": "setTargetAngle(deg)",
+   "hi": 90,
+   "how": "redstone or peripheral",
+   "lo": -90,
+   "mainThread": true,
+   "per": "tilt_adapter",
+   "unit": "deg"
+  },
+  "force": {
+   "constants": {},
+   "formula": "as tilt adapter, limit per side set on the block, up to +-90 deg",
+   "pexp": 0,
+   "vdep": 0
+  },
+  "fuel": null,
+  "kind": "actuator",
+  "mass": 1.0,
+  "name": "Advanced tilt adapter",
+  "notes": "",
+  "source": "tilt_adapter.AdvancedTiltAdapterBlockEntity",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "createpropulsion:copycat_wing": {
+  "certain": true,
+  "control": null,
+  "force": {
+   "constants": {
+    "directionlessDrag": 0.0689,
+    "liftScalar": 0.475,
+    "parallelDrag": 0.75
+   },
+   "formula": "per block: lift = pressure * liftScalar * speed_in_wing_plane (along the wing normal); drag = pressure*(0.75*v_normal + 0.0689*v)",
+   "pexp": 1,
+   "vdep": 0
+  },
+  "fuel": null,
+  "kind": "wing",
+  "mass": 0.25,
+  "name": "Copycat wing (4)",
+  "notes": "passive; signs of the vector terms read from the calls only",
+  "source": "sable BlockSubLevelLiftProvider#sable$contributeLiftAndDrag; content.wing.CopycatWingBlock#sable$getLiftScalar",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "createpropulsion:copycat_wing_12": {
+  "certain": true,
+  "control": null,
+  "force": {
+   "constants": {
+    "directionlessDrag": 0.0689,
+    "liftScalar": 0.95,
+    "parallelDrag": 0.75
+   },
+   "formula": "per block: lift = pressure * liftScalar * speed_in_wing_plane (along the wing normal); drag = pressure*(0.75*v_normal + 0.0689*v)",
+   "pexp": 1,
+   "vdep": 0
+  },
+  "fuel": null,
+  "kind": "wing",
+  "mass": 0.5,
+  "name": "Copycat wing (12)",
+  "notes": "passive; signs of the vector terms read from the calls only",
+  "source": "sable BlockSubLevelLiftProvider#sable$contributeLiftAndDrag; content.wing.CopycatWingBlock#sable$getLiftScalar",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "createpropulsion:copycat_wing_8": {
+  "certain": true,
+  "control": null,
+  "force": {
+   "constants": {
+    "directionlessDrag": 0.0689,
+    "liftScalar": 0.7125,
+    "parallelDrag": 0.75
+   },
+   "formula": "per block: lift = pressure * liftScalar * speed_in_wing_plane (along the wing normal); drag = pressure*(0.75*v_normal + 0.0689*v)",
+   "pexp": 1,
+   "vdep": 0
+  },
+  "fuel": null,
+  "kind": "wing",
+  "mass": 0.25,
+  "name": "Copycat wing (8)",
+  "notes": "passive; signs of the vector terms read from the calls only",
+  "source": "sable BlockSubLevelLiftProvider#sable$contributeLiftAndDrag; content.wing.CopycatWingBlock#sable$getLiftScalar",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "createpropulsion:creative_thruster": {
+  "certain": true,
+  "control": {
+   "call": "setPower(n 0..15) | setPowerNormalized(x 0..1, floored to 1/15) ; read getPower(), getCurrentThrustKN(), getDisplayedThrustKN(), getObstruction(), getAirflowMs(), setThrustConfig(v 0..99), getThrustConfig(), getTargetThrustKN()",
+   "hi": 15,
+   "how": "redstone 0-15, or peripheral (an attached computer switches the block to computer control and redstone is ignored)",
+   "lo": 0,
+   "mainThread": true,
+   "per": "creative_thruster",
+   "unit": "redstone"
+  },
+  "force": {
+   "constants": {
+    "base": 666.666667,
+    "base_default": 666.666667,
+    "nozzleOffset": 0.45,
+    "startupTicks": 10,
+    "steps": 15,
+    "tq": 0
+   },
+   "formula": "force[kpg*m/s2] = base * 1 * throttle (* pressureFactor, which is 1 while useAtmosphericPressure=false); throttle = min(level/15, obstruction) * startup; startup ramps 0..1 over 10 ticks after leaving 0, fades over 10 ticks after going to 0; obstruction = free blocks behind nozzle / 10",
+   "pexp": 0,
+   "vdep": 0
+  },
+  "fuel": "none",
+  "kind": "thruster",
+  "mass": 2.0,
+  "name": "Creative thruster",
+  "notes": "force = (v+1) * max/100 * throttle; max 10000 (2x2x2: 100000, 3x3x3: 5e6).",
+  "source": "thruster.thruster.creative_thruster.CreativeThrusterBlockEntity#updateThrust; CreativeThrusterPowerScrollValueBehaviour#getTargetThrust",
+  "stress": null,
+  "tau": {
+   "note": "peripheral call 1 tick + recompute on the next block tick",
+   "spool_from_zero_s": 0.5,
+   "steady_s": 0.1
+  },
+  "torque": "none: a point force only (tq = 0)"
+ },
+ "createpropulsion:creative_vector_thruster": {
+  "certain": true,
+  "control": {
+   "call": "setPower(n 0..15) | setPowerNormalized(x 0..1, floored to 1/15) ; read getPower(), getCurrentThrustKN(), getDisplayedThrustKN(), getObstruction(), getAirflowMs(), setThrustOutput(kN, continuous), clearThrustOutput(), setVector(x,y)",
+   "hi": 15,
+   "how": "redstone 0-15, or peripheral (an attached computer switches the block to computer control and redstone is ignored)",
+   "lo": 0,
+   "mainThread": true,
+   "per": "creative_vector_thruster",
+   "unit": "redstone"
+  },
+  "force": {
+   "constants": {
+    "base": 733.333,
+    "base_default": 666.666667,
+    "nozzleOffset": 0.45,
+    "startupTicks": 10,
+    "steps": 15,
+    "tq": 0,
+    "base_measured_in_game": "733 +-2 % (22 Dec 2026, two runs: levels 3 and 6); the class constant read 666.67"
+   },
+   "formula": "force[kpg*m/s2] = base * 1 * throttle (* pressureFactor, which is 1 while useAtmosphericPressure=false); throttle = min(level/15, obstruction) * startup; startup ramps 0..1 over 10 ticks after leaving 0, fades over 10 ticks after going to 0; obstruction = free blocks behind nozzle / 10",
+   "pexp": 0,
+   "vdep": 0
+  },
+  "fuel": "none",
+  "kind": "thruster",
+  "mass": 2.0,
+  "name": "Creative vector thruster",
+  "notes": "force = setThrustOutput value (else scroll value) * throttle; max 6666.67. The only thruster with a continuous (not 15-step) force command. Force acts in the direction the block FACES (measured); nozzle exhaust needs 10 free blocks on the opposite side for full thrust.",
+  "source": "creative_vector_thruster.CreativeVectorThrusterBlockEntity#setThrustOutput/updateThrust",
+  "stress": null,
+  "tau": {
+   "note": "peripheral call 1 tick + recompute on the next block tick",
+   "spool_from_zero_s": 0.5,
+   "steady_s": 0.1
+  },
+  "torque": "none: a point force only (tq = 0)"
+ },
+ "createpropulsion:ion_thruster": {
+  "certain": true,
+  "control": {
+   "call": "setPower(n 0..15) | setPowerNormalized(x 0..1, floored to 1/15) ; read getPower(), getCurrentThrustKN(), getDisplayedThrustKN(), getObstruction(), getAirflowMs(), getEnergyAmountFe(), getEnergyCapacityFe()",
+   "hi": 15,
+   "how": "redstone 0-15, or peripheral (an attached computer switches the block to computer control and redstone is ignored)",
+   "lo": 0,
+   "mainThread": true,
+   "per": "ion_thruster",
+   "unit": "redstone"
+  },
+  "force": {
+   "constants": {
+    "base": 2400,
+    "base_default": 800,
+    "nozzleOffset": 0.45,
+    "startupTicks": 10,
+    "steps": 15,
+    "tq": 0
+   },
+   "formula": "force[kpg*m/s2] = base * 1 * throttle * poweredFraction (* pressureFactor, which is 1 while useAtmosphericPressure=false); throttle = min(level/15, obstruction) * startup; startup ramps 0..1 over 10 ticks after leaving 0, fades over 10 ticks after going to 0; obstruction = free blocks behind nozzle / 10",
+   "pexp": 0,
+   "vdep": 0
+  },
+  "fuel": "energy: 40 FE/t * throttle, buffer 4000 FE; force * (FE received / wanted)",
+  "kind": "thruster",
+  "mass": 2.0,
+  "name": "Ion thruster",
+  "notes": "multiblock: 8 blocks *1.3, 27 blocks *1.4. With useAtmosphericPressure=true ion thrust would RISE as air thins (1-0.8p).",
+  "source": "thruster.ion_thruster.IonThrusterBlockEntity#updateThrust/updateMultiblockIonThrust",
+  "stress": null,
+  "tau": {
+   "note": "peripheral call 1 tick + recompute on the next block tick",
+   "spool_from_zero_s": 0.5,
+   "steady_s": 0.1
+  },
+  "torque": "none: a point force only (tq = 0)"
+ },
+ "createpropulsion:liquid_burner": {
+  "certain": false,
+  "control": null,
+  "force": null,
+  "fuel": "items / fluid",
+  "kind": "heat_source",
+  "mass": 1.0,
+  "name": "Liquid burner",
+  "notes": "heat for stirling/steam engines only",
+  "source": "content.heat.burners",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "createpropulsion:liquid_vector_thruster": {
+  "certain": true,
+  "control": {
+   "call": "setPower(n 0..15) | setPowerNormalized(x 0..1, floored to 1/15) ; read getPower(), getCurrentThrustKN(), getDisplayedThrustKN(), getObstruction(), getAirflowMs(), setVector(x,y) -1..1, tanks()",
+   "hi": 15,
+   "how": "redstone 0-15, or peripheral (an attached computer switches the block to computer control and redstone is ignored)",
+   "lo": 0,
+   "mainThread": true,
+   "per": "liquid_vector_thruster",
+   "unit": "redstone"
+  },
+  "force": {
+   "constants": {
+    "base": 2200,
+    "base_default": 733.333333,
+    "nozzleOffset": 0.45,
+    "startupTicks": 10,
+    "steps": 15,
+    "tq": 0
+   },
+   "formula": "force[kpg*m/s2] = base * fuelThrust*configEff * throttle (* pressureFactor, which is 1 while useAtmosphericPressure=false); throttle = min(level/15, obstruction) * startup; startup ramps 0..1 over 10 ticks after leaving 0, fades over 10 ticks after going to 0; obstruction = free blocks behind nozzle / 10",
+   "pexp": 0,
+   "vdep": 0
+  },
+  "fuel": "fluid fuel: mB/t per block = 1.0 * burnRate * throttle (lava 1.0 = 20 mB/s at full); 1000 mB tank. thrust*eff(fuel): see fuels table",
+  "kind": "thruster",
+  "mass": 2.0,
+  "name": "Liquid vector thruster",
+  "notes": "Same vectoring as vector_thruster (max 30 deg, tau 0.22 s). No multiblock.",
+  "source": "thruster.vector_thruster.liquid_vector_thruster.LiquidVectorThrusterBlockEntity#updateThrust/getBaseThrust",
+  "stress": null,
+  "tau": {
+   "note": "peripheral call 1 tick + recompute on the next block tick",
+   "spool_from_zero_s": 0.5,
+   "steady_s": 0.1
+  },
+  "torque": "none: a point force only (tq = 0)"
+ },
+ "createpropulsion:reaction_wheel": {
+  "certain": true,
+  "control": null,
+  "force": null,
+  "fuel": null,
+  "kind": "not_in_game",
+  "mass": 0,
+  "name": "Reaction wheel",
+  "notes": "createpropulsion 1.1.5 ships textures and models but no block. It cannot be built. The stabiliser that exists is aeroworks:gyroscope.",
+  "source": "PropulsionBlocks (no registration); only assets/blockstates exist",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "createpropulsion:redstone_converter": {
+  "certain": false,
+  "control": null,
+  "force": null,
+  "fuel": null,
+  "kind": "logic",
+  "mass": 0.25,
+  "name": "Redstone converter",
+  "notes": "redstone logic part, no force; not needed by the autopilot",
+  "source": "redstone_converter.RedstoneConverterBlockEntity",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "createpropulsion:redstone_transmission": {
+  "certain": true,
+  "control": {
+   "call": "setShiftLevel(n: 0..15 in mode 'direct', 0..256 in 'incremental'), setTransmissionMode('direct'|'incremental'), getShiftLevel(), getTransmissionMode()",
+   "hi": 256,
+   "how": "redstone (direct: level/15*256; incremental: up/down sides) or peripheral",
+   "lo": 0,
+   "mainThread": true,
+   "per": "redstone_transmission",
+   "unit": "shift"
+  },
+  "force": {
+   "constants": {},
+   "formula": "rpm_out = rpm_in * shift/256",
+   "pexp": 0,
+   "vdep": 0
+  },
+  "fuel": null,
+  "kind": "shaft_control",
+  "mass": 1.0,
+  "name": "Redstone transmission",
+  "notes": "",
+  "source": "redstone_transmission.RedstoneTransmissionBlockEntity#getRotationSpeedModifier/setShiftFromPeripheral",
+  "stress": "passes through",
+  "tau": {
+   "min_interval_s": 0.5,
+   "note": "FlickerAwareTicker: +10 per change, 1 off per tick, threshold 100: short bursts immediate, sustained about 2 changes/s; latest pending value wins"
+  },
+  "torque": null
+ },
+ "createpropulsion:solid_burner": {
+  "certain": false,
+  "control": null,
+  "force": null,
+  "fuel": "items / fluid",
+  "kind": "heat_source",
+  "mass": 1.0,
+  "name": "Solid burner",
+  "notes": "heat for stirling/steam engines only",
+  "source": "content.heat.burners",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "createpropulsion:solid_fuel_thruster": {
+  "certain": false,
+  "control": {
+   "call": "setPower(n 0..15) | setPowerNormalized(x 0..1, floored to 1/15) ; read getPower(), getCurrentThrustKN(), getDisplayedThrustKN(), getObstruction(), getAirflowMs(), getFuelAmount(), getBurnTimeRemaining(), isBurning()",
+   "hi": 15,
+   "how": "redstone 0-15, or peripheral (an attached computer switches the block to computer control and redstone is ignored)",
+   "lo": 0,
+   "mainThread": true,
+   "per": "solid_fuel_thruster",
+   "unit": "redstone"
+  },
+  "force": {
+   "constants": {
+    "base": 600,
+    "base_default": 200,
+    "nozzleOffset": 0.45,
+    "startupTicks": 10,
+    "steps": 15,
+    "tq": 0
+   },
+   "formula": "force[kpg*m/s2] = base * itemThrust*itemEfficiency*(superheated and 2 or 1) * throttle (* pressureFactor, which is 1 while useAtmosphericPressure=false); throttle = min(level/15, obstruction) * startup; startup ramps 0..1 over 10 ticks after leaving 0, fades over 10 ticks after going to 0; obstruction = free blocks behind nozzle / 10",
+   "pexp": 0,
+   "vdep": 0
+  },
+  "fuel": "items: coal thrust 1.0, burn 4000 ticks, consumption 0.4; charcoal 0.95/3600/0.45; coal block 1.15/16000/0.125; blaze cake 1.5",
+  "kind": "thruster",
+  "mass": 1.0,
+  "name": "Solid fuel thruster",
+  "notes": "Nozzle offset 0.75. Not on the heavy tag (mass 1). Behaviour when the throttle is 0 while burning not checked.",
+  "source": "thruster.solid_fuel_thruster.SolidFuelThrusterBlockEntity#updateThrust",
+  "stress": null,
+  "tau": {
+   "note": "peripheral call 1 tick + recompute on the next block tick",
+   "spool_from_zero_s": 0.5,
+   "steady_s": 0.1
+  },
+  "torque": "none: a point force only (tq = 0)"
+ },
+ "createpropulsion:stirling_engine": {
+  "certain": false,
+  "control": {
+   "call": "setSpeed(rpm), setActive(bool), getRpm()",
+   "hi": 256,
+   "how": "peripheral",
+   "lo": -256,
+   "mainThread": true,
+   "per": "stirling_engine",
+   "unit": "rpm"
+  },
+  "force": {
+   "constants": {},
+   "formula": "rpm = step*64, step -4..4 without 0; stress capacity 16 per rpm (4096 SU at 256) with heat below",
+   "pexp": 0,
+   "vdep": 0
+  },
+  "fuel": "burner heat",
+  "kind": "shaft_source",
+  "mass": 1.0,
+  "name": "Stirling engine",
+  "notes": "",
+  "source": "heat.engine.StirlingEngineBlockEntity; compat.computercraft.StirlingEnginePeripheral#setSpeed",
+  "stress": "source",
+  "tau": null,
+  "torque": null
+ },
+ "createpropulsion:tempered_wing": {
+  "certain": false,
+  "control": null,
+  "force": {
+   "constants": {
+    "directionlessDrag": 0.0689,
+    "liftScalar": 0.475,
+    "parallelDrag": 0.75
+   },
+   "formula": "per block: lift = pressure * liftScalar * speed_in_wing_plane (along the wing normal); drag = pressure*(0.75*v_normal + 0.0689*v)",
+   "pexp": 1,
+   "vdep": 0
+  },
+  "fuel": null,
+  "kind": "wing",
+  "mass": 1.0,
+  "name": "Tempered wing",
+  "notes": "passive; signs of the vector terms read from the calls only",
+  "source": "sable BlockSubLevelLiftProvider#sable$contributeLiftAndDrag; content.wing.CopycatWingBlock#sable$getLiftScalar",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ },
+ "createpropulsion:thruster": {
+  "certain": true,
+  "control": {
+   "call": "setPower(n 0..15) | setPowerNormalized(x 0..1, floored to 1/15) ; read getPower(), getCurrentThrustKN(), getDisplayedThrustKN(), getObstruction(), getAirflowMs(), getFuelAmountMb(), getFuelCapacityMb()",
+   "hi": 15,
+   "how": "redstone 0-15, or peripheral (an attached computer switches the block to computer control and redstone is ignored)",
+   "lo": 0,
+   "mainThread": true,
+   "per": "thruster",
+   "unit": "redstone"
+  },
+  "force": {
+   "constants": {
+    "base": 1600,
+    "base_default": 533.333333,
+    "nozzleOffset": 0.45,
+    "startupTicks": 10,
+    "steps": 15,
+    "tq": 0
+   },
+   "formula": "force[kpg*m/s2] = base * fuelThrust*configEff * throttle (* pressureFactor, which is 1 while useAtmosphericPressure=false); throttle = min(level/15, obstruction) * startup; startup ramps 0..1 over 10 ticks after leaving 0, fades over 10 ticks after going to 0; obstruction = free blocks behind nozzle / 10",
+   "pexp": 0,
+   "vdep": 0
+  },
+  "fuel": "fluid fuel: mB/t per block = 1.0 * burnRate * throttle (lava 1.0 = 20 mB/s at full); 1000 mB tank. thrust*eff(fuel): see fuels table",
+  "kind": "thruster",
+  "mass": 2.0,
+  "name": "Thruster",
+  "notes": "2x2x2 = 8 blocks *1.25, fuel *0.6; 3x3x3 = 27 blocks *1.5, fuel *0.4 (force = base*27*1.5 = x40.5 of one). Optional oxidizer on multiblocks: thrust /0.85 (2x) or /0.75 (3x). Force is applied at block centre +0.45 along the force direction; no reaction torque. src/fms.lua agrees: 1600*0.75(lava)*27*1.5 = 48600 per 3x3x3; its reference 14580 = 533.33*40.5*0.75*0.9 (the 0.9 is not in the code path; guess: partial obstruction on that plane).",
+  "source": "thruster.ThrusterBlockEntity#updateSingleThrust/updateMultiThrust; AbstractThrusterBlockEntity#getEffectiveThrustPercentage",
+  "stress": null,
+  "tau": {
+   "note": "peripheral call 1 tick + recompute on the next block tick",
+   "spool_from_zero_s": 0.5,
+   "steady_s": 0.1
+  },
+  "torque": "none: a point force only (tq = 0)"
+ },
+ "createpropulsion:tilt_adapter": {
+  "certain": false,
+  "control": {
+   "call": "setTargetAngle(deg) ; getLeftSignal(), getRightSignal()",
+   "hi": 45,
+   "how": "2 redstone sides or peripheral",
+   "lo": -45,
+   "mainThread": true,
+   "per": "tilt_adapter",
+   "unit": "deg"
+  },
+  "force": {
+   "constants": {},
+   "formula": "turns the output shaft to angle = +-45 deg * (left-right redstone)/15, or the peripheral target",
+   "pexp": 0,
+   "vdep": 0
+  },
+  "fuel": null,
+  "kind": "actuator",
+  "mass": 1.0,
+  "name": "Tilt adapter",
+  "notes": "Config max 45; use it to tilt a swivel bearing / rotor. A running segment finishes before the next starts.",
+  "source": "tilt_adapter.TiltAdapterBlockEntity#computeTargetAngle/startPendingSegment",
+  "stress": "shaft power passes through",
+  "tau": {
+   "rate_deg_s": "6 * input rpm (guess)"
+  },
+  "torque": null
+ },
+ "createpropulsion:vector_thruster": {
+  "certain": true,
+  "control": {
+   "call": "setPower(n 0..15) | setPowerNormalized(x 0..1, floored to 1/15) ; read getPower(), getCurrentThrustKN(), getDisplayedThrustKN(), getObstruction(), getAirflowMs(), setThrust(n)/setThrustNormalized(x) (same as setPower), setVector(x,y) / setVectorX(x) / setVectorY(y) each -1..1 ; getVectorX/Y(), getTargetVectorX/Y(), getThrust()",
+   "hi": 15,
+   "how": "redstone 0-15, or peripheral (an attached computer switches the block to computer control and redstone is ignored)",
+   "lo": 0,
+   "mainThread": true,
+   "per": "vector_thruster",
+   "unit": "redstone"
+  },
+  "force": {
+   "constants": {
+    "base": 2200,
+    "base_default": 733.333333,
+    "nozzleOffset": 0.45,
+    "startupTicks": 10,
+    "steps": 15,
+    "tq": 0
+   },
+   "formula": "force[kpg*m/s2] = base * 1 * throttle (* pressureFactor, which is 1 while useAtmosphericPressure=false); throttle = min(level/15, obstruction) * startup; startup ramps 0..1 over 10 ticks after leaving 0, fades over 10 ticks after going to 0; obstruction = free blocks behind nozzle / 10",
+   "pexp": 0,
+   "vdep": 0
+  },
+  "fuel": "energy: 40 FE/t * throttle (buffer 4000 FE); force * (FE received / FE wanted)",
+  "kind": "thruster",
+  "mass": 2.0,
+  "name": "Vector thruster (electric)",
+  "notes": "Vectoring: force dir = normalize(forwardOfBlock + tan(30deg)*(x*right + y*up)) in the block's own frame: max 30 deg per axis (39 deg diagonal); x,y are rounded to 1/15 (about 2 deg); they slew 20 % of the remaining way per tick (tau 0.22 s). right = facing x world-up (flipped for vertical facings): find the axis signs by a test pulse. Also redstone on the four sides / redstone links vectors it.",
+  "source": "thruster.vector_thruster.VectorThrusterBlockEntity (extends IonThrusterBlockEntity)#computeExhaustDirectionLocal/tick",
+  "stress": null,
+  "tau": {
+   "note": "peripheral call 1 tick + recompute on the next block tick",
+   "spool_from_zero_s": 0.5,
+   "steady_s": 0.1
+  },
+  "torque": "none: a point force only (tq = 0)"
+ },
+ "createpropulsion:wing": {
+  "certain": false,
+  "control": null,
+  "force": {
+   "constants": {
+    "directionlessDrag": 0.0689,
+    "liftScalar": 0.475,
+    "parallelDrag": 0.75
+   },
+   "formula": "per block: lift = pressure * liftScalar * speed_in_wing_plane (along the wing normal); drag = pressure*(0.75*v_normal + 0.0689*v)",
+   "pexp": 1,
+   "vdep": 0
+  },
+  "fuel": null,
+  "kind": "wing",
+  "mass": 1.0,
+  "name": "Wing",
+  "notes": "passive; signs of the vector terms read from the calls only",
+  "source": "sable BlockSubLevelLiftProvider#sable$contributeLiftAndDrag; content.wing.CopycatWingBlock#sable$getLiftScalar",
+  "stress": null,
+  "tau": null,
+  "torque": null
+ }
+}

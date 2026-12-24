@@ -1,0 +1,142 @@
+{
+  act = {
+    {
+      ctl = { call = "setPower", hi = 15, lo = 0, per = "liquid_vector_thruster_0" },
+      dir = { f = 0, r = 0, u = 1 },
+      id = "fl",
+      max = 3960,
+      min = 0,
+      pexp = 0,
+      pos = { f = 4, r = -3, u = -1 },
+      spool = 0.5,
+      steps = 15,
+      tau = 0.08,
+      tilt = {
+        axis = { f = 0, r = 1, u = 0 },
+        from = -30,
+        rate = 150,
+        steps = 30,
+        tau = 0.22,
+        to = 30
+      },
+      tilt2 = {
+        axis = { f = 1, r = 0, u = 0 },
+        from = -30,
+        rate = 150,
+        steps = 30,
+        tau = 0.22,
+        to = 30
+      },
+      tq = 0,
+      type = "createpropulsion:liquid_vector_thruster",
+      vdep = 0,
+      vector = { call = "setVector", per = "liquid_vector_thruster_0" }
+    },
+    {
+      ctl = { call = "setPower", hi = 15, lo = 0, per = "liquid_vector_thruster_1" },
+      dir = { f = 0, r = 0, u = 1 },
+      id = "fr",
+      max = 3960,
+      min = 0,
+      pexp = 0,
+      pos = { f = 4, r = 3, u = -1 },
+      spool = 0.5,
+      steps = 15,
+      tau = 0.08,
+      tilt = {
+        axis = { f = 0, r = 1, u = 0 },
+        from = -30,
+        rate = 150,
+        steps = 30,
+        tau = 0.22,
+        to = 30
+      },
+      tilt2 = {
+        axis = { f = 1, r = 0, u = 0 },
+        from = -30,
+        rate = 150,
+        steps = 30,
+        tau = 0.22,
+        to = 30
+      },
+      tq = 0,
+      type = "createpropulsion:liquid_vector_thruster",
+      vdep = 0,
+      vector = { call = "setVector", per = "liquid_vector_thruster_1" }
+    },
+    {
+      ctl = { call = "setPower", hi = 15, lo = 0, per = "liquid_vector_thruster_2" },
+      dir = { f = 0, r = 0, u = 1 },
+      id = "bl",
+      max = 3960,
+      min = 0,
+      pexp = 0,
+      pos = { f = -4, r = -3, u = -1 },
+      spool = 0.5,
+      steps = 15,
+      tau = 0.08,
+      tilt = {
+        axis = { f = 0, r = 1, u = 0 },
+        from = -30,
+        rate = 150,
+        steps = 30,
+        tau = 0.22,
+        to = 30
+      },
+      tilt2 = {
+        axis = { f = 1, r = 0, u = 0 },
+        from = -30,
+        rate = 150,
+        steps = 30,
+        tau = 0.22,
+        to = 30
+      },
+      tq = 0,
+      type = "createpropulsion:liquid_vector_thruster",
+      vdep = 0,
+      vector = { call = "setVector", per = "liquid_vector_thruster_2" }
+    },
+    {
+      ctl = { call = "setPower", hi = 15, lo = 0, per = "liquid_vector_thruster_3" },
+      dir = { f = 0, r = 0, u = 1 },
+      id = "br",
+      max = 3960,
+      min = 0,
+      pexp = 0,
+      pos = { f = -4, r = 3, u = -1 },
+      spool = 0.5,
+      steps = 15,
+      tau = 0.08,
+      tilt = {
+        axis = { f = 0, r = 1, u = 0 },
+        from = -30,
+        rate = 150,
+        steps = 30,
+        tau = 0.22,
+        to = 30
+      },
+      tilt2 = {
+        axis = { f = 1, r = 0, u = 0 },
+        from = -30,
+        rate = 150,
+        steps = 30,
+        tau = 0.22,
+        to = 30
+      },
+      tq = 0,
+      type = "createpropulsion:liquid_vector_thruster",
+      vdep = 0,
+      vector = { call = "setVector", per = "liquid_vector_thruster_3" }
+    }
+  },
+  com = { x = 100, y = 70, z = 100 },
+  drag = { f = 19.6291, r = 28.0416, u = 33.6499 },
+  format = 1,
+  forward = "north",
+  gear = 6.5,
+  inertia = { pitch = 7135.04, roll = 5722.16, yaw = 7135.04 },
+  kind = "multi",
+  mass = 420,
+  name = "VECTOR QUAD",
+  size = { height = 9, length = 11, span = 9 }
+}

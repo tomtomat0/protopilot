@@ -1,0 +1,25 @@
+/* The colours of every page, dark and light. The series colours (--p-...) were checked for colour-blind eyes on both backgrounds; changing one means checking again. */
+:root {
+  color-scheme: dark; scrollbar-color: #4c4f54 transparent;
+  --bg: #17181a; --panel: #1f2022; --raised: #2b2d30; --line: #3a3c40; --text: #f1f1ef; --dim: #a9abae; --blue: #6cb2f7; --yellow: #ffd23f; --accent: #6cb2f7; --sunk: #141517; --field: #17181a; --chosen: #253443; --tag: #303236; --glass: #1f2022e8; --shine: #1c2a3a; --deep: #0e151d;
+  --green: #45d483; --amber: #ffb52e; --red: #ff6b5e; --good-bg: #12301f; --bad-bg: #3a1c1a; --gray: #6d7075; --head: Bahnschrift, "DIN Alternate", "Barlow Semi Condensed", "Roboto Condensed", "Noto Sans", system-ui, sans-serif; --mono: ui-monospace, "Cascadia Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace;
+  --rule: #2e3033; --track: #2f6da3; --plot: #338ced; --plotdim: #7f93a8; --earth: #26323d;
+  --p-climb: #338ced; --p-cruise: #00a888; --p-descent: #9887ef; --p-approach: #d28e05; --p-flare: #e24d8b; --p-ground: #7d8c9c; --p-hand: #e8eef5; --heat: #6a4ae0 #c23f93 #ef7340 #ffd860;
+  --w-far: #2b3e55; --w-high: #0a121d; --w-land: #1b2731; --w-grid: #46607a; --w-tar: #30373f; --w-mark: #dfe7ee; --w-aim: #ffd23f; --w-shade: #000000; --w-sun: #22344e;
+}
+:root[data-theme=light] {
+  color-scheme: light; scrollbar-color: #bcbcb8 transparent;
+  --bg: #f3f3f1; --panel: #ffffff; --raised: #ebebe8; --line: #d2d2cd; --text: #161616; --dim: #595b5e; --blue: #1260b8; --yellow: #ffd23f; --accent: #1260b8; --sunk: #f7f7f5; --field: #ffffff; --chosen: #dfeafa; --tag: #e6e6e2; --glass: #fffffff0; --shine: #ffffff; --deep: #dde6ee;
+  --green: #1d9a52; --amber: #d98a00; --red: #cf3b32; --good-bg: #e2f5e9; --bad-bg: #fde9e7; --gray: #8a8c90;
+  --rule: #e4e4e0; --track: #9cc4ec; --plot: #257de0; --plotdim: #7b8b9c; --earth: #d9e0e6;
+  --p-climb: #257de0; --p-cruise: #00b894; --p-descent: #6a4ce2; --p-approach: #f2a600; --p-flare: #ee7fac; --p-ground: #8b98a5; --p-hand: #15212d; --heat: #f4b23c #ea6a2f #b8357f #43279f;
+  --w-far: #dbe7f0; --w-high: #6aa6dc; --w-land: #b8c9a8; --w-grid: #7f9670; --w-tar: #626b74; --w-mark: #ffffff; --w-aim: #ffc21a; --w-shade: #17222c; --w-sun: #3d3724;
+}
+@media (prefers-color-scheme: light) { :root:not([data-theme]) {
+  color-scheme: light; scrollbar-color: #bcbcb8 transparent;
+  --bg: #f3f3f1; --panel: #ffffff; --raised: #ebebe8; --line: #d2d2cd; --text: #161616; --dim: #595b5e; --blue: #1260b8; --yellow: #ffd23f; --accent: #1260b8; --sunk: #f7f7f5; --field: #ffffff; --chosen: #dfeafa; --tag: #e6e6e2; --glass: #fffffff0; --shine: #ffffff; --deep: #dde6ee;
+  --green: #1d9a52; --amber: #d98a00; --red: #cf3b32; --good-bg: #e2f5e9; --bad-bg: #fde9e7; --gray: #8a8c90;
+  --rule: #e4e4e0; --track: #9cc4ec; --plot: #257de0; --plotdim: #7b8b9c; --earth: #d9e0e6;
+  --p-climb: #257de0; --p-cruise: #00b894; --p-descent: #6a4ce2; --p-approach: #f2a600; --p-flare: #ee7fac; --p-ground: #8b98a5; --p-hand: #15212d; --heat: #f4b23c #ea6a2f #b8357f #43279f;
+  --w-far: #dbe7f0; --w-high: #6aa6dc; --w-land: #b8c9a8; --w-grid: #7f9670; --w-tar: #626b74; --w-mark: #ffffff; --w-aim: #ffc21a; --w-shade: #17222c; --w-sun: #3d3724;
+} }

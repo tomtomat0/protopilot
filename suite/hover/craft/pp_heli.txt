@@ -1,0 +1,161 @@
+{
+  act = {
+    {
+      cone = 45,
+      ctl = {
+        call = "setGeneratedSpeed",
+        hi = -256,
+        lo = 0,
+        per = {
+          router = { 2, 3, 0 }
+        },
+        unit = "rpm"
+      },
+      dir = { f = 0, r = 0, u = 1 },
+      hinge = { f = 1, r = 0, u = 0 },
+      id = "right",
+      level = true,
+      max = 256,
+      min = 0,
+      pexp = 1,
+      pos = { f = -0, r = 1, u = 5 },
+      steps = 0,
+      tau = 0.31,
+      tq = 0,
+      type = "aeronautics:smart_propeller",
+      vdep = 10
+    },
+    {
+      cone = 45,
+      ctl = {
+        call = "setGeneratedSpeed",
+        hi = -256,
+        lo = 0,
+        per = {
+          router = { 0, 3, 0 }
+        },
+        unit = "rpm"
+      },
+      dir = { f = 0, r = 0, u = 1 },
+      hinge = { f = 1, r = 0, u = 0 },
+      id = "left",
+      level = true,
+      max = 256,
+      min = 0,
+      pexp = 1,
+      pos = { f = -0, r = -1, u = 5 },
+      steps = 0,
+      tau = 0.31,
+      tq = 0,
+      type = "aeronautics:smart_propeller",
+      vdep = 10
+    },
+    {
+      cone = 45,
+      ctl = {
+        call = "setGeneratedSpeed",
+        hi = -256,
+        lo = 0,
+        per = {
+          router = { 1, 3, -1 }
+        },
+        unit = "rpm"
+      },
+      dir = { f = 0, r = 0, u = 1 },
+      hinge = { f = 1, r = 0, u = 0 },
+      id = "nose",
+      level = true,
+      max = 256,
+      min = 0,
+      pexp = 1,
+      pos = { f = 1, r = 0, u = 5 },
+      steps = 0,
+      tau = 0.31,
+      tq = 0,
+      type = "aeronautics:smart_propeller",
+      vdep = 10
+    },
+    {
+      cone = 45,
+      ctl = {
+        call = "setGeneratedSpeed",
+        hi = -256,
+        lo = 0,
+        per = {
+          router = { 1, 3, 1 }
+        },
+        unit = "rpm"
+      },
+      dir = { f = 0, r = 0, u = 1 },
+      hinge = { f = 1, r = 0, u = 0 },
+      id = "tail",
+      level = true,
+      max = 256,
+      min = 0,
+      pexp = 1,
+      pos = { f = -1, r = 0, u = 5 },
+      steps = 0,
+      tau = 0.31,
+      tq = 0,
+      type = "aeronautics:smart_propeller",
+      vdep = 10
+    },
+    {
+      ctl = {
+        call = "setGeneratedSpeed",
+        hi = -256,
+        lo = 256,
+        per = {
+          router = { 4, 0, 0 }
+        },
+        unit = "rpm"
+      },
+      dir = { f = 1, r = 0, u = 0 },
+      id = "engR",
+      max = 256,
+      min = -256,
+      pexp = 1,
+      pos = { f = 1, r = 3, u = 1 },
+      steps = 0,
+      tau = 0.31,
+      tq = 0,
+      type = "aeronautics:wooden_propeller",
+      unsure = true,
+      vdep = 10
+    },
+    {
+      ctl = {
+        call = "setGeneratedSpeed",
+        hi = -256,
+        lo = 256,
+        per = {
+          router = { -2, 0, 0 }
+        },
+        unit = "rpm"
+      },
+      dir = { f = 1, r = 0, u = 0 },
+      id = "engL",
+      max = 256,
+      min = -256,
+      pexp = 1,
+      pos = { f = 1, r = -3, u = 1 },
+      steps = 0,
+      tau = 0.31,
+      tq = 0,
+      type = "aeronautics:wooden_propeller",
+      unsure = true,
+      vdep = 10
+    }
+  },
+  comOffset = { f = 0.06, r = 0, u = 1.56 },
+  computerAt = { f = 0, r = 0, u = 1 },
+  drag = { f = 0.5, r = 0.5, u = 0.5 },
+  format = 1,
+  forward = "north",
+  gear = 4.1,
+  inertia = { pitch = 160, roll = 196, yaw = 98 },
+  kind = "heli",
+  mass = 28.5,
+  name = "PP HELICOPTER",
+  size = { height = 8, length = 7, span = 7 }
+}

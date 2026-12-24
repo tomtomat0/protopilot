@@ -1,0 +1,74 @@
+# Protopilot as one file for Windows and Linux, and the zip for everybody else. By hand (Actions > build > Run workflow) or with a tag like v3.2: then a draft release holds the files.
+name: build
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+env:
+  PY_TAG: "20261215"
+  PY: "3.13.18"
+  LUA: "5.4.9"
+  LUA_SHA: 2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y lua5.4 luajit
+      - name: Program and import
+        run: |
+          cd suite/app && for t in suite replay land window; do python3 -W ignore tests/test_$t.py; done && node tests/test_page.mjs
+          cd ../../importer && python3 -W ignore -m unittest discover -s tests -p "test_*.py"
+      - name: Hovering craft
+        run: cd suite/hover && J=4 ./test.sh && ./zone.sh && luajit uitest.lua && luajit uizone.lua && luajit power.lua && luajit calm.lua
+      - name: Planes (a selection)
+        run: for t in zone engall fdslow fdstep; do python3 tools/sim/regress.py src/fms.lua src/mcdu.lua $t; done
+  exe:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-latest, name: Protopilot.exe, triple: x86_64-pc-windows-msvc, sha: 8eeb270d51cc9cd544cb6c314719f170b251859b61016ec7915494d016ef5932, flag: --windows}
+          - {os: ubuntu-22.04, name: Protopilot-linux, triple: x86_64-unknown-linux-gnu, sha: ff74eb4cbfedf13968cb04545b4626bbcd1c05bf976f7dbaa625cb5143ef44b7, flag: ""}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults: {run: {shell: bash}}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Get Python and Lua, check them
+        run: |
+          mkdir -p "$RUNNER_TEMP/in" && cd "$RUNNER_TEMP/in"
+          curl -fsSL -o py.tgz "https://github.com/astral-sh/python-build-standalone/releases/download/$PY_TAG/cpython-$PY%2B$PY_TAG-${{ matrix.triple }}-install_only_stripped.tar.gz"
+          curl -fsSL -o lua.tgz "https://www.lua.org/ftp/lua-$LUA.tar.gz"
+          echo "${{ matrix.sha }}  py.tgz" | sha256sum -c -
+          echo "$LUA_SHA  lua.tgz" | sha256sum -c -
+          tar xzf py.tgz && tar xzf lua.tgz
+      - name: Build Lua
+        run: |
+          cd "$RUNNER_TEMP/in/lua-$LUA/src"
+          S=$(ls *.c | grep -v '^luac\.c$')
+          if [ "$RUNNER_OS" = Windows ]; then gcc -O2 -static -o ../../lua.bin.exe $S -lm && mv ../../lua.bin.exe ../../lua.bin; else gcc -O2 -DLUA_USE_POSIX -static -o ../../lua.bin $S -lm; fi
+      - name: Build Protopilot
+        run: python3 suite/app/make_exe.py "dist/${{ matrix.name }}" --python "$RUNNER_TEMP/in/python" --lua "$RUNNER_TEMP/in/lua.bin" ${{ matrix.flag }}
+      - name: Start it like a player, run its tests inside
+        run: python3 suite/app/tests/try_exe.py "dist/${{ matrix.name }}"
+      - name: Keep the right to run it (Linux)
+        if: runner.os == 'Linux'
+        run: cd dist && chmod +x Protopilot-linux && tar czf Protopilot-linux.tar.gz Protopilot-linux && rm Protopilot-linux
+      - uses: actions/upload-artifact@v7
+        with: {name: "${{ matrix.name }}", path: dist/*, if-no-files-found: error}
+  release:
+    needs: [test, exe]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions: {contents: write}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: {path: dist, merge-multiple: true}
+      - run: python3 suite/app/make_package.py out && mv out/Protopilot-*.zip dist/ && ls -l dist
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --draft --title "Protopilot ${GITHUB_REF_NAME#v}" --notes "Windows - Protopilot.exe. Linux - Protopilot-linux.tar.gz. Everything else (needs Python 3.9 or newer) - the zip."
+        env: {GH_TOKEN: "${{ github.token }}"}
