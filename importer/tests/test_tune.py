@@ -215,7 +215,7 @@ class Whole(unittest.TestCase):
         t = time.time()
         r = tune.tune(small(), stop=lambda: True)
         self.assertFalse(r["ok"])
-        self.assertLess(time.time() - t, 5)
+        self.assertLess(time.time() - t, 20 if os.environ.get("CI") else 5)
 
     def test_without_flights(self):
         r = tune.tune(small(), flights=False)

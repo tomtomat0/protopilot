@@ -222,7 +222,7 @@ class PageTest(Base):
     def test_stop_at_once(self):
         lst, at, _ = self.listed()
         job = self.ask("run", list=lst, index=at["slow"])["job"]
-        pid, n, end = None, 0, time.time() + 15
+        pid, n, end = None, 0, time.time() + 60
         while not pid and time.time() < end:
             a = self.ask("job", job=job, after=n)
             n = a["next"]

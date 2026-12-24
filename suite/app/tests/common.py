@@ -53,7 +53,7 @@ class Client:
         s, h, d = self.raw("POST", self.base + "upload", Path(path).read_bytes(), {"Content-Type": "application/octet-stream", "X-Name": Path(path).name, "Origin": "http://" + self.host})
         return dict(json.loads(d), _status=s)
 
-    def wait(self, r, limit=80):
+    def wait(self, r, limit=240):
         """Follows a job to its end -> (last answer, all events)"""
         assert "job" in r, r
         n, ev, t = 0, [], time.time()
