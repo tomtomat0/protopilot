@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Builds the download for players: this program with the engine, the autopilots, the simulators and the part tables in one folder and one zip.
   python3 make_package.py OUTPUT_FOLDER"""
+import os
 import re
 import shutil
 import subprocess
@@ -59,7 +60,7 @@ def main():
     if missing:
         sys.exit("NOT BUILT, missing: " + ", ".join(missing))
     chk = HERE.parents[1] / "tools" / "globcheck.sh"      # a name used that does not exist (a local used above its own line)
-    if chk.is_file():
+    if chk.is_file() and os.name != "nt" and shutil.which("luac5.4"):
         r = subprocess.run([str(chk)] + [str(p) for n, p in F.items() if n.endswith(".lua") and not {"sim", "tests", "importer"} & set(p.parts)], capture_output=True, text=True)
         if r.returncode:
             sys.exit("NOT BUILT, unknown names:\n" + "\n".join(l for l in r.stdout.splitlines() if "no unknown" not in l))

@@ -9,7 +9,9 @@ Sets up an autopilot for your aircraft from Create Aeronautics: planes, helicopt
 `Guide.md` in this folder explains flying: every button, every message, and what to do when something goes wrong.
 
 ## Start
-Unpack the zip first. Then:
+**Easiest: the version in one file.** `Protopilot.exe` for Windows, `Protopilot-linux` for Linux. Double-click it; nothing has to be installed, and everything below about Python is not for you. The first start takes a few seconds longer.
+
+**The zip** (also for Mac): unpack it first. Then:
 - **Windows:** double-click `Start on Windows.bat`. If Python is missing, it offers to install it: press Y.
 - **Mac:** right-click `Start on Mac.command`, then Open.
 - **Linux:** `start.sh`, or double-click `Protopilot.desktop`.

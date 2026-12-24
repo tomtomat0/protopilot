@@ -30,7 +30,7 @@ def personal():
     """Texts that must not be in the download"""
     words = [r"(?-i:/home/\w)", r"/Users/\w", r"/mnt/\w", r"/media/\w", r"[A-Za-z]:\\+Users\\+\w", r"/tmp/\w+-\d"]
     for w in {getpass.getuser(), Path.home().name, socket.gethostname().split(".")[0]}:
-        if len(w) > 3 and w.lower() not in ("user", "root", "player", "localhost", "minecraft", "admin"):
+        if len(w) > 3 and w.lower() not in ("user", "root", "player", "localhost", "minecraft", "admin", "runner", "runneradmin"):
             words.append(r"\b" + re.escape(w) + r"\b")
     return re.compile("|".join(words), re.I)
 
