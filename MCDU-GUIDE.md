@@ -71,6 +71,32 @@ Buttons that change a lot need a **second tap within 10 seconds**: the button tu
   - Saved routes: tap one to load it (twice in flight, because the plane follows it at once). SAVED F-PLANS shows them all, five on a page.
   - SYSTEMS: tones, tuning and the controls check.
 
+### Flying without choosing a runway: circle a place, sweep an area
+
+You do not need to know where you will land. On FLY (or FLY > CHANGE) tap **ANY PLACE**:
+
+1. Choose where to: a saved waypoint, **TYPE X AND Z** and then **GO THERE**, or **RIGHT HERE** (where the plane is now).
+2. Choose what it does there:
+   - **ROUND IT:** a circle with the place in the middle. *Radius*, *Turns* and *Rounds* can be set; without a number of rounds it goes on until you choose something else. A circle tighter than the plane can turn is flown as tight as it can, and the page says so.
+   - **AREA:** it flies over the whole area in parallel lanes, for example to map it or collect data. *Width* is across the lanes, *Length* along them, *Lane gap* is the distance between two lanes, *Lanes run* is their direction. The page shows how many lanes that makes and how long they take. **MAP** shows the area. At most 40 lanes; if the gap would need more, it is made wider.
+   - **OVER IT:** the usual holding pattern over the place.
+3. Tap **OK, NEXT: TAKE OFF**, then **TAKE OFF** twice.
+
+In the air:
+
+- After an area, or at the last waypoint of a trip without a runway, the plane circles and waits.
+- You know the runway before takeoff after all? Tap **Runway: pick it later** on the FLY page; the circle or area stays in the plan.
+- **DIVERT** chooses the runway whenever you are ready; it lands there by itself. **LAND NEAREST** takes the quickest safe one.
+- **NEXT PLACE** (while it circles) sends it to another place. **STOP AREA** (two taps) leaves the lanes that are not flown yet.
+- When the fuel gets low, it flies to a runway by itself and lands.
+- Radius, direction and rounds can be changed while it circles. If a hill or a no-fly zone stands in the way of the new circle, it stays on the old one and says so. If a zone is added across the circle, it leaves the circle, holds where there is room and asks what to do.
+- Changing the size, gap or direction of an area while it is flown starts that area again.
+- Hills on the terrain map and no-fly zones are respected: it begins the circle from a free side, and a lane with something in the way is left out (`LANE 5 BLOCKED: NEXT ONE`).
+
+Circles and areas also work on the way to a runway: FPLN > tap the waypoint > HOLD THERE: YES > the blue button below it. After the area, or after the set number of rounds, it flies on.
+
+SAVE F-PLN keeps such a trip, too.
+
 ### The big map (MAP tab)
 
 It shows the whole trip by itself: the plane (yellow), the leg it is flying (green), the rest (light blue), the way down to the runway (dashed), the way already flown (grey), runways, circles and all airports with names. Ground that is known to be high is brown, and red when the plane is not well above it.
@@ -84,6 +110,8 @@ It shows the whole trip by itself: the plane (yellow), the leg it is flying (gre
 - **+** and **-** zoom. The mouse wheel does too, and keeps the place under the mouse where it is.
 - **N / NOSE** turns the map: north up, or the nose of the plane up.
 - The three lines below say what comes next and when, where it lands, and where you are.
+- **The plane's icon** is a small yellow arrow that points where the nose points. To change it, tap the plane on the map and then **ICON**, or use MORE > EXTRAS > *Plane on map*: ARROW, BIG ARROW, PLANE (nose, wings and tail) or DOT (with a line ahead). It is remembered.
+- Circles are drawn in their real size, areas as a frame. Lanes are drawn when the map is close enough to tell them apart.
 
 ### The screen on a monitor (touch display)
 
@@ -157,6 +185,7 @@ On the LAT REV page of any waypoint, choose **<HOLD**, then set:
 - the leg: minutes like `1.0`, or a distance like `/5000`
 - the laps: a number, or `CLR` for "until I exit"
 - an optional hold height
+- a radius: type a number of metres (50 to 30000) on the ENTRY key and the plane circles *round* the waypoint instead of over it; `CLR` there goes back
 
 The page also shows which entry the plane will fly: DIRECT, TEARDROP or PARALLEL. Like real FMS changes, these edits go into a temporary plan, so press **INSERT*** to apply them.
 
@@ -1015,7 +1044,7 @@ With the mod **HUD Glasses CC**: put its HUD modem next to the computer, hold th
 A program for your PC. Its six steps: choose the aircraft, look at it, will it fly, tune, install, after flying.
 - **Windows:** double-click `Protopilot.exe`. Nothing else is needed. Windows may warn about an unknown program: *More info*, *Run anyway*.
 - **Linux:** unpack `Protopilot-linux.tar.gz`, double-click `Protopilot-linux`.
-- **Mac, or if you prefer to use your own Python:** unpack `Protopilot-3.2.zip` and double-click the start file.
+- **Mac, or if you prefer to use your own Python:** unpack `Protopilot-3.3.zip` and double-click the start file.
 - It opens in its own window. Closing the window ends the program.
 - It works for planes, helicopters, multicopters, VTOLs and airships.
 - The one-file versions bring all they need. The zip runs on Python 3.9 or newer; if Windows has none, its start file offers to install it: press Y. Its test flights borrow the Java of your Minecraft launcher and the Lua inside CC: Tweaked.

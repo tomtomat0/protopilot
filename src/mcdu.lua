@@ -519,12 +519,15 @@ function P.HOLD()
         if s2 == "CLR" then return edit(function(hh) hh.laps = nil; return true end) end
         return numEntry(s2, 1, 20, function(v) edit(function(hh) hh.laps = round(v) end) end)
       end },
-    { ll = "HOLD ALT", dl = h and { { h.alt and tostring(h.alt) or "-----", h.alt and C.sel or C.dim } } or nil,
+    h and h.area and { ll = "AREA W/L/GAP", dl = { { fmt("%d/%d/%d", h.area.w, h.area.l, h.area.s), C.sel } } } or { ll = "HOLD ALT", dl = h and { { h.alt and tostring(h.alt) or "-----", h.alt and C.sel or C.dim } } or nil,
       onL = function(s2)
         if s2 == "CLR" then return edit(function(hh) hh.alt = nil; return true end) end
         return numEntry(s2, CLO(), CHI(), function(v) edit(function(hh) hh.alt = round(v) end) end)
       end,
-      lr = "ENTRY", dr = { { entry, C.comp } } },
+      lr = h and h.orb and "RADIUS M" or "ENTRY", dr = { { h and h.orb and tostring(h.orb) or entry, h and h.orb and C.sel or C.comp } }, onR = h and function(s2)      -- (a radius: round the waypoint instead of over it; CLR = over it)
+        if s2 == "" then return end
+        if s2 == "CLR" then return edit(function(hh) hh.orb = nil; hh.turn = hh.turn or "R"; hh.legT = hh.legT or 60; return true end) end
+        return numEntry(s2, 50, 30000, function(v) edit(function(hh) hh.orb = round(v) end) end) end },
     active and { ll = "STATUS", dl = { { fmt("%s LAP %d", M.hold.st, M.hold.lap + 1), C.act } },
       lr = M.holdExit and "EXITING" or "", dr = { { M.holdExit and "RESUME*" or "IMM EXIT*", C.amber } },
       onR = function() F.cmd(M.holdExit and "hold resume" or "hold exit") end } or {},
@@ -942,8 +945,7 @@ end
 function MC.setEasy(on)
   EASY = on and true or false
   if MC.ezReset then MC.ezReset() end
-  pcall(function() local f = fs.open("/mcdu_cfg.txt", "w"); f.write(textutils.serialize({ easy = EASY })); f.close() end)
-  go("FPLN")
+  MC.keepCfg(); go("FPLN")
 end
 
 -- ---------------------------------------------------------- rendering ---
@@ -1158,6 +1160,7 @@ local function hereApt()          -- airport we are parked at (if any)
   local l = aptList()
   if S.onGround and l[1] and l[1].d < 3000 then return l[1].apt end
 end
+function MC.keepCfg() pcall(function() local f = fs.open("/mcdu_cfg.txt", "w"); f.write(textutils.serialize({ easy = EASY, icon = EZ.icon })); f.close() end) end
 function EZ.go(p) EZ.bk = EZ.scr or nil; EZ.scr = p end      -- opens a page that several others lead to; its BACK goes back there
 local function rwyNm(id) return id and (id:match("/(.*)$") or id) or "" end
 local function autoCrz(d, r) return A.FR.autoCrz(d, r) end
@@ -1167,6 +1170,31 @@ local function mins(d, L, i)      -- L: the way with its planned circles, from p
 end
 local function kmTxt(d) return (d >= 10000) and fmt("%.0f km", d / 1000) or fmt("%.1f km", d / 1000) end
 
+-- flights without a place to land, circles round a place, areas flown in lanes
+function EZ.lst() return not PLAN.dest and PLAN.wps[#PLAN.wps] or nil end      -- the place it goes to when nobody has chosen a runway
+function EZ.nice(v) local n = 10 ^ floor(math.log(max(v, 1), 10)); for _, k in ipairs({ 1, 1.5, 2, 3, 4, 5, 6, 8, 10 }) do if v <= k * n * 1.001 then return round(k * n) end end return round(v) end
+function EZ.stp(v, d, lo, hi) local q = d > 0 and v or v - 1; local s = q < 200 and 10 or q < 1000 and 50 or q < 3000 and 250 or q < 10000 and 500 or q < 30000 and 1000 or 5000; return clamp((d > 0 and floor(v / s) + 1 or math.ceil(v / s) - 1) * s, lo, hi) end
+function EZ.mTx(v) return v < 1000 and v .. " m" or fmt(v % 100 > 0 and "%.2fk" or v < 10000 and "%.1f km" or "%.0f km", v / 1000) end
+function EZ.newPat(w, k)      -- k: ORB round the place, AREA lanes over it, nil the usual hold over it; sizes that suit this plane
+  local _, R = A.FR.patV(w); if k == "ORB" then return { crs = 0, orb = EZ.nice(1.25 * R) } end
+  if k == "AREA" then local l = EZ.nice(1.9 * R); return { crs = 0, area = { w = l, l = l, s = max(EZ.nice(l / 6), 10) } } end
+end
+function EZ.patTx(w)      -- what it does there, in a few words
+  local h = w and w.hold; if h and h.area then return "sweeps " .. kmTxt(h.area.w):gsub(" km", "") .. " x " .. kmTxt(h.area.l) end
+  if h and h.orb then return "circles it, " .. kmTxt(A.FR.orbR(w)) .. " away" .. (h.laps and " " .. h.laps .. "x" or "") end
+  return (h or w and w == EZ.lst()) and "circles there" or nil
+end
+function EZ.goFree() EZ.anyP = true; EZ.scr = "stops"; EZ.pg = 0; return "CHOOSE A PLACE. THE RUNWAY COMES LATER" end
+function EZ.addWp(q)      -- a place from the list or typed in: one more waypoint, or (EZ.anyP) the only place of a trip without a destination
+  local free, id = EZ.anyP, nil
+  local e = easyEdit(function(P2) if free then P2.dest = nil; P2.wps = {}; P2.legs = nil; P2.crz = A.FR.autoCrz(sqrt((q.x - S.x) ^ 2 + (q.z - S.z) ^ 2)) end
+    local w = newWp(P2, q); if free then w.hold = EZ.newPat(w, "ORB") end; P2.wps[#P2.wps + 1] = w; id = w.id end)
+  if type(e) == "string" then return e end
+  EZ.anyP = nil; if not free then EZ.scr = nil; return "WPT " .. q.name .. " ADDED" end
+  A.FR.lg = nil; EZ.tripLen = nil; EZ.tab = "fly"; EZ.scr = "circ"; EZ.circ = id
+  if not S.onGround then M.hold, M.holdExit = nil, false; F.cmd("reroute 1"); F.cmd("auto"); return "FLYING TO " .. q.name end
+  return "WHAT SHALL IT DO AT " .. q.name .. "?"
+end
 -- why the plane cannot land there in either direction (nil = it can)
 function EZ.way(apt, d)      -- in the air: with the turn onto the final (the straight line said "<1 min" for a runway behind the tail)
   if not S.onGround and PLAN.dest and aptOf(PLAN.dest) == apt and M.lat ~= "HDG" and not M.hold then local r = routeRemaining(); if r then return mins(r, F.ROUTE()) end end
@@ -1194,12 +1222,13 @@ local function ezGo(apt, near)      -- near: LAND NEAREST keeps the further land
   if bad == "no-fly zone" then ezToast((A.FR.noUse(id) or "NO-FLY ZONE BEFORE " .. apt) .. ". CHANGE IT: MAP > ZONES"); return end
   if bad == "hill" then ezToast("THE HILL BEFORE " .. apt .. " IS TOO HIGH TO LAND"); return end
   if S.onGround and (M.phase == "TAKEOFF" or M.phase == "ROLLOUT") then ezToast("NOT WHILE IT IS ROLLING. TRY AGAIN IN A MOMENT"); return end
+  local kw = EZ.keepW and S.onGround and #PLAN.wps > 0; EZ.keepW = nil      -- (from the page of a trip without a runway: its places stay)
   local landing = M.phase == "APPROACH" or M.phase == "FLARE"
   local legs = #A.FR.legs() > 0
   if near then A.FR.legKeep(id, "YOU CHOSE LAND NEAREST") else A.FR.lg = nil end
-  local lost = legs and not near and " (FURTHER LANDINGS REMOVED)" or #PLAN.wps > 0 and " (WAYPOINTS REMOVED)" or ""
+  local lost = legs and not near and " (FURTHER LANDINGS REMOVED)" or not kw and #PLAN.wps > 0 and " (WAYPOINTS REMOVED)" or ""
   if landing then F.cmd("ga") end
-  easyEdit(function(P2) P2.dest = id; P2.wps = {}; P2.crz = autoCrz(dist(r.x, r.z), r); if not near then P2.legs = nil end end)
+  easyEdit(function(P2) P2.dest = id; if not kw then P2.wps = {} end; P2.crz = autoCrz(dist(r.x, r.z), r); if not near then P2.legs = nil end end)
   if not S.onGround then
     F.cmd("reroute 1"); F.cmd("auto")
     ezToast(legs and near and "LANDING AT " .. apt .. ". THEN IT ASKS BEFORE FLYING ON" or "NOW FLYING TO " .. apt .. lost)
@@ -1292,9 +1321,11 @@ local function flyStatus()
   if ph == "TAKEOFF" then return "TAKEOFF ROLL", colors.cyan end
   if ph == "APPROACH" then return "FINAL APPROACH " .. (dest or ""), colors.lime end
   if ph == "FLARE" then return "FLARE", colors.lime end
-  if M.hold then return M.holdExit and "LEAVING HOLD" or "HOLDING", colors.purple end
+  if M.hold then local R, li = F.ROUTE(); local h = R and R[li]; return M.holdExit and "LEAVING HOLD" or h and h.hold and h.hold.orb and not h.own and ("CIRCLING " .. tostring(h.name)) or "HOLDING", colors.purple end
   if not M.ap then return "MANUAL FLIGHT", colors.orange end
   if holdAhead() then return "HOLD AHEAD", colors.purple end
+  local L = A.FR.arCur(); if L then return fmt("AREA %s: %d %% DONE", tostring(L.name):sub(1, 7), floor((L.ar - 1) / max(L.arN, 1) * 100)), colors.cyan end
+  if M.lat == "LNAV" and EZ.lst() then return ("EN ROUTE TO " .. tostring(EZ.lst().name)):sub(1, 24), colors.cyan end
   if M.lat == "LNAV" and dest then return "EN ROUTE TO " .. dest, colors.cyan end
   if M.lat == "LNAV" then return "EN ROUTE", colors.cyan end
   if M.lat == "RWY" then return "INITIAL CLIMB", colors.cyan end
@@ -1516,8 +1547,8 @@ local function scrRoute(t)
     end
   end
   if n == 0 then tx(t, 2, y, "no waypoints: direct", colors.lightGray, colors.black); y = y + 1 end
-  tx(t, 2, y, PLAN.dest and ("\4 LAND " .. aptOf(PLAN.dest) .. " rwy " .. rwyNm(PLAN.dest)) or "\4 no destination yet",
-    PLAN.dest and colors.lime or colors.orange, colors.black)
+  tx(t, 2, y, PLAN.dest and ("\4 LAND " .. aptOf(PLAN.dest) .. " rwy " .. rwyNm(PLAN.dest)) or n > 0 and "\4 no runway: it circles" or "\4 no destination yet",
+    PLAN.dest and colors.lime or n > 0 and colors.lightGray or colors.orange, colors.black)
   if not PLAN.dest then tx(t, 25, y, "\16", colors.cyan); EZ.hits[#EZ.hits + 1] = { 2, y, 25, y, function() EZ.tab = "fly"; EZ.scr = "pick"; EZ.pg = 0 end, "PICK DESTINATION" } end
   if PLAN.dest then EZ.toLand(t, y); y = y + 1
     local L = A.FR.legs()
@@ -1527,12 +1558,12 @@ local function scrRoute(t)
   if n > 0 and y < 14 then tx(t, 2, 14, "tap a waypoint: edit it", colors.lightGray, colors.black) end
   if y < 15 then tx(t, 2, 15, "MAP: tap a place to add", colors.lightGray, colors.black) end
   bottom(t, {
-    { "+ WAYPOINT", colors.blue, nil, function() EZ.scr = "stops"; EZ.pg = 0 end },
+    { "+ WAYPOINT", colors.blue, nil, function() EZ.anyP = nil; EZ.scr = "stops"; EZ.pg = 0 end },
     { ezArmed("clr") and "TAP AGAIN" or "CLEAR WPTS", ezArmed("clr") and colors.orange or colors.gray, nil,
       function() if n == 0 then return "THERE ARE NO WAYPOINTS" end; if ezArm("clr") then return edit(function(P2) P2.wps = {} end) or "ALL WAYPOINTS REMOVED" end end },
     { "SAVE F-PLN", colors.blue, nil, function()
-        if not PLAN.dest then return "FIRST PICK A DESTINATION" end
-        local nm, k = aptOf(PLAN.dest), 1; while ROUTES[nm .. " " .. k] do k = k + 1 end; nm = nm .. " " .. k
+        if not PLAN.dest and n == 0 then return "FIRST PICK A DESTINATION" end
+        local nm, k = PLAN.dest and aptOf(PLAN.dest) or tostring(PLAN.wps[n].name):sub(1, 6), 1; while ROUTES[nm .. " " .. k] do k = k + 1 end; nm = nm .. " " .. k
         EZ.keep(nm); return "F-PLN SAVED AS " .. nm .. " (SEE MORE)" end },
   })
 end
@@ -1608,14 +1639,15 @@ local function scrStop(t)
     if S.onGround or (M.phase ~= "AIR" and M.phase ~= "APPROACH") then return "ONLY WHILE FLYING" end
     if not ezArm("dir") then return i > 1 and "SKIPS THE WAYPOINTS BEFORE IT. TAP AGAIN" or "TAP AGAIN: DIRECT TO " .. nm end
     F.cmd("dir " .. i); EZ.scr = nil; EZ.tab = "fly"; return "DIRECT TO " .. nm end)
-  btn(t, 2, 7, 25, 7, w.hold and "HOLD THERE: YES" or "HOLD THERE: NO", w.hold and colors.purple or colors.gray, colors.white, function()
+  local pt = EZ.patTx(w)
+  btn(t, 2, 7, 25, 7, w.hold and (w.hold.area and "SWEEP AN AREA: YES" or w.hold.orb and "CIRCLE ROUND IT: YES" or "HOLD THERE: YES") or "HOLD THERE: NO", w.hold and colors.purple or colors.gray, colors.white, function()
     if here then return "IT IS HOLDING THERE NOW: TAP EXIT HOLD ON FLY" end
     local arr = EZ.arr(i)
     local e = easyEdit(function(P2) local q = P2.wps[i]; if q.hold then q.hold = nil else q.hold = { crs = arr, turn = "R", legT = 10 } end end)
     if type(e) == "string" then return e end
-    return w.hold and "NO HOLD AT " .. nm or "IT WILL HOLD AT " .. nm end)
-  if w.hold then btn(t, 2, 8, 25, 8, "HOLD PATTERN", colors.blue, colors.white, function() EZ.scr = "circ"; EZ.circ = w.id end)
-  else tx(t, 2, 8, "it flies on to the next", colors.lightGray, colors.black) end
+    return w.hold and (w == EZ.lst() and "NO RUNWAY CHOSEN: IT CIRCLES THERE UNTIL YOU PICK ONE" or "NO HOLD AT " .. nm) or "IT WILL HOLD AT " .. nm end)
+  if w.hold then btn(t, 2, 8, 25, 8, w.hold.area and "AREA: SIZE, LANES" or w.hold.orb and "CIRCLE: SIZE, ROUNDS" or "HOLD PATTERN", colors.blue, colors.white, function() EZ.scr = "circ"; EZ.circ = w.id end)
+  else tx(t, 2, 8, pt or "it flies on to the next", colors.lightGray, colors.black) end
   -- the height to have there: climbs to it in good time, or is down to it by then. Lower than the cruise height it stays
   -- that low afterwards (a descent never climbs again), higher it goes back to the cruise height
   tx(t, 2, 10, "Altitude", colors.lightGray, colors.black); tx(t, 16, 10, w.alt and hgt(w.alt) or "as cruise", w.alt and colors.yellow or colors.white)
@@ -1650,22 +1682,33 @@ end
 -- how it circles: the circle being flown (EZ.circ = nil), or the one at a stop of the trip
 function EZ.scrCirc(t)
   local i, w; for k, q in ipairs(PLAN.wps) do if EZ.circ and q.id == EZ.circ then i, w = k, q end end
-  local live = M.hold and (not EZ.circ or M.hold.id == EZ.circ)
+  local live = M.hold and (not EZ.circ or M.hold.id == EZ.circ); if live and not i then for k, q in ipairs(PLAN.wps) do if q.id == M.hold.id then i, w = k, q end end end
   local R, li = F.ROUTE(); local h = live and R and R[li] and R[li].hold or (w and w.hold)
   if not h then EZ.scr = nil; return end      -- the circle is over
-  tx(t, 2, 3, live and "THIS HOLD" or ("HOLD AT " .. tostring(w.name or "?")):sub(1, 24), colors.cyan, colors.black)
+  tx(t, 2, 3, live and "THIS HOLD" or ("AT " .. tostring(w.name or "?") .. ": DO WHAT?"):sub(1, 24), colors.cyan, colors.black)
+  local orb, ar = h.orb, h.area
+  if i then local orb = w.hold and w.hold.orb      -- what it does there. While it circles there, too: a near place is reached before anybody can choose
+    for n, q in ipairs({ { "OVER IT", 2, 8, not orb and not ar }, { "ROUND IT", 10, 17, orb, "ORB" }, { "AREA", 19, 25, ar, "AREA" } }) do
+      EZ.sw(t, q[2], 4, q[3], q[1], q[4] and true or false, function() if q[4] then return "THAT IS CHOSEN ALREADY" end; EZ.circ = w.id
+        local e = easyEdit(function(P2) local w2 = P2.wps[i]; local al = h.alt; w2.hold = EZ.newPat(w2, q[5]) or { crs = EZ.arr(i), turn = "R", legT = 10 }; w2.hold.alt = q[5] ~= "AREA" and al or nil end)
+        return type(e) == "string" and e or ({ "HOLDS OVER THE PLACE", "CIRCLES ROUND THE PLACE", "FLIES OVER THE WHOLE AREA, LANE BY LANE" })[n] end) end end
   local function set(k, v, k2)      -- k = word of the command for the circle being flown, k2 = the same in the plan
-    if live then F.cmd("hold " .. k .. " " .. tostring(v)); return end
+    if live and not ar then F.cmd("hold " .. k .. " " .. tostring(v)); return end
     local e = easyEdit(function(P2) local q = P2.wps[i].hold; q[k2] = v; if k2 == "legT" then q.legD = nil end end)
     if type(e) == "string" then return e end
   end
+  if ar then return EZ.arPage(t, i, w) end
   tx(t, 2, 5, "Turns", colors.lightGray, colors.black)
   for n, d in ipairs({ "L", "R" }) do
-    local on = (h.turn == "L") == (d == "L")
+    local on = (h.turn or (orb and "-" or "R")) == d
     EZ.sw(t, n * 9 + 1, 5, n * 9 + 7, (d == "L") and "LEFT" or "RIGHT", on, function()
       if on then return "THAT IS CHOSEN ALREADY" end
-      return set("turn", d, "turn") or (live and "TURNS THE OTHER WAY FROM THE NEXT ROUND ON") or ("IT WILL TURN " .. ((d == "L") and "LEFT" or "RIGHT")) end)
+      return set("turn", d, "turn") or (live and (orb and "TURNS ROUND IN A WIDE ARC" or "TURNS THE OTHER WAY FROM THE NEXT ROUND ON")) or ("IT WILL TURN " .. ((d == "L") and "LEFT" or "RIGHT")) end)
   end
+  if orb then local o = { x = 0, z = 0, alt = w and w.alt, spd = w and w.spd, hold = h }; local r = A.FR.orbR(o)
+    stepRow(t, 7, "Radius", EZ.mTx(orb), function() return set("orb", EZ.stp(orb, -1, 50, 30000), "orb") end, function() return set("orb", EZ.stp(orb, 1, 50, 30000), "orb") end, colors.yellow)
+    tx(t, 2, 8, (r > orb * 1.03 and "tightest here: " .. kmTxt(r) or "one round: " .. max(1, round(6.28 * r / max((A.FR.patV(o)), 5) / 60)) .. " min"), r > orb * 1.03 and colors.orange or colors.lightGray, colors.black)
+  else
   -- the bends stay as they are, the straight pieces between them get longer
   local lt = h.legD and 999 or h.legT or 60; local sz = (lt < 30 and 1) or (lt < 90 and 2) or 3
   tx(t, 2, 7, "Size", colors.lightGray, colors.black)
@@ -1677,16 +1720,21 @@ function EZ.scrCirc(t)
   do local m = (h.legD and h.legD / max(S.gs > 20 and S.gs or CFG.Vcrz, 10) or h.legT or 60) / 60
     local function leg(d) return function() local v = clamp((floor(m * 4 + 0.5) + d) * 15, 15, 300); return set("leg", v, "legT") or fmt("%.1f MIN STRAIGHT ON EACH SIDE", v / 60) end end
     stepRow(t, 8, "Leg (min)", fmt("%.1f", m), leg(-1), leg(1)) end
+  end
   local left = h.laps and max(1, h.laps - (live and M.hold.lap or 0))
   stepRow(t, 9, "Rounds", left or "-", function() if left then return set("laps", left > 1 and left - 1 or nil, "laps") end end,
     function() return set("laps", min((left or 0) + 1, 20), "laps") end, left and colors.yellow or colors.white)
-  tx(t, 2, 10, left and "then it flies on" or "until you tap EXIT HOLD", colors.lightGray, colors.black)
+  tx(t, 2, 10, left and ((live and A.FR.holdLast() or not live and w and w == EZ.lst()) and "then it waits there" or "then it flies on") or (live and A.FR.holdLast() or not live and w and w == EZ.lst()) and "until you pick a runway" or "until you tap EXIT HOLD", colors.lightGray, colors.black)
   if live then
     local hd = M.vert == "ALT"; local at = (hd and M.altSel) or h.alt or NAV.hTgt or S.y
     local function high(d) return function()
       local v = clamp((floor(at / 10 + 0.5) + d) * 10, min(CLO(), CHI(), S.y), CHI()); v = round(v)
       F.cmd((hd and "ap alt " or "hold alt ") .. v); return A.FR.lowSay(v) and tostring(M.msg) or "HOLDS AT " .. hgt(v) end end
     stepRow(t, 12, "Height", hgt(at), high(-1), high(1))
+  elseif i and orb then local at = h.alt or w.alt or PLAN.crz or CFG.crzAlt
+    local function high(d) return function() local v = clamp((floor(at / 10 + 0.5) + d) * 10, CLO(), CHI()); return set("", round(v), "alt") or "CIRCLES AT " .. hgt(v) end end
+    stepRow(t, 12, "Altitude", hgt(at), high(-1), high(1), h.alt and colors.yellow or colors.cyan)
+    if select(2, A.FR.orbTop(w, A.FR.orbR(w))) then tx(t, 2, 14, "! HILL OR ZONE IN IT:", colors.red, colors.black); tx(t, 2, 15, "  take another radius", colors.red) end
   elseif i then      -- the straight piece that ends over the stop: which way it is flown (the course of a hold)
     local arr = EZ.arr(i)
     local function crs(d) return function() local c = (floor((h.crs or 0) / 10 + 0.5) * 10 + d) % 360; return set("", c, "crs") or fmt("IT COMES OVER %s FLYING %03d", tostring(w.name or "?"), c) end end
@@ -1699,7 +1747,30 @@ function EZ.scrCirc(t)
     stepRow(t, 15, "Hold alt", hgt(at), high(-1), high(1), h.alt and colors.yellow or colors.cyan)
     EZ.hits[#EZ.hits + 1] = { 17, 15, 22, 15, function() if not h.alt then return "AUTOMATIC ALREADY" end; return set("", nil, "alt") or "HOLDS AT THE ALTITUDE IT ARRIVES WITH" end, "Hold alt AUTO" }
   end
-  bottom(t, { { "BACK", colors.gray, nil, function() EZ.scr = (not live or EZ.circ) and w and "stop" or nil end } })
+  EZ.circEnd(t, live, w)
+end
+function EZ.circEnd(t, live, w)
+  local b = { { "BACK", colors.gray, nil, function() EZ.stop = w and w.id; EZ.scr = (not live or EZ.circ) and w and "stop" or nil end } }
+  if w and w == EZ.lst() then b[2] = { S.onGround and "OK, NEXT: TAKE OFF" or "OK", colors.green, nil, function() EZ.scr = nil; EZ.tab = "fly" end }; if w.hold and w.hold.area then b[1] = { "MAP", colors.blue, nil, function() EZ.tab = "map"; EZ.scr = nil; EZ.mz, EZ.mc = nil, nil end } end end
+  bottom(t, b)
+end
+-- an area flown in lanes: how wide, how long, how far apart, which way
+function EZ.arPage(t, i, w)
+  local a, h = w.hold.area, w.hold
+  local L = not S.onGround and A.FR.arCur(); L = L and L.id == w.id and L.ar > 1
+  local function set(f, k) local e = easyEdit(function(P2) f(P2.wps[i].hold, P2.wps[i]) end); if type(e) == "string" then return e end; return L and not k and "THE AREA BEGINS AGAIN WITH THIS" or nil end
+  local function row(y, l, k, lo, hi) local v = a[k]; stepRow(t, y, l, EZ.mTx(v), function() return set(function(q) q.area[k] = EZ.stp(v, -1, lo, hi) end) end, function() return set(function(q) q.area[k] = EZ.stp(v, 1, lo, hi) end) end, colors.yellow) end
+  row(6, "Width", "w", 100, 50000); row(7, "Length", "l", 100, 50000); row(8, "Lane gap", "s", 10, 10000)
+  local c = round(h.crs or 0) % 180; local function dir(d) return function() return set(function(q) q.crs = (c + d) % 180 end) end end
+  stepRow(t, 9, "Lanes run", ({ [0] = "N - S", [45] = "NE-SW", [90] = "W - E", [135] = "NW-SE" })[c] or fmt("%03d", c), dir(-15), dir(15))
+  local o = A.FR.arRoute(w, i, S.x, S.z); local n = o[1] and o[1].arN or 0; local gap = max(a.s, a.w / 40)
+  if n > 0 then local T = A.FR.circT({ { x = w.x, z = w.z, alt = w.alt, spd = w.spd, hold = h, id = w.id } }, 1) / 60; tx(t, 2, 11, fmt("%d lane%s, about %s", max(1, math.ceil(a.w / gap - 0.05)), n == 1 and "" or "s", T > 99 and fmt("%.1f h", T / 60) or max(1, round(T)) .. " min"), colors.white, colors.black) else tx(t, 2, 11, "flown already", colors.lime, colors.black) end
+  if gap > a.s + 1 then tx(t, 2, 12, "gap " .. EZ.mTx(round(gap)) .. ": 40 at most", colors.orange, colors.black) end
+  local at = w.alt or PLAN.crz or CFG.crzAlt
+  local function high(d) return function() local v = round(clamp((floor(at / 10 + 0.5) + d) * 10, CLO(), CHI())); return set(function(_, q) q.alt = v; q.altType = "@" end, true) or "OVER THE AREA AT " .. hgt(v) end end
+  stepRow(t, 13, "Altitude", hgt(at), high(-1), high(1), w.alt and colors.yellow or colors.cyan)
+  tx(t, 2, 15, w == EZ.lst() and "Then it circles + waits." or "Then it flies on.", colors.lightGray, colors.black)
+  EZ.circEnd(t, false, w)
 end
 -- where the trip ends: which end of the runway, and how steeply down to it
 function EZ.scrLand(t)
@@ -1777,7 +1848,7 @@ function EZ.scrAbort(t)
   bottom(t, b)
 end
 local function scrStops(t)
-  tx(t, 2, 3, "ADD WAYPOINT", colors.cyan, colors.black)
+  tx(t, 2, 3, EZ.anyP and "FLY WHERE?" or "ADD WAYPOINT", colors.cyan, colors.black)
   local l = {}
   for k, w in pairs(WPDB) do l[#l + 1] = { k = k, x = w.x, z = w.z, d = dist(w.x, w.z) } end
   table.sort(l, function(a, b) return a.d < b.d end)
@@ -1790,8 +1861,7 @@ local function scrStops(t)
       btn(t, 22, y, 25, y, ezArmed(k) and "SURE" or "X", ezArmed(k) and colors.orange or colors.red, colors.white, function()
         if ezArm(k) then WPDB[a.k] = nil; A.saveWpdb(); return "SAVED WAYPOINT " .. a.k .. " DELETED" end; return "DELETE WAYPOINT " .. a.k .. "? TAP AGAIN" end)
       btn(t, 2, y, 20, y, "", colors.gray, colors.white, function()
-        local e = easyEdit(function(P2) local w = newWp(P2, { name = a.k, x = a.x, z = a.z }); P2.wps[#P2.wps + 1] = w end); if type(e) == "string" then return e end
-        EZ.scr = nil; return "WPT " .. a.k .. " ADDED" end)
+        return EZ.addWp({ name = a.k, x = a.x, z = a.z }) end)
       tx(t, 3, y, fmt("%-9s %s", a.k:sub(1, 9), kmTxt(a.d)), colors.white, colors.gray)
     end
   end
@@ -1800,8 +1870,10 @@ local function scrStops(t)
     tx(t, 2, 6, "AIRPORTS > SAVE WPT HERE", colors.lightGray); tx(t, 2, 7, "saves where the plane is", colors.lightGray)
     tx(t, 2, 9, "Or tap a place on the", colors.lightGray); tx(t, 2, 10, "MAP: adds a waypoint.", colors.lightGray)
   end
-  bottom(t, { { "BACK", colors.gray, nil, function() EZ.scr = nil end },
-    { "TYPE X AND Z", colors.blue, nil, function() EZ.spot = EZ.spot or { name = genName("PT"), x = "", z = "", focus = "x", spot = true }; EZ.spot.fresh = nil; EZ.scr = "spot" end } })
+  local b = { { "BACK", colors.gray, nil, function() EZ.scr = EZ.anyP and "pick" or nil; EZ.anyP = nil end } }
+  if EZ.anyP then b[2] = { "RIGHT HERE", colors.blue, nil, function() return EZ.addWp({ name = genName("HERE"), x = S.x, z = S.z }) end } end
+  b[#b + 1] = { "TYPE X AND Z", colors.blue, nil, function() EZ.spot = EZ.spot or { name = genName("PT"), x = "", z = "", focus = "x", spot = true }; EZ.spot.fresh = nil; EZ.scr = "spot" end }
+  bottom(t, b)
 end
 
 -- saved trips: tap one to load it, X deletes it
@@ -1830,13 +1902,13 @@ local function scrTrips(t)
     tx(t, 2, 6, "FPLN > SAVE F-PLN keeps", colors.lightGray); tx(t, 2, 7, "the one you have now.", colors.lightGray)
   end
   bottom(t, { { "BACK", colors.gray, nil, function() EZ.scr = "more" end }, { "SAVE WITH A NAME", colors.blue, nil, function()
-    if not PLAN.dest then return "FIRST PICK A DESTINATION" end
+    if not PLAN.dest and #PLAN.wps == 0 then return "FIRST PICK A DESTINATION" end
     EZ.sv = { name = "", max = 9, focus = "name" }; EZ.scr = "saveas" end } })
 end
 function EZ.scrSaveAs(t)
-  local f = EZ.sv; if not PLAN.dest then EZ.scr = "trips"; return end
+  local f = EZ.sv; if not PLAN.dest and #PLAN.wps == 0 then EZ.scr = "trips"; return end
   tx(t, 2, 3, "SAVE FLIGHT PLAN", colors.cyan, colors.black)
-  tx(t, 2, 5, ("to " .. aptOf(PLAN.dest) .. ", " .. #PLAN.wps .. (#PLAN.wps == 1 and " waypoint" or " waypoints")):sub(1, 24), colors.white)
+  tx(t, 2, 5, ((PLAN.dest and "to " .. aptOf(PLAN.dest) or "no runway") .. ", " .. #PLAN.wps .. (#PLAN.wps == 1 and " waypoint" or " waypoints")):sub(1, 24), colors.white)
   tx(t, 2, 7, "Name", colors.lightGray, colors.black); EZ.fld(t, f, "name", 8, 7, 10)
   tx(t, 2, 9, "Tap the field and type.", colors.lightGray, colors.black)
   bottom(t, { { "BACK", colors.gray, nil, function() EZ.scr = "trips" end }, { "SAVE", colors.green, nil, function()
@@ -1930,7 +2002,8 @@ function EZ.scrSpot(t)
   bottom(t, { { "BACK", colors.gray, nil, function() EZ.spot = nil; EZ.scr = bk end },
     { "ONLY SAVE IT", colors.blue, nil, function() local e = save(); if e then return e end; EZ.scr = bk; return "SAVED WAYPOINT " .. f.name end },
     not f.from and { "ADD AS WPT", colors.green, nil, function() local e = save(); if e then return e end
-        e = easyEdit(function(P2) P2.wps[#P2.wps + 1] = newWp(P2, { name = f.name, x = x, z = z }) end); EZ.scr = nil; if type(e) == "string" then return e end; return "WPT " .. f.name .. " ADDED" end } or nil })
+        return EZ.addWp({ name = f.name, x = x, z = z }) end } or nil })
+  if EZ.anyP and not f.from then EZ.hits[#EZ.hits][6] = "GO THERE"; local h = EZ.hits[#EZ.hits]; fill(t, h[1], h[2], h[3], h[4], colors.green); tx(t, h[1] + floor((h[3] - h[1] - 7) / 2), 18, "GO THERE", colors.white, colors.green) end
 end
 -- what stands before this runway? The computer cannot see the ground: asked once per runway and direction, in worlds with hills
 -- the way in: straight, or round a bend from the left or the right
@@ -2579,6 +2652,7 @@ local function scrPick(t, title, back)
   if S.onGround and M.phase == "PARKED" and L[1] and here == aptOf(PLAN.dest) then b[#b + 1] = { "GO ON TO " .. L[1], colors.green, nil, function() EZ.scr = nil; A.FR.last = nil; return A.FR.legNext() end } end
   if #list > 0 and M.phase == "PARKED" and not A.rwyUnder(40, 400) and not here then b[#b + 1] = { "+ RUNWAY HERE", colors.blue, nil, function() openRwyForm(nil) end } end
   if own and #list > 0 then b[#b + 1] = { "ROUND TRIP", colors.blue, nil, function() return EZ.goRound(own) end } end
+  if M.phase == "PARKED" or M.phase == "AIR" then b[#b + 1] = { "ANY PLACE", colors.blue, nil, EZ.goFree }; EZ.anyP = nil end
   if not S.onGround then b[#b + 1] = { ezArmed("near") and "TAP AGAIN" or "LAND NEAREST", ezArmed("near") and colors.orange or colors.blue, nil, ezNearest } end
   if #b > 0 then bottom(t, b) end
 end
@@ -2624,21 +2698,23 @@ local function scrReady(t)
   for _, w in ipairs(approachItems(PLAN)) do pts[#pts + 1] = w end
   for _, w in ipairs(pts) do rem = rem + sqrt((w.x - lx) ^ 2 + (w.z - lz) ^ 2); lx, lz = w.x, w.z end
   local lg = A.FR.lg; local run = lg and lg.left; local hillBad = rw and not A.FR.unk(PLAN.dest) and A.APP(rw).obsBad and not A.APP(rw).nfBad; local znBad = rw and A.FR.nfBad(PLAN.dest)
-  tx(t, 2, 3, run and "NEXT LANDING" or EZ.round == PLAN.dest and "ROUND TRIP, BACK TO" or "READY TO FLY TO", colors.lightGray, colors.black)
-  tx(t, 2, 5, " " .. apt .. " ", colors.black, colors.cyan)
+  EZ.keepW = nil; local W = EZ.lst(); local cT = A.FR.circT(PLAN.wps)
+  tx(t, 2, 3, run and "NEXT LANDING" or apt and EZ.round == PLAN.dest and "ROUND TRIP, BACK TO" or "READY TO FLY TO", colors.lightGray, colors.black)
+  tx(t, 2, 5, " " .. (apt or tostring(W.name)) .. " ", colors.black, colors.cyan)
+  if W then tx(t, 2, 6, EZ.patTx(W):sub(1, 24), colors.white, colors.black); tx(t, 25, 6, "\16", colors.cyan); EZ.hits[#EZ.hits + 1] = { 2, 6, 25, 6, function() if W.hold then EZ.scr = "circ"; EZ.circ = W.id else EZ.scr = "stop"; EZ.stop = W.id end end, "PATTERN" } end
   if EZ.thenTo(24) then tx(t, 2, 6, EZ.thenTo(24), colors.lightGray, colors.black) end
   if lg and lg.sink then local v = lg.sink
     tx(t, 2, 4, (lg.from .. ": " .. ((v < 1 and "very soft") or (v < 2 and "soft") or (v < 3 and "firm") or "hard") .. fmt(" (%.1f)", v)):sub(1, 24), v < 3 and colors.lime or colors.orange, colors.black) end
   tx(t, 2, 7, kmTxt(rem) .. "  \7  about " .. mins(rem, PLAN.wps), colors.white, colors.black)
-  tx(t, 2, 9, "\4 Lands on runway " .. rwyNm(PLAN.dest), colors.lightGray); EZ.toLand(t, 9)
+  if W then tx(t, 2, 9, "\4 Runway: pick it later", colors.lightGray); tx(t, 25, 9, "\16", colors.cyan); EZ.hits[#EZ.hits + 1] = { 2, 9, 25, 9, function() EZ.keepW = true; EZ.scr = "pick"; EZ.pg = 0; return "LANDS THERE AFTER " .. tostring(W.name) end, "PICK RUNWAY" } else tx(t, 2, 9, "\4 Lands on runway " .. rwyNm(PLAN.dest), colors.lightGray); EZ.toLand(t, 9) end
   EZ.crzRow(t, 10, max(PLAN.crz or CFG.crzAlt, A.FR and A.FR.terrFloor and A.FR.terrFloor() or -1e9))
-  if #PLAN.wps > 0 then tx(t, 2, 11, "\4 " .. #PLAN.wps .. (#PLAN.wps == 1 and " wpt" or " wpts") .. " on the way", colors.lightGray) end
+  local nw = #PLAN.wps - (W and 1 or 0); if nw > 0 then tx(t, 2, 11, "\4 " .. nw .. (nw == 1 and " wpt" or " wpts") .. " on the way", colors.lightGray) end
   local fuelShort
   do    -- how far the fuel goes, from what the last flight burnt
     local FR = A.FR or {}; local tot, burn = FR.fuelAll and FR.fuelAll(), F.api.LEARN and F.api.LEARN.burn
     if tot and burn and burn > 0 then
       local r = tot / burn * (CFG.Vcrz or 85) * 0.9
-      if r < 1.3 * rem then fuelShort = true; tx(t, 2, 12, ("! Fuel for " .. kmTxt(r) .. " only"):sub(1, 24), colors.orange, colors.black) end
+      if r < 1.3 * (rem + cT * (CFG.Vcrz or 85)) then fuelShort = true; tx(t, 2, 12, ("! Fuel for " .. kmTxt(r) .. " only"):sub(1, 24), colors.orange, colors.black) end
     end
   end
   -- standing on a runway? If not, TAKE OFF rolls straight ahead across whatever is there
@@ -2706,6 +2782,7 @@ local function scrReady(t)
           local m = tostring(M.msg)
           if M.phase == "TAKEOFF" then return end
           if m:find("AGAIN = GO", 1, true) or m:find("RWY SHORT") or m:find("^NO TAKEOFF THIS") or m:find("^HILL AHEAD") then ezArm("to"); EZ.any = true end      -- a warning, not a refusal: the button says so
+          if m:find("^NO WAY TO") or m:find("^CIRCLE ROUND") then return m end
           if m:find("AGAIN = GO)", 1, true) and m:find(", BETTER ") then return "PEAKS IN THE WAY: BETTER " .. m:match(", BETTER (%S+)") .. ". AGAIN = GO" end
           if m:find("AGAIN = GO)", 1, true) and m:find("MSA %d") then return "MSA " .. m:match("MSA (%d+)") .. " IS TOO HIGH FOR THIS AIR. AGAIN = GO" end
           if m:find("AGAIN = GO)", 1, true) then return "TOO HIGH FOR THIS AIR. TAKE OFF AGAIN = GO" end
@@ -2782,7 +2859,11 @@ local function scrFly(t)
     tx(t, 2, 5, ("F-PLN " .. (PLAN.dest and aptOf(PLAN.dest) .. " " or "") .. "is waiting:"):sub(1, 25), colors.lightGray, colors.black)
     tx(t, 2, 6, "tap AUTO at HDG", colors.lightGray)
   elseif M.ap and M.phase == "AIR" and not FR.em and not PLAN.dest then
-    tx(t, 2, 5, "No destination chosen:", colors.orange, colors.black); tx(t, 2, 6, "tap DIVERT", colors.orange)
+    local L, W, U = FR.arCur(), EZ.lst(), FR.fuel or {}; local c = W and colors.lightGray or colors.orange
+    if L then bar(t, 2, 5, 24, (L.ar - 1) / max(L.arN, 1), colors.cyan, colors.gray); local a = FR.arLeft and FR.arLeft(); tx(t, 2, 6, a and fmt("%d min left in the area", max(1, round(a / 60))) or "over the area", colors.white, colors.black)
+    elseif W and not M.hold and rem then tx(t, 2, 5, kmTxt(rem) .. " to go", colors.white, colors.black); tx(t, 2, 6, (EZ.patTx(W) or ""):sub(1, 24), c)
+    else tx(t, 2, 5, W and "Ready to land? DIVERT" or "No destination chosen:", c, colors.black); tx(t, 2, 6, W and "chooses the runway." or "tap DIVERT", c) end
+    if U.endur and U.endur < 36000 then tx(t, 2, 7, EZ.fuelTx(floor(U.endur / 60)), U.low and colors.orange or colors.lightGray, colors.black) end
   end
   local panel = M.ap and M.phase == "AIR" and not M.hold and not FR.em
   if panel then apPanel(t) else
@@ -2797,7 +2878,7 @@ local function scrFly(t)
   local nxt
   if FR.em then nxt = "Too little engine power"
   elseif M.phase == "APPROACH" or M.phase == "FLARE" then nxt = "Autoland active"
-  elseif M.hold then nxt = M.holdExit and "Exits after this lap" or "EXIT HOLD = fly on"
+  elseif M.hold then nxt = M.holdExit and "Exits after this lap" or FR.holdLast() and "Circles until you choose" or "EXIT HOLD = fly on"
   elseif not M.ap then nxt = nil
   elseif PLAN.dest then nxt = "Then lands on runway " .. rwyNm(PLAN.dest) end
   if nxt then tx(t, 2, 12, nxt:sub(1, 24), colors.lightGray, colors.black) end
@@ -2825,6 +2906,8 @@ local function scrFly(t)
   local U = FR.fuel or {}
   bottom(t, {
     (M.hold and M.holdExit) and { "KEEP HOLDING", colors.purple, colors.black, function() F.cmd("hold resume"); ezToast("HOLDING ON - TAP EXIT HOLD TO LEAVE") end }
+      or (M.hold and FR.holdLast()) and { "NEXT PLACE", colors.green, nil, EZ.goFree }
+      or FR.arCur() and { ezArmed("ars") and "TAP AGAIN" or "STOP AREA", ezArmed("ars") and colors.orange or colors.purple, colors.black, function() if not ezArm("ars") then return "LEAVES THE LANES THAT ARE NOT FLOWN YET. TAP AGAIN" end; F.cmd("hold exit"); return tostring(M.msg) end }
       or M.hold and { "EXIT HOLD", colors.green, nil, function() F.cmd("hold exit"); ezToast("FLYING ON AFTER THIS LAP - UP TO 3 MIN") end }
       or holdAhead() and { "EXIT HOLD", colors.green, nil, function() F.cmd("hold exit"); ezToast("HOLD CANCELLED - FLYING ON") end }
       or { "HOLD HERE", colors.purple, colors.black, function()
@@ -2950,6 +3033,9 @@ EZ.HELP = {
   auto = "Sound, flaps and the test of the controls. After a rebuild do CONTROLS CHECK once: it needs 600 m of free ground ahead.",
   drive = "Moves the plane on the ground. TURN ROUND makes a half circle and lines up again. ROLL goes straight on for 30 s. STOP ends it.",
   land = "Choose the end of the runway it lands on. Steeper glideslope: better over hills, needs more runway.",
+  stops = "Tap a saved place, or TYPE X AND Z of any place (F3 shows them). X deletes a saved one.",
+  circ = "What it does at this place. OVER IT: holds above it. ROUND IT: a circle with the place in the middle. AREA: flies over all of it in lanes, for example to map it.",
+  pick = "Tap an airport to fly there. ANY PLACE: fly to any place first, circle it or sweep an area, and choose where to land later with DIVERT.",
   hill = "The computer cannot see hills. Low land there: tap NO. Else go to the top of the hill, press F3 and type X Y Z here. Not sure: I DON'T KNOW, it comes in steep.",
   zones = "Places it must not fly over, for example guns. It flies round them. Tap the map where one is, then NO-FLY ZONE: a circle, or tap its CORNERS. HEIGHT: above that it may fly.",
   other = "BACK goes one page back. The top row always works. Ask for a word below: WORDS." }
@@ -2961,7 +3047,7 @@ function EZ.help()
   EZ.hb = { scr = EZ.scr, pg = EZ.pg }; EZ.scr = "help"; EZ.pg = 0; EZ.hw = nil
 end
 function EZ.scrHelp(t)
-  local q, tab = EZ.hb.scr, EZ.tab or "fly"; local k = (not q or q == "pick") and ((tab == "fly") and (S.onGround and "fly0" or "fly1") or tab) or (q == "app" or q == "app2" or q == "dial") and "perf" or EZ.HELP[q] and q or "other"
+  local q, tab = EZ.hb.scr, EZ.tab or "fly"; local k = q == "pick" and "pick" or (not q) and ((tab == "fly") and (S.onGround and "fly0" or "fly1") or tab) or (q == "app" or q == "app2" or q == "dial") and "perf" or EZ.HELP[q] and q or "other"
   tx(t, 2, 3, EZ.hw and "WORDS" or "HELP", colors.cyan, colors.black)
   if EZ.hw then pager(t, #EZ.WORDS, 6)
     for i = 1, 6 do local w = EZ.WORDS[EZ.pg * 6 + i]; if w then tx(t, 2, 2 + i * 2, w[1], colors.white, colors.black); for j, l in ipairs(EZ.wrap(w[2], 17)) do if j < 3 then tx(t, 8, 1 + i * 2 + j, l, colors.lightGray) end end end end
@@ -2985,7 +3071,8 @@ function EZ.scrExtra(t)
     if not S.onGround then return "ONLY ON THE GROUND" end
     if not ezArm("gc") then return "FORGETS ALL HILLS IT HAS SEEN. TAP AGAIN" end
     F.cmd("ground clear"); return "GROUND HEIGHTS FORGOTTEN" end)
-  tx(t, 2, 13, "Version " .. tostring(A.VERSION), colors.lightGray, colors.black)
+  tx(t, 2, 13, "Plane on map", colors.lightGray, colors.black); btn(t, 15, 13, 25, 13, EZ.icon or "ARROW", colors.blue, colors.white, EZ.iconNext); EZ.hits[#EZ.hits][6] = "MAP ICON"
+  tx(t, 2, 15, "Version " .. tostring(A.VERSION), colors.lightGray, colors.black)
   bottom(t, { { "BACK", colors.gray, nil, function() EZ.scr = "more" end },
     { ezArmed("pro") and "TAP AGAIN" or "PRO MODE", ezArmed("pro") and colors.orange or colors.gray, ezArmed("pro") and colors.white or colors.lightGray,
       function() if EZ.grey() then return "PRO NEEDS CLICKS: AN ADVANCED COMPUTER" end      -- (no way back from there without a mouse)
@@ -3153,17 +3240,21 @@ function EZ.mapZoom(d)
   EZ.mz = i
 end
 -- what the map shows of the trip: { x, z, name, id = own stop, act = flies there now, app = the way down to the runway }
-function EZ.mapTrip()
+function EZ.mapTrip()      -- ln = a point of the way without a mark of its own (lanes of an area, where a circle begins), off = a mark that the line does not go to
   if A.FR.em then return {} end      -- it comes down straight ahead: the old route would be a lie
-  local R, li = F.ROUTE(); local o = {}
+  local R, li = F.ROUTE(); local o, seen = {}, {}
   if not S.onGround and (M.lat == "LNAV" or M.lat == "LOC") and R and #R >= 2 then
-    for k = max(1, li), #R do o[#o + 1] = { x = R[k].x, z = R[k].z, name = R[k].name, act = k == li, app = R[k].kind ~= "wp" and R[k].kind ~= "ppos" and R[k].kind ~= "avd", cd = R[k].cd, cv = R[k].cv } end
-    for _, w in ipairs(PLAN.wps) do for _, p in ipairs(o) do if p.name == w.name and abs(p.x - w.x) < 2 and abs(p.z - w.z) < 2 then p.id = w.id; p.hold = w.hold end end end
+    for k = max(1, li), #R do local r = R[k]; local w = r.kind == "wp" and r.id and findId(PLAN, r.id); w = w and PLAN.wps[w]; local ln = r.ar or r.ent
+      if r.id and not ln then seen[r.id] = true end
+      o[#o + 1] = { x = r.x, z = r.z, name = r.name, act = k == li, app = r.kind ~= "wp" and r.kind ~= "ppos" and r.kind ~= "avd", cd = r.cd, cv = r.cv, ln = ln, lg = r.ar and w and w.hold and w.hold.area and w.hold.area.s, id = w and not ln and r.id or nil, hold = not ln and (r.hold or w and w.hold) or nil } end
   else
-    local pl = viewPlan()
-    for _, w in ipairs(pl.wps) do o[#o + 1] = { x = w.x, z = w.z, name = w.name, id = w.id, hold = w.hold } end
+    local pl = viewPlan(); local px, pz = S.x, S.z
+    for i, w in ipairs(pl.wps) do
+      if w.hold and w.hold.area then for _, v in ipairs(A.FR.arRoute(w, i, px, pz)) do o[#o + 1] = { x = v.x, z = v.z, name = w.name, ln = true, lg = w.hold.area.s }; px, pz = v.x, v.z end
+      else o[#o + 1] = { x = w.x, z = w.z, name = w.name, id = w.id, hold = w.hold or i == #pl.wps and not pl.dest and { orb = 1 } or nil }; seen[w.id] = true; px, pz = w.x, w.z end end
     for _, a in ipairs(approachItems(pl)) do o[#o + 1] = { x = a.x, z = a.z, name = a.name, app = true, cd = a.cd, cv = a.cv } end
   end
+  for _, w in ipairs(PLAN.wps) do if w.hold and w.hold.area and not seen[w.id] then o[#o + 1] = { x = w.x, z = w.z, name = w.name, id = w.id, off = true } end end
   return o
 end
 -- a new stop goes where it makes the trip the least longer, never before the place the plane is flying to
@@ -3225,27 +3316,44 @@ function EZ.mapDots(at, trip, mp, cs, sn, W, H, sm)
   end
   -- the trip: green where it flies now, then light blue, the way down to the runway with gaps
   local x, y = at(S.x, S.z); local first, cd = true, nil
-  for _, p in ipairs(trip) do
-    local a, b = at(p.x, p.z); local q0 = p.cv and PLAN.dest and APTS[PLAN.dest]
+  for _, w in ipairs(viewPlan().wps) do local h = w.hold; if h and h.area then      -- an area: its edge
+    local u, v, c = h.area.l / 2, h.area.w / 2, rad(h.crs or 0); local function P(i, j) return at(w.x + sin(c) * u * i + cos(c) * v * j, w.z - cos(c) * u * i + sin(c) * v * j) end
+    local x0, y0 = P(1, 1); for _, q in ipairs({ { 1, -1 }, { -1, -1 }, { -1, 1 }, { 1, 1 } }) do local x1, y1 = P(q[1], q[2]); line(x0, y0, x1, y1, colors.purple); x0, y0 = x1, y1 end end end
+  local lnN = 0
+  for _, p in ipairs(trip) do if p.lg then lnN = lnN + 1 end; if not p.off and p.lg and p.lg < 4 * mp and lnN > 2 then x, y = at(p.x, p.z); first = false      -- (lanes too close for the map: only the next one is drawn)
+  elseif not p.off then
+    local a, b = at(p.x, p.z); if p.hold and p.hold.orb then local r, d = A.FR.orbR(p) / mp, sqrt((a - x) ^ 2 + (b - y) ^ 2); if d > r then a, b = a + (x - a) * r / d, b + (y - b) * r / d else a, b = x, y end end      -- (to the circle, not to its middle)
+    local q0 = p.cv and PLAN.dest and APTS[PLAN.dest]
     if q0 then      -- a curved final: along its bend
       local d0 = cd or min((A.FR.cvAt(q0, p.cv, S.x, S.z)), p.cv.ifDist)
       for i = 1, 11 do local u, v = at(A.FR.cvP(q0, p.cv, d0 + (p.cd - d0) * i / 12)); line(x, y, u, v, first and p.act and colors.lime or colors.cyan); x, y = u, v end
     end
     cd = p.cd
     line(x, y, a, b, first and (p.act or S.onGround) and colors.lime or p.app and colors.cyan or colors.lightBlue, not first and p.app and 4 or nil); x, y, first = a, b, false
-  end
+  end end
   for _, p in ipairs(trip) do if p.hold then      -- it circles there
-    local a, b = at(p.x, p.z); local r = max(1900 / mp, 2); local n = clamp(floor(r * 6), 8, 120)
+    local a, b = at(p.x, p.z); local r = max((p.hold.orb and A.FR.orbR(p) or 1900) / mp, 2); local n = clamp(floor(r * 6), 8, 160)
     for i = 1, n do local w = 2 * math.pi * i / n; dot(a + r * math.sin(w), b - r * math.cos(w), colors.purple) end end end
-  -- the plane: nose, wings and tail, turned the way it flies
-  do
-    local a, b = at(S.x, S.z); a, b = floor(a + 0.5), floor(b + 0.5); local h = rad((S.hdg or 0) - (EZ.mUp and (S.hdg or 0) or 0)); local k = sm and 0.7 or 1; local fx, fy = k * math.sin(h), -k * math.cos(h)
-    line(a - fx * 3, b - fy * 3, a + fx * 3, b + fy * 3, colors.yellow)
-    line(a - fy * 3.4, b + fx * 3.4, a + fy * 3.4, b - fx * 3.4, colors.yellow)
-    line(a - fx * 3 - fy * 1.4, b - fy * 3 + fx * 1.4, a - fx * 3 + fy * 1.4, b - fy * 3 - fx * 1.4, colors.yellow)
-  end
+  local a, b = at(S.x, S.z); EZ.iconDots(floor(a + 0.5), floor(b + 0.5), rad((S.hdg or 0) - (EZ.mUp and (S.hdg or 0) or 0)), sm, dot, line)
   return px
 end
+-- the plane on the map, turned the way it flies: a small arrow, or what the player chose (EZ.icon, kept in /mcdu_cfg.txt)
+EZ.ICONS = { "ARROW", "BIG ARROW", "PLANE", "DOT" }
+EZ.AR = { [0] = { "..#..", "..#..", ".###.", ".###.", "##.##" }, { "....#", "..##.", "####.", "..##.", "..#.." } }      -- north and north-east, the other six are these two turned
+function EZ.iconDots(a, b, h, sm, dot, line)
+  local c, k = colors.yellow, sm and 0.7 or 1; local fx, fy = math.sin(h), -math.cos(h); local n = EZ.icon or "ARROW"
+  if n == "PLANE" then fx, fy = fx * k, fy * k
+    line(a - fx * 3, b - fy * 3, a + fx * 3, b + fy * 3, c)
+    line(a - fy * 3.4, b + fx * 3.4, a + fy * 3.4, b - fx * 3.4, c)
+    line(a - fx * 3 - fy * 1.4, b - fy * 3 + fx * 1.4, a - fx * 3 + fy * 1.4, b - fy * 3 - fx * 1.4, c)
+  elseif n == "DOT" then for y = -1, 1 do for x = -1, 1 do if x * y == 0 then dot(a + x, b + y, c) end end end; line(a, b, a + fx * 4 * k, b + fy * 4 * k, c)
+  elseif n == "ARROW" then local q = floor(deg(h) / 45 + 0.5) % 8; local G = EZ.AR[q % 2]
+    for y = -2, 2 do for x = -2, 2 do if G[y + 3]:sub(x + 3, x + 3) == "#" then local u, v = x, y; for _ = 1, floor(q / 2) do u, v = -v, u end; dot(a + u, b + v, c) end end end
+  else local L = sm and 3.2 or 4.6      -- (a wedge with a notch behind: half as wide as long)
+    local m = math.ceil(L) + 1; for y = -m, m do for x = -m, m do local u, v = x * fx + y * fy, abs(x * -fy + y * fx)
+      if u <= L and v <= (L - u) * 0.46 + 0.25 and u >= -L * 0.75 - 0.2 + max(0, L * 0.45 - v) * 0.9 then dot(a + x, b + y, c) end end end end
+end
+function EZ.iconNext() local k = 1; for i, n in ipairs(EZ.ICONS) do if n == (EZ.icon or "ARROW") then k = i % #EZ.ICONS + 1 end end; EZ.icon = EZ.ICONS[k]; EZ.sm = nil; MC.keepCfg(); return "PLANE ON THE MAP: " .. EZ.icon end
 -- the finished rows of a map: two colours at most in one cell, a letter before a dot
 function EZ.mapCells(px, tx2, ground, X0, X1, Y0, Y1)
   local D = {}; for k, p in pairs(px) do local y, x = floor(k / 128) - 1, k % 128 - 1; local c = (floor(y / 3) + Y0) * 64 + floor(x / 2) + X0; local d = D[c]; if not d then d = {}; D[c] = d end; d[y % 3 * 2 + x % 2] = p end      -- the dots of each cell
@@ -3271,7 +3379,7 @@ function EZ.mapCells(px, tx2, ground, X0, X1, Y0, Y1)
 end
 function EZ.mapDraw(t, trip, apts, here, X0, X1, Y1, sm)      -- columns X0 to X1, rows 3 to Y1
   local Y0 = 3; local W, H = (X1 - X0 + 1) * 2, (Y1 - Y0 + 1) * 3; local rwD = PLAN.dest and APTS[PLAN.dest]
-  local fit = {}; for _, p in ipairs(trip) do fit[#fit + 1] = p end; if rwD then fit[#fit + 1] = rwD end
+  local fit = {}; for _, p in ipairs(trip) do fit[#fit + 1] = p; if p.hold and p.hold.orb then local r = A.FR.orbR(p); for _, d in ipairs({ { r, 0 }, { -r, 0 }, { 0, r }, { 0, -r } }) do fit[#fit + 1] = { x = p.x + d[1], z = p.z + d[2] } end end end; if rwD then fit[#fit + 1] = rwD end
   if #fit == 0 then for i = 1, min(sm and 3 or 5, #apts) do fit[#fit + 1] = apts[i] end end
   local cx, cz, mp, cs, sn = EZ.mapView(fit, W, H, sm); if not sm then EZ.mv = { cx = cx, cz = cz, mp = mp, cs = cs, sn = sn } end
   local function at(x, z) local dx, dz = x - cx, z - cz; return (dx * cs + dz * sn) / mp + W / 2 + 0.5, (-dx * sn + dz * cs) / mp + H / 2 + 0.5 end
@@ -3282,17 +3390,17 @@ function EZ.mapDraw(t, trip, apts, here, X0, X1, Y1, sm)      -- columns X0 to X
   local function cell(x, z) local a, b = at(x, z); local c, r = floor((a - 0.5) / 2) + X0, floor((b - 0.5) / 3) + Y0; if c >= X0 and c <= X1 and r >= Y0 and r <= Y1 then return c, r end end
   local function free(c, r, n) if r < Y0 or r > Y1 or c < X0 or c + n - 1 > X1 then return false end; for i = max(c - 1, X0), min(c + n, X1) do if tx2[r * 64 + i] then return false end end return true end
   local pc, pr = cell(S.x, S.z); local ps = {}
-  local function mark(o, m, col) local c, r = cell(o.x, o.z); if c then if not (sm and pc and abs(c - pc) < 2 and abs(r - pr) < 2) then put(c, r, m, col) end; L[#L + 1] = { c, r, tostring(o.name or "?"):sub(1, 8), col, o } end end
+  local function mark(o, m, col) local c, r = cell(o.x, o.z); if c then if not (pc and abs(c - pc) < 2 and abs(r - pr) < 2) then put(c, r, m, col) end; L[#L + 1] = { c, r, tostring(o.name or "?"):sub(1, 8), col, o } end end
   if sm then for i = 27, 51 do tx2[Y0 * 64 + i] = false end else for y = 3, 13, 2 do put(46, y, "      ", colors.black) end; for _, a in ipairs(EZ.PAN) do put(a[1], a[2], "   ", colors.black) end end      -- (the buttons stand there)
   for _, a in ipairs(apts) do if a.apt == here then mark({ kind = "apt", name = a.apt, x = a.x, z = a.z }, "\4", colors.lime) end end
-  for _, p in ipairs(trip) do if not p.app then mark({ kind = p.id and "stop", id = p.id, name = p.name, x = p.x, z = p.z }, "\7", p.act and colors.lime or colors.lightBlue) end end
+  for _, p in ipairs(trip) do if not p.app and not p.ln then mark({ kind = p.id and "stop", id = p.id, name = p.name, x = p.x, z = p.z }, "\7", p.act and colors.lime or colors.lightBlue) end end
   for _, a in ipairs(apts) do if a.apt ~= here then mark({ kind = "apt", name = a.apt, x = a.x, z = a.z }, "\4", colors.purple) end end
   if not sm then for _, q in ipairs(EZ.znAll()) do if q ~= EZ.zn then local x, z = EZ.znMid(q); mark({ kind = "zone", id = q.n, name = q.n, x = x, z = z }, "x", q.off and colors.lightGray or colors.red) end end end
   if pc then for y = pr - 1, pr + 1 do for x = pc - 1, pc + 1 do local k = y * 64 + x; if not tx2[k] then ps[#ps + 1] = k; tx2[k] = { "" } end end end end
   for _, q in ipairs(L) do local c, r, s, n = q[1], q[2], q[3], #q[3]
     for _, w in ipairs({ { c + 2, r }, { c - n - 1, r }, { c - floor(n / 2), r - 1 }, { c - floor(n / 2), r + 1 }, { c + 3, r }, { c - n - 2, r }, { c - floor(n / 2), r - 2 }, { c - floor(n / 2), r + 2 } }) do if free(w[1], w[2], n) then put(w[1], w[2], s, q[4], q[5].kind and q[5]); break end end end
   for _, k in ipairs(ps) do tx2[k] = nil end
-  if EZ.ms and not sm then local c, r = cell(EZ.ms.x, EZ.ms.z); if c then put(c, r, "X", colors.orange) end end
+  if EZ.ms and EZ.ms.kind ~= "me" and not sm then local c, r = cell(EZ.ms.x, EZ.ms.z); if c then put(c, r, "X", colors.orange) end end
   -- ground known to be high (where this computer has flown before, or a radar looked): brown, and red when the plane is not above it
   local function ground(c, r)
     local u, v = ((c - X0 + 1) * 2 - 0.5 - W / 2) * mp, ((r - Y0) * 3 + 2 - H / 2 - 0.5) * mp
@@ -3316,6 +3424,7 @@ function EZ.mapDraw(t, trip, apts, here, X0, X1, Y1, sm)      -- columns X0 to X
     local best, bd = nil, (4 * mp) ^ 2      -- a finger is not that exact: what stands within two cells is meant
     for _, p in ipairs(trip) do if p.id then local d = (p.x - wx) ^ 2 + (p.z - wz) ^ 2; if d < bd then bd, best = d, { kind = "stop", id = p.id, name = p.name, x = p.x, z = p.z } end end end
     for _, a in ipairs(apts) do local d = (a.x - wx) ^ 2 + (a.z - wz) ^ 2; if d < bd then bd, best = d, { kind = "apt", name = a.apt, x = a.x, z = a.z } end end
+    if not best and not own[my * 64 + mx] and pc and abs(mx - pc) <= 1 and my == pr then EZ.ms = { kind = "me", name = "YOUR PLANE", x = S.x, z = S.z }; return end
     local zn = not best and not own[my * 64 + mx] and EZ.znAt(wx, wz)
     EZ.ms = best or own[my * 64 + mx] or zn and { kind = "zone", id = zn.n, name = zn.n, x = wx, z = wz } or { kind = "spot", name = "THIS POINT", x = wx, z = wz }
   end, nil, "map" }
@@ -3405,6 +3514,10 @@ function EZ.scrMap(t)
       { ezArmed("zdel") and "TAP AGAIN" or "DELETE", ezArmed("zdel") and colors.orange or colors.red, nil, function() if not ezArm("zdel") then return "DELETES ZONE " .. zq.n .. ". TAP AGAIN" end; F.cmd("zone " .. zq.n .. " del"); EZ.ms = nil; return tostring(M.msg) end },
       { "CLOSE", colors.gray, nil, function() EZ.ms = nil end } }); return
   end
+  if s and s.kind == "me" then
+    fill(t, 1, Y1, 51, Y1, colors.black); tx(t, 2, Y1, fmt("YOUR PLANE  X %d Z %d  Y %d", round(S.x), round(S.z), round(S.y)), colors.yellow, colors.black)
+    bottom(t, { { "ICON: " .. (EZ.icon or "ARROW"), colors.blue, nil, EZ.iconNext }, { "CLOSE", colors.gray, nil, function() EZ.ms = nil end } }); EZ.hits[#EZ.hits - 1][6] = "MAP ICON"; return
+  end
   if s then
     local bad = s.kind == "apt" and aptBad(s.name)
     local d = dist(s.x, s.z)
@@ -3430,11 +3543,12 @@ function EZ.scrMap(t)
   if A.FR.em then row(17, "NEXT", "forced landing straight ahead", colors.red)
   elseif not S.onGround and act and (M.lat == "LNAV" or M.lat == "LOC") then
     local d = NAV.wpDist or dist(act.x, act.z); local s2 = d / max(S.gs or S.V, 5)
-    row(17, "NEXT", fmt("%s  %s  in %d:%02d", act.app and (act.name == PLAN.dest and "runway" or "final approach") or tostring(act.name):sub(1, 9), kmTxt(d), floor(s2 / 60), floor(s2 % 60)), colors.lime)
+    if M.hold and act.hold and act.hold.orb then row(17, "NEXT", "round " .. (M.hold.lap or 0) + 1 .. (act.hold.laps and " of " .. act.hold.laps or "") .. " about " .. tostring(act.name), colors.purple) else
+    row(17, "NEXT", fmt("%s  %s  in %d:%02d", act.app and (act.name == PLAN.dest and "runway" or "final approach") or tostring(act.name):sub(1, 9), kmTxt(d), floor(s2 / 60), floor(s2 % 60)), colors.lime) end
   elseif S.onGround then row(17, "NEXT", trip[1] and "tap TAKE OFF on FLY" or #apts == 0 and "AIRPORTS: save your runway" or "tap an airport to fly there", colors.lightGray)
   else row(17, "NEXT", M.ap and "flies the selected HDG" or "manual flight", colors.orange) end
   local rem = not A.FR.em and routeRemaining() or nil
-  row(18, "TO", A.FR.em and "the open ground ahead" or rwD and (here .. " runway " .. rwyNm(PLAN.dest) .. (rem and "  " .. kmTxt(rem) .. (M.hold and "" or "  " .. mins(rem, F.ROUTE())) or "")) or "no destination yet", rwD and not A.FR.em and colors.lime or colors.orange)
+  row(18, "TO", A.FR.em and "the open ground ahead" or rwD and (here .. " runway " .. rwyNm(PLAN.dest) .. (rem and "  " .. kmTxt(rem) .. (M.hold and "" or "  " .. mins(rem, F.ROUTE())) or "")) or EZ.lst() and (tostring(EZ.lst().name) .. "  " .. EZ.patTx(EZ.lst()) .. ", runway later"):sub(1, 42) or "no destination yet", (rwD or EZ.lst()) and not A.FR.em and colors.lime or colors.orange)
   local h = round(S.hdg or 0) % 360
   row(19, "YOU", fmt("X %d Z %d  %03d %s", round(S.x), round(S.z), h, DIRS[floor((h + 22.5) / 45) % 8 + 1]) .. (S.onGround and "" or fmt("  %d m up", round(S.ra or 0))))
 end
@@ -3530,7 +3644,7 @@ local function renderEasy(t)
   elseif tab == "plane" then scrPlane(t)
   elseif tab == "perf" then ((EZ.pf == "vert") and EZ.scrVert or (EZ.pf == "to") and EZ.scrTo or (EZ.pf == "app") and EZ.scrApp or EZ.scrSpeeds)(t)
   elseif scr == "pick" then scrPick(t, S.onGround and "DESTINATION?" or "DIVERT TO?", true)
-  elseif S.onGround and M.phase == "PARKED" and A.FR and A.FR.last and not A.FR.lg and EZ.round ~= PLAN.dest then scrCard(t)
+  elseif S.onGround and M.phase == "PARKED" and A.FR and A.FR.last and not A.FR.lg and (EZ.round ~= PLAN.dest or not PLAN.dest) then scrCard(t)
   elseif S.onGround then
     local arrived = PLAN.dest and APTS[PLAN.dest] and hereApt() == aptOf(PLAN.dest)
     if M.phase ~= "PARKED" and M.phase ~= "MANUAL" and M.phase ~= "TAXI" then
@@ -3549,7 +3663,7 @@ local function renderEasy(t)
         bottom(t, { { "REJECT TAKEOFF", colors.red, nil, function() F.cmd("rto"); return (M.phase == "ROLLOUT") and "TAKEOFF REJECTED" or "TOO LATE TO STOP: IT TAKES OFF" end },
           M.flex and { "TOGA", colors.blue, nil, function() F.cmd("toga"); return "FULL THRUST" end } or nil })
       elseif M.phase == "TAKEOFF" then tx(t, 2, 7, "Rotate: lifting off.", colors.lightGray) end
-    elseif PLAN.dest and (not arrived or EZ.round == PLAN.dest) then scrReady(t)
+    elseif PLAN.dest and (not arrived or EZ.round == PLAN.dest) or EZ.lst() then scrReady(t)
     else
       scrPick(t, "DESTINATION?", false)
       if arrived then tx(t, 2, 4, "Welcome to " .. aptOf(PLAN.dest) .. "!", colors.lime, colors.black) end
@@ -3758,7 +3872,7 @@ function MC.init(fms, parent)
   F = fms; S, M, NAV, CFG, PLAN, APTS, WPDB, ROUTES, A = F.S, F.M, F.NAV, F.CFG, F.PLAN, F.AIRPORTS, F.WPDB, F.ROUTES, F.api
   if parent then win = window.create(parent, 1, 1, 51, 19, true) end
   local ok, cfg = pcall(function() local f = fs.open("/mcdu_cfg.txt", "r"); local t = textutils.unserialize(f.readAll()); f.close(); return t end)
-  if ok and type(cfg) == "table" then EASY = cfg.easy or false
+  if ok and type(cfg) == "table" then EASY = cfg.easy or false; for _, n in ipairs(EZ.ICONS) do if cfg.icon == n then EZ.icon = n end end
   else EASY = CFG.profile ~= nil end          -- a newly set up aircraft starts with the simple screen
   if EZ.grey() then EASY = true end
   go(PLAN.dest and "FPLN" or "INIT")

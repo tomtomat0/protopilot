@@ -32,7 +32,7 @@ function S.every(F, SIM, P, el)
     F.cmd("hold MID"); T.mc().dump(); if not F.PLAN.wps[1].hold then F.PLAN.wps[1].hold = { crs = 0, turn = "R", legT = 60, laps = 1 } end
     T.mc().dump(); local b = table.concat(T.mc().easyButtons(), "|"); q.b = b
     tap("HOLD PATTERN")
-    see("hold"); if has("HOLD AT") then click(24, 8); chk("leg longer", F.PLAN.wps[1].hold.legT == 75, T.toast()); many(30, 24, 8); chk("leg at most 5 min", F.PLAN.wps[1].hold.legT == 300); click(5, 5); click(24, 15); chk("hold altitude", F.PLAN.wps[1].hold.alt == 160, T.toast()); see("hold set")
+    see("hold"); if has("DO WHAT?") then click(24, 8); chk("leg longer", F.PLAN.wps[1].hold.legT == 75, T.toast()); many(30, 24, 8); chk("leg at most 5 min", F.PLAN.wps[1].hold.legT == 300); click(5, 5); click(24, 15); chk("hold altitude", F.PLAN.wps[1].hold.alt == 160, T.toast()); see("hold set")
       tap("Hold alt AUTO"); chk("hold altitude auto", F.PLAN.wps[1].hold.alt == nil, T.toast()) else chk("hold page", false, b) end
     -- the plan saved under a name
     tap("MORE"); see("more"); b = table.concat(T.mc().easyButtons(), "|"); tap("SAVED F-PLANS (0)")

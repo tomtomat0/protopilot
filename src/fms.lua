@@ -1638,11 +1638,106 @@ function FR.nearBase(rw, A, px, pz, trk)
 end
 -- build the route used for guidance: list of points {x,z,name,alt,altType,spd,kind}
 local ROUTE, legIdx = {}, 1
-local function buildRoute(fromX, fromZ, startIdx)
-  ROUTE = {}
+local buildRoute
+-- ----- round a place: hold.orb = radius of a circle round it; hold.area = { w across, l along, s gap }: an area flown in lanes, hold.crs = the way they run -----
+function FR.patV(w)      -- about the speed it will have there, and the radius of its turns
+  local y = min(max(w.alt or PLAN.crz or CFG.crzAlt, FR.terrFloor() or -1e9), CFG.ceiling - 10)
+  local v = max(w.spd or FR.spdOf("vCrz") or CFG.Vcrz or 85, FR.hmV(y), 8); return v, v * v / (11 * math.tan(rad(max(CFG.maxBank - 3, 5))))
+end
+-- Neighbouring lanes lie closer together than the plane can turn: it flies one, comes back on another one j lanes further, and so on. Narrow areas: it comes back beside them
+function FR.arLanes(n, J)
+  local Q, b, nb = {}, 0, max(1, floor(n / (2 * J) + 0.35))
+  for q = 1, nb do local m = floor(n * q / nb + 0.5) - b; local j = max(J, math.ceil(m / 2))
+    for k = 0, min(j, m) - 1 do Q[#Q + 1] = { b + k + j, 1, k + j >= m }; Q[#Q + 1] = { b + k, -1 } end; b = b + m end
+  if Q[1][3] then table.remove(Q, 1) end; return Q
+end
+function FR.arKey(w) local a = w.hold.area; return ("%s/%d/%d/%d/%d/%d/%d"):format(tostring(w.id), w.x, w.z, a.w, a.l, a.s, w.hold.crs or 0) end
+function FR.arRec(r) return r and r.arK and FR.arM and FR.arM[r.arK] or nil end      -- what is known about the area a point of the route belongs to
+function FR.arRoute(w, wi, fx, fz, keep)      -- the points of the lanes that are left. FR.arM[key]: k = the lane it is at, nd = lanes flown before the last layout, rem = where the others lie (metres across)
+  local a, c, K = w.hold.area, rad(w.hold.crs or 0), FR.arKey(w); local at = not S.onGround and FR.arM and FR.arM[K] or nil; if at and at.done then return {} end
+  local gap = max(a.s, a.w / 40); local N = max(1, math.ceil(a.w / gap - 0.05)); local V, R = FR.patV(w); local J = max(1, math.ceil((2.15 * R + 2 * V) / gap))
+  if at then at.J = at.J or J end
+  if at and not keep then local q = {}; for k, v in pairs(at) do q[k] = v end; at = q end
+  local L, n, su, sv; local function use() L = at and at.rem or nil; if not L then L = {}; for i = 1, N do L[i] = (i - 1 - (N - 1) / 2) * gap end end; n = #L end
+  local function at0(i) if sv < 0 then i = n - 1 - i end; return i < 0 and L[1] + gap * i or i >= n and L[n] + gap * (i - n + 1) or L[i + 1] end
+  use(); local Q = FR.arLanes(n, at and at.J or J); local new = not at
+  if at and not at.fly and abs(R / at.R - 1) > 0.15 then new = true      -- (not in the middle of a lane)
+    if at.k > 1 then local q = {}; sv = at.sv; for k = at.k, #Q do if not Q[k][3] then q[#q + 1] = at0(Q[k][1]) end end; table.sort(q); at.nd, at.rem, at.k = (at.nd or 0) + at.k - 1, q, 1; if #q == 0 then at.done = true; return {} end end
+    at.V, at.R, at.J = V, R, J; use(); Q = FR.arLanes(n, J) end
+  if not at then at = { key = K, id = w.id, k = 1, V = V, R = R, J = J } end
+  local e = a.l / 2 + R + V * (FR.rollT(CFG.maxBank, V) + 11) + max(0, 2.15 * R + 2 * V - at.J * gap) + 0.8 * max(R - 3500, 0)      -- (very wide turns, high up: more room to line up)
+  local function P(q, u) local v = at0(q[1]); u = u * q[2] * su; return w.x + sin(c) * u + cos(c) * v, w.z - cos(c) * u + sin(c) * v end
+  if new then local b      -- it begins at the nearest corner
+    for _, i in ipairs({ 1, -1 }) do for _, k in ipairs({ 1, -1 }) do su, sv = i, k; local x, z = P(Q[1], -e); local d = (x - fx) ^ 2 + (z - fz) ^ 2; if not b or d < b[1] then b = { d, i, k } end end end; at.su, at.sv = b[2], b[3]
+    if keep then FR.arM = FR.arM or {}; FR.arM[K] = at end end
+  su, sv = at.su, at.sv; V, R = at.V, at.R; at.n = #Q; local nd = at.nd or 0
+  local o = {}; local function put(k, u, z) local x, y = P(Q[k], u); o[#o + 1] = { x = x, z = y, name = w.name, alt = w.alt, altType = w.altType or "@", spd = w.spd or not at.run and round(V) or nil, kind = "wp", id = w.id, pi = wi, ar = nd + k, arN = nd + #Q, arE = z, arO = Q[k][3], arK = K } end
+  for k = min(at.k, #Q), #Q do
+    local x0, z0 = P(Q[k], -e); local x1, z1 = P(Q[k], e); local d = sqrt((x1 - x0) ^ 2 + (z1 - z0) ^ 2); local ux, uz = (x1 - x0) / d, (z1 - z0) / d
+    local l, v = (fx - x0) * ux + (fz - z0) * uz, (fx - x0) * -uz + (fz - z0) * ux
+    if k > at.k or S.onGround or abs(v) > 200 or l < 0 or l > d - 2 * R or abs(((S.trk or 0) - deg(atan2(ux, -uz)) + 180) % 360 - 180) > 40 then      -- (else it is on this lane already)
+      if k == at.k then at.run = true; local x, z = P(Q[k], -e - 1.3 * R); local gx, gz = x - fx, z - fz; local d, g = sqrt(gx * gx + gz * gz), deg(atan2(gx, -gz)); local t1, t2 = abs(wrap180(deg(atan2(ux, -uz)) - g)), S.onGround and 0 or abs(wrap180(g - (S.trk or g)))
+        if t1 > 100 or d < R * (math.tan(rad(min(t1, 150) / 2)) + math.tan(rad(min(t2, 150) / 2))) then local b, bx, bz      -- (no room to line up from here: by a point 2.3 turn radii beside it)
+          for m = -1, 1, 2 do local X, Z = x - uz * m * 2.3 * R, z + ux * m * 2.3 * R; local l = sqrt((X - fx) ^ 2 + (Z - fz) ^ 2); l = l < 2.2 * R and 1e6 - l or l; if not b or l < b then b, bx, bz = l, X, Z end end
+          put(k, -e - 1.3 * R); local q = o[#o]; o[#o + 1] = {}; for i, v in pairs(q) do o[#o][i] = v end; q.x, q.z = bx, bz
+        else put(k, -e - 1.3 * R) end; at.run = nil end; put(k, -e) end
+    put(k, e, true)
+  end
+  return o
+end
+-- the highest thing under a circle of radius r (zones count as high as they reach), and whether it is too high to fly over
+function FR.orbTop(w, r)      -- (asked again and again while its page is open: kept)
+  local C, k = FR.orbC, ("%.0f/%.0f/%.0f/%s/%.0f"):format(w.x, w.z, r, tostring(FR.hmId), CFG.ceiling); if not C or C.n > 80 then C = { n = 0 }; FR.orbC = C end; local q = C[k]; if q then return q[1], q[2] end
+  local f, bad = FR.orbTop0(w, r); C.n = C.n + 1; C[k] = { f, bad }; return f, bad
+end
+function FR.orbTop0(w, r)
+  local h; local n = max(24, min(400, math.ceil(6.3 * r / 150))); for i = 0, n - 1 do local a = i / n * 2 * math.pi; for _, d in ipairs({ -150 - 0.1 * r, -150, 0, 150 }) do local q = FR.hAt(w.x + sin(a) * (r + d), w.z - cos(a) * (r + d)); if q and q > (h or -1e9) then h = q; if h + 25 + CFG.gearOffset > CFG.ceiling - 10 then return h + (CFG.terrClear or 40) + CFG.gearOffset, true end end end end
+  local f = h and h + (CFG.terrClear or 40) + CFG.gearOffset; return f, h and h + 25 + CFG.gearOffset > CFG.ceiling - 10 or false
+end
+function FR.orbR(w) local _, R = FR.patV(w); return max(w.hold.orb, 1.08 * R) end      -- (a tighter circle than it can turn: as tight as it can)
+-- a clear place for the tightest circle: the waypoint itself, else the nearest place beside it without a zone or a peak
+function FR.orbSpot(w)
+  local r = FR.orbR(w); for k = 0, 5 do for i = 0, k == 0 and 0 or 7 do local a = i * math.pi / 4; local x, z = w.x + sin(a) * k * r, w.z - cos(a) * k * r; if not select(2, FR.orbTop({ x = x, z = z }, r)) then return round(x), round(z) end end end; return w.x, w.z
+end
+-- the last point of route R is a circle: a point before it where the circle begins (its middle may lie in a zone or on a peak), and high enough for what stands under it
+function FR.orbPut(R)
+  local w, q = R[#R], R[#R - 1]; if not q or q == w then q = S end; local r = FR.orbR(w); local f, bad = FR.orbTop(w, r); if f and not bad and f > max(w.alt or -1e9, w.hold.alt or -1e9, PLAN.crz or CFG.crzAlt) then w.alt, w.altType = f, "@" end
+  local _, Rt = FR.patV(w); local dx, dz = q.x - w.x, q.z - w.z; local d = sqrt(dx * dx + dz * dz); local e = r + 1.2 * Rt; if d < e + 300 then return end
+  -- where it joins: from the straight way, or as near to it as nothing stands in the way of the turn onto the circle; the side too, if nobody chose one
+  local a0, best = atan2(dx, -dz), nil; local own = w.hold.turn and (w.hold.turn == "L" and -1 or 1)
+  for k = 0, FR.hmId and 12 or 0 do for _, g in ipairs(k == 0 and { 1 } or { 1, -1 }) do for _, v in ipairs(own and { own } or { g, -g }) do
+    if not best then local a = a0 + g * k * 0.26; local h = FR.orbIn(w, r, Rt, w.x + sin(a) * e, w.z - cos(a) * e, a + math.pi, v); if not h or h + 25 + CFG.gearOffset < CFG.ceiling - 10 then best = { a, v } end end end end end
+  best = best or { a0, own or 1 };
+  local p = {}; for k, v in pairs(w) do p[k] = v end; p.hold, p.own, p.ent = nil, nil, true; p.x, p.z = w.x + sin(best[1]) * e, w.z - cos(best[1]) * e; table.insert(R, #R, p)
+end
+-- the highest thing under the turn onto the circle to the side s, from x z on the track t (radians), flown in thought; and how long it takes
+function FR.orbIn(w, r, Rt, x, z, t, s, bk)      -- (bk: part of its bank it has already; it takes time to roll)
+  local h, n; local v = sqrt(Rt * 11 * math.tan(rad(max(CFG.maxBank - 3, 5)))); local q1 = clamp(150 / max(v * FR.rollT(CFG.maxBank, v), 1), 0.05, 1); bk = bk or 0
+  for i = 1, 160 do n = i
+    for _, o in ipairs({ -200, 0, 200 }) do local q = FR.hAt(x + cos(t) * o, z + sin(t) * o); if q and q > (h or -1e9) then h = q end end
+    if h and h + 25 + CFG.gearOffset > CFG.ceiling - 10 then return h, n end
+    local dx, dz = x - w.x, z - w.z; local d = sqrt(dx * dx + dz * dz); local g = atan2(dx, -dz) + s * (math.pi / 2 + rad(clamp(deg(atan2(d - r, min(0.6 * r, 2200))), -60, 60)))
+    local er = (g - t + math.pi) % (2 * math.pi) - math.pi; if abs(er) < 0.1 and abs(d - r) < 80 then break end
+    bk = bk + clamp(clamp(er * Rt / 150, -1, 1) - bk, -q1, q1); t = t + bk * 150 / Rt; x, z = x + sin(t) * 150, z - cos(t) * 150 end
+  return h, n
+end
+function FR.patAsk()      -- before the takeoff: can it fly those circles at all?
+  for _, w in ipairs(PLAN.wps) do if w.hold and w.hold.orb and select(2, FR.orbTop(w, FR.orbR(w))) then return "CIRCLE ROUND " .. tostring(w.name) .. " BLOCKED: OTHER RADIUS" end end
+  if PLAN.dest or not FR.hmId then return end; FR.hmWay = nil; buildRoute(S.x, S.z)      -- (with a destination the way there is looked at anyway)
+  local t = (FR.hmWay or ""):find("^NO WAY") and "NO WAY TO " .. tostring(PLAN.wps[#PLAN.wps].name) .. (FR.hmT and " ROUND THE PEAKS" or " ROUND NO-FLY ZONES"); if not t or FR.paOk == t then FR.paOk = nil; return end
+  FR.paOk = t; return t .. ". AGAIN = GO"
+end
+function buildRoute(fromX, fromZ, startIdx)
+  ROUTE = {}; if S.onGround then FR.arAt, FR.arM = nil, nil end
   if fromX then ROUTE[1] = { x = fromX, z = fromZ, name = "PPOS", kind = "ppos" } end
-  for wi, w in ipairs(PLAN.wps) do if wi >= (startIdx or 1) then ROUTE[#ROUTE + 1] = { x = w.x, z = w.z, name = w.name, alt = w.alt, altType = w.altType or "@", spd = w.spd, kind = "wp", id = w.id, pi = wi, hold = w.hold } end end
+  for wi, w in ipairs(PLAN.wps) do if wi >= (startIdx or 1) then ROUTE[#ROUTE + 1] = { x = w.x, z = w.z, name = w.name, alt = w.alt, altType = w.altType or "@", spd = w.spd, kind = "wp", id = w.id, pi = wi, hold = w.hold }
+    local r = ROUTE[#ROUTE]; if r.hold and r.hold.orb then FR.orbPut(ROUTE)
+    elseif r.hold and r.hold.area then ROUTE[#ROUTE] = nil; local q = ROUTE[#ROUTE] or S; for _, v in ipairs(FR.arRoute(w, wi, q.x, q.z, true)) do ROUTE[#ROUTE + 1] = v end end end end
   local rw = PLAN.dest and AIRPORTS[PLAN.dest]
+  -- no destination: at the last waypoint it holds until somebody chooses one (it flew on over the edge of the map)
+  if not rw and #PLAN.wps > 0 then local r, w = ROUTE[#ROUTE], PLAN.wps[#PLAN.wps]
+    if r.ar or r.kind ~= "wp" then r = { name = w.name, x = w.x, z = w.z, alt = w.alt, altType = w.altType or "@", spd = w.spd, kind = "wp", id = w.id, pi = #PLAN.wps }; ROUTE[#ROUTE + 1] = r end
+    if not r.hold then r.hold = { crs = 0, orb = 1 }; r.own = true; r.x, r.z = FR.orbSpot(r); FR.orbPut(ROUTE) end end
   if rw then
     local dx, dz = rwyDir(rw)
     local q = ROUTE[#ROUTE]; FR.near = q and not CFG.profile and (rw.x - q.x) ^ 2 + (rw.z - q.z) ^ 2 < 9000 ^ 2 and rw or nil
@@ -1776,6 +1871,8 @@ FR.WORDS = {
   { "^ARRIVED (.+)", 1, "ARRIVED AT %1", nil, "info" }, { "^TOUCHDOWN", 1, "TOUCHDOWN" }, { "^LIFTOFF", 1, "LIFTOFF" },
   { "^ALT CEILING", 1, "SERVICE CEILING: THE AIR IS TOO THIN ABOVE" }, { "SIGN FLIPPED", 2, "THE CONTROLS WORKED THE WRONG WAY: CORRECTED" },
   { "^NOSE DIRECTION", 2, "THE NOSE DIRECTION WAS READ WRONG: CORRECTED" }, { "^END OF ROUTE", 2, "END OF THE FLIGHT PLAN: PICK A DESTINATION" },
+  { "^NO CLEAR CIRCLE", 2, "NO ROOM FOR THAT CIRCLE: HOLDS HERE. OTHER RADIUS OR DIVERT", function() return M.hold ~= nil end }, { "^THAT CIRCLE IS BLOCKED", 2, "SOMETHING STANDS THERE: STAYS ON THE OLD CIRCLE" }, { "^NO PLACE LEFT", 2, "NO PLACE LEFT IN THE PLAN: HOLDS HERE. TAP DIVERT TO LAND", function() return M.hold ~= nil end },
+  { "^HOLD DONE", 2, "HOLD DONE: TAP DIVERT TO LAND SOMEWHERE", function() return M.hold ~= nil end }, { "^AREA FLOWN: WHERE", 2, "AREA FLOWN: TAP DIVERT TO LAND SOMEWHERE", function() return PLAN.dest == nil end }, { "^AREA", 1 }, { "^LANE %d", 1 }, { "^NO CLEAR CIRCLE", 3, "PEAK OR ZONE IN THAT CIRCLE: HOLDING. TAP DIVERT", function() return M.hold ~= nil end }, { "^NOTHING COMES", 0 }, { "^CIRCLE ROUND", 0 },
   { "^HOLD EXIT", 0 }, { "^HOLD HERE", 0 }, { "^NO ROOM TO CIRCLE", 2, "NO ROOM TO CIRCLE BETWEEN THESE PEAKS: STAYING ON THE WAY" }, { "^HOLD CANC", 0 }, { "^HOLD CHANGED", 0 }, { "^VMO", 0 }, { "GLIDESLOPE", 0 }, { "VAPP", 0 }, { "ARRIVAL: ", 0 }, { " SPEED: ", 0 }, { " ANGLE: ", 0 }, { "^HOLD ", 1, "HOLDING" }, { "^MANUAL THRUST", 1, "MANUAL THRUST: AUTO AT SPEED = AUTOTHRUST" },
   { "^THRUST LEVER DOES", 2, "THE THRUST LEVER DOES NOT MOVE" }, { "^AUTOPILOT OFF", 2, "AUTOPILOT OFF: YOU ARE FLYING", nil, "off" },
   { "^GETTING TO KNOW", 1, "TESTING THE CONTROLS: SMALL MOVEMENTS FOR 30 S", 15 }, { "^TUNED", 1, "THE CONTROLS ARE TUNED TO THIS PLANE" },
@@ -1956,6 +2053,7 @@ local function curLeg()
   return c
 end
 -- plan index to resume guidance from: the active TO waypoint (by id), else the first waypoint
+function FR.arCur() local c = ROUTE[legIdx]; for i = legIdx, #ROUTE do local r = ROUTE[i]; if r.kind ~= "avd" then return r.ar and M.lat == "LNAV" and r or nil end end end      -- the lane it flies now
 local function activeStart()
   local cur = curLeg()
   if cur and cur.id then
@@ -2036,7 +2134,7 @@ local function vnavTarget()
   end
   if M.hold then
     local w = ROUTE[legIdx]
-    local ha = M.hold.alt or (w and w.alt)
+    local ha = M.hold.alt or (w and w.alt); if M.hold.flr and M.hold.flr > (ha or crz) then ha = M.hold.flr end
     if ha then return min(max(ha, FR.terrFloor() or -1e9, FR.mapFloor() or -1e9), CFG.ceiling - 10), 0 end
   end
   local rw = PLAN.dest and AIRPORTS[PLAN.dest]
@@ -2148,7 +2246,36 @@ end
 local function holdParams(H, spec)
   H.crs = spec.crs or H.crs
   if not H.s or H.st == "INB" then H.s = (spec.turn == "L") and -1 or 1 end      -- the other way round only from the fix on: in the middle of a turn it would cut across
-  H.legT = spec.legT or 60; H.legD = spec.legD; H.laps = spec.laps; H.alt = spec.alt
+  H.legT = spec.legT or 60; H.legD = spec.legD; H.laps = spec.laps; H.alt = spec.alt; H.orb = spec.orb
+end
+-- nothing comes after this hold: it goes on until a destination is chosen
+function FR.arLeft()      -- seconds until the area is flown
+  local L = FR.arCur(); if not L then return end; local x, z, d = S.x, S.z, 0
+  for i = legIdx, #ROUTE do local r = ROUTE[i]; if r.ar and r.id == L.id or r.kind == "avd" then d = d + sqrt((r.x - x) ^ 2 + (r.z - z) ^ 2); x, z = r.x, r.z else break end end
+  return d / max(S.gs or 0, 5)
+end
+function FR.holdLast() local F = ROUTE[legIdx]; return F and F.kind == "wp" and not PLAN.dest and legIdx == #ROUTE end
+function FR.orbOff(F)      -- the circle is not clear: it holds where there is room, and asks
+  if F.kind == "hold" then F.orbGo = true; return end      -- (that is such a place)
+  M.hold = nil; FR.cmd("hold here force"); local c = ROUTE[legIdx]; if c and c.kind == "hold" then FR.askH = c; msg("NO CLEAR CIRCLE THERE: HOLDING. WHERE TO?"); return end
+  F.orbGo = true      -- (too low for that)
+end
+function FR.orbNav(H, F, gs, bl)      -- round the place: radius, and whether the circle is left now
+  local Rt = gs * gs / (11 * math.tan(rad(max(bl - 3, 5)))); local r, K, tn = max(H.orb, 1.08 * Rt), H.ok, F.hold.turn
+  if not K or K.orb ~= H.orb or K.turn ~= tn or r > K.r + 100 or K.id ~= FR.hmId then      -- new, changed, wider because it flies faster, or another zone: is it clear, and the way onto it from here?
+    local f, bad = FR.orbTop(F, r); local b, sd, hi, no
+    for _, v in ipairs(tn and { tn == "L" and -1 or 1 } or K and { K.s } or { 1, -1 }) do local h, n = FR.orbIn(F, r, Rt, S.x, S.z, rad(S.trk), v, clamp(S.roll / max(bl, 5), -1, 1)); local x = h and h + 25 + CFG.gearOffset > CFG.ceiling - 10; if x then n = n + 1000 end; if not b or n < b then b, sd, hi, no = n, v, h, x end end
+    bad = (bad or no) and not F.orbGo
+    if bad and K and K.id == FR.hmId and (K.orb ~= H.orb or K.turn ~= tn) then      -- changed by the pilot: it stays on the old one
+      F.hold.orb, F.hold.turn, H.orb = K.orb, K.turn, K.orb; for _, w in ipairs(PLAN.wps) do if F.id and w.id == F.id and w.hold and w.hold.orb then w.hold.orb, w.hold.turn = K.orb, K.turn; savePlan() end end
+      r = max(H.orb, 1.08 * Rt); msg("THAT CIRCLE IS BLOCKED: STAYS ON THE OLD ONE")
+    elseif bad then H.no = true
+    else K = { orb = H.orb, turn = tn, r = r, id = FR.hmId, s = sd }; H.ok = K; hi = hi and hi + (CFG.terrClear or 40) + CFG.gearOffset; f = max(f or -1e9, hi or -1e9); H.flr = f > -1e9 and min(f, CFG.ceiling - 10) or nil end
+  end
+  H.s = K and K.s or 1
+  H.R = r; local a = deg(atan2(S.x - F.x, -(S.z - F.z))); if H.a then H.ang = (H.ang or 0) + ((a - H.a + 180) % 360 - 180) * H.s; if H.ang >= 360 then H.ang = H.ang - 360; H.lap = H.lap + 1 end end; H.a = a
+  local e = sqrt((S.x - F.x) ^ 2 + (S.z - F.z) ^ 2) - r; H.i = abs(e) < 0.25 * r and clamp((H.i or 0) + e / r * clamp(S.dt or 0.05, 0, 0.2) * gs / r * 40, -12, 12) or 0      -- (a turn is never quite as tight as the book says)
+  return r, M.holdExit or H.laps and H.lap >= H.laps
 end
 function FR.enterHold(B, bankLim)
   local H = { id = B.id or B.name, lap = 0, t0 = now() }
@@ -2156,7 +2283,8 @@ function FR.enterHold(B, bankLim)
   local k = CFG.profile and min(FR.sv or 1, 1) or 1; local gs = max(S.gs * (k < 1 and 1.1 or 1), 60 * k)
   H.R = gs * gs / (11 * math.tan(rad(bankLim - 3)))
   local xs = wrap180(S.trk - H.crs) * H.s
-  if xs >= -70 and xs <= 110 then H.st = "TURN1"; H.entry = "DIRECT"
+  if H.orb then H.st = "ORB"; H.entry = "CIRCLE"
+  elseif xs >= -70 and xs <= 110 then H.st = "TURN1"; H.entry = "DIRECT"
   elseif xs > 110 then H.st = "TEAR"; H.entry = "TEARDROP"
   else H.st = "PAR"; H.entry = "PARALLEL" end
   M.hold = H; M.holdExit = false
@@ -2173,7 +2301,10 @@ local function holdNav(bankLim)
   local px, pz = S.x - F.x, S.z - F.z
   local u, v = px * ux + pz * uz, px * nx + pz * nz
   local gs = max(S.gs, 40 * (CFG.profile and min(FR.sv or 1, 1) or 1))
-  local Rr = H.R
+  local Rr, out = H.R, nil; if H.orb then Rr, out = FR.orbNav(H, F, gs, bankLim); if H.no then FR.orbOff(F); return nil, "exit" end elseif H.st == "ORB" then FR.enterHold(F, bankLim); return holdNav(bankLim) end
+  if H.orb and H.st ~= "ORB" then H.st, H.a, H.ang = "ORB", nil, 0 end
+  if out and FR.holdLast() then M.holdExit = false; out = nil; if H.laps and not H.said then H.said = true; msg("HOLD DONE: WHERE TO?") end end
+  if out then M.hold, M.holdExit = nil, false; FR.hmSl = true; buildRoute(S.x, S.z, (F.pi or #PLAN.wps) + 1); FR.hmSl = nil; msg("HOLD EXIT " .. (F.name or "")); return nil, "exit" end
   local inb = H.crs % 360; local outb = (inb + 180) % 360
   local ffMag = deg(math.atan(gs * gs / (11 * Rr)))
   NAV.wpName = F.name; NAV.wpDist = sqrt(px * px + pz * pz); NAV.crs = inb
@@ -2181,9 +2312,10 @@ local function holdNav(bankLim)
     local rx, rz = S.x - cx, S.z - cz
     local r = max(sqrt(rx * rx + rz * rz), 1)
     local tan = (dir > 0) and deg(atan2(-rz, -rx)) or deg(atan2(rz, rx))
-    local want = tan + dir * clamp(deg(atan2(r - Rr, 0.6 * Rr)), -60, 60)
+    local want = tan + dir * (clamp(deg(atan2(r - Rr, H.orb and min(0.6 * Rr, 2200 * (CFG.profile and min(FR.sv or 1, 1) or 1)) or 0.6 * Rr)), -60, 60) + (H.orb and H.i or 0))
     return trkBank(want, bankLim, (r < 2.5 * Rr) and dir * ffMag or 0)
   end
+  if H.orb then NAV.xtk = NAV.wpDist - Rr; NAV.crs = round(S.trk) % 360; return orbit(F.x, F.z, s) end
   local function line(lineTrk, xtk)
     NAV.xtk = xtk
     return trkBank(lineTrk - clamp(deg(atan2(xtk, CFG.profile and max(FR.xtkD(500, bankLim), 150) or 500)), -45, 45), bankLim)
@@ -2211,7 +2343,8 @@ local function holdNav(bankLim)
   elseif st == "INB" then
     if u >= 0 then
       H.lap = H.lap + 1
-      if M.holdExit or (H.laps and H.lap >= H.laps) then
+      if (M.holdExit or (H.laps and H.lap >= H.laps)) and FR.holdLast() then M.holdExit = false; if H.laps and not H.said then H.said = true; msg("HOLD DONE: WHERE TO?") end
+      elseif M.holdExit or (H.laps and H.lap >= H.laps) then
         M.hold = nil; F.holdDone = true; legIdx = legIdx + 1; msg("HOLD EXIT " .. (F.name or ""))
         if legIdx > #ROUTE then M.lat = "HDG"; M.hdgSel = round(S.trk) % 360 end   -- nothing to go back to: keep straight on
         return nil, "exit"
@@ -2272,7 +2405,7 @@ local function lnav(bankLim)
     local b, why = holdNav(bankLim)
     if b then return b, NAV.xtk, NAV.crs end
     if why ~= "exit" then M.hold = nil end
-    if legIdx > #ROUTE then return nil end
+    if legIdx > #ROUTE or #ROUTE < 2 then return nil end
   end
   FR.turnLearn()
   local A, B = ROUTE[legIdx - 1], ROUTE[legIdx]
@@ -2345,6 +2478,10 @@ local function lnav(bankLim)
   local L = max(sqrt(lx * lx + lz * lz), 1)
   local ux, uz = lx / L, lz / L
   local px, pz = S.x - A.x, S.z - A.z
+  local at = FR.arRec(B); if at then FR.arAt = at; at.k = B.ar - (at.nd or 0); at.fly = B.arE
+    if B.ar == B.arN and B.arE and L - (px * ux + pz * uz) < at.R + 2 * S.gs then      -- the last lane is behind it
+      at.done = true; msg("AREA FLOWN" .. ((PLAN.dest or (B.pi or 0) < #PLAN.wps) and "" or ": WHERE TO?")); FR.hmSl = true; buildRoute(real.x, real.z, B.pi); FR.hmSl = nil; return lnav(bankLim) end
+    if not B.arE and S.clk - (FR.arRl or -99) > 20 then FR.arRl = S.clk; local _, R = FR.patV(B); if abs(R / at.R - 1) > 0.15 then FR.hmSl = true; buildRoute(real.x, real.z, B.pi); FR.hmSl = nil; return lnav(bankLim) end end end      -- (it turns wider or tighter than when the lanes were laid out)
   local along = px * ux + pz * uz
   local xtk = px * (-uz) + pz * ux       -- + right of track
   local crs = deg(atan2(ux, -uz)) % 360
@@ -2353,9 +2490,14 @@ local function lnav(bankLim)
   -- turn anticipation onto next leg
   local C = ROUTE[legIdx + 1]
   local togo = L - along
+  do local O = B.hold and B or B.ent and C; if O and O.hold and O.hold.orb and not O.orbGo then local t = S.gs * S.gs / (11 * math.tan(rad(bankLim))); local r = max(O.hold.orb, 1.08 * t)      -- (a blocked circle: it turns off well before it)
+    if (O.x - S.x) ^ 2 + (O.z - S.z) ^ 2 < (r + 4.5 * t) ^ 2 and select(2, FR.orbTop(O, FR.orbR(O))) then FR.orbOff(O); if not O.orbGo then return lnav(bankLim) end end end end
   if B.hold and not B.holdDone then
     -- hold fix: fly over it (no turn anticipation), then enter the hold
-    if togo < 30 then FR.enterHold(B, bankLim); return lnav(bankLim) end
+    if B.hold.orb then local r = FR.orbR(B); if NAV.wpDist < r + 1.3 * S.gs * S.gs / (11 * math.tan(rad(bankLim))) then
+      if select(2, FR.orbTop(B, r)) and not B.orbGo then FR.orbOff(B); return lnav(bankLim) end
+      FR.enterHold(B, bankLim); return lnav(bankLim) end
+    elseif togo < 30 then FR.enterHold(B, bankLim); return lnav(bankLim) end
   elseif C and B.kind ~= "rwy" then
     local ncrs = deg(atan2(C.x - B.x, -(C.z - B.z))) % 360
     local dpsi = abs(wrap180(ncrs - crs))
@@ -2363,7 +2505,7 @@ local function lnav(bankLim)
     -- the turn starts early enough to end on the next leg; never more than 45 % of either leg before the point
     local lead = clamp(Rturn * math.tan(rad(min(dpsi, 150) / 2)), 5, max(2000, min(9000, (FR.short and 0.6 or 0.45) * min(L, sqrt((C.x - B.x) ^ 2 + (C.z - B.z) ^ 2)))))
     if CFG.profile and C.kind ~= "ma" then lead = max(lead, min(lead + S.gs * FR.rollT(bankLim) * (FR.dk < 1 and min(dpsi / 20, 1) or 1), 0.6 * L)) end      -- (a big one needs 5 s to bank: it came 2800 m past the line)
-    if B.name == "OUT1" then lead = 5 end
+    if B.name == "OUT1" then lead = 5 elseif at then lead = min(lead, at.R + 2 * S.gs) end      -- (a lane is flown to its end)
     if togo < lead then
       if B.alt and (B.altType == "@" or B.altType == "B") and B.alt < (PLAN.crz or CFG.crzAlt) and B.kind == "wp" then M.desCap = B.alt end
       legIdx = legIdx + 1; msg("SEQ " .. (B.name or "")); return lnav(bankLim)
@@ -2373,7 +2515,7 @@ local function lnav(bankLim)
   end
   local Rt = S.gs * S.gs / (11 * math.tan(rad(bankLim)))
   FR.xNow = abs(xtk)
-  FR.inB = CFG.profile and bend ~= 0; local intercept = clamp(deg(atan2(xtk, FR.xtkD((M.lat == "LOC" or FR.inB) and 400 or (A.kind == "virt" and 800) or max(600, Rt), bankLim))), -45, 45)
+  FR.inB = CFG.profile and bend ~= 0; local intercept = clamp(deg(atan2(xtk, FR.xtkD((M.lat == "LOC" or FR.inB) and 400 or (A.kind == "virt" and 800) or B.ar and 900 or max(600, Rt), bankLim))), -45, 45)
   if CFG.profile and abs(xtk) > 400 and M.lat ~= "LOC" then
     -- far off the line: head for it at 30 degrees or more, as long as there is room left to turn onto it
     local pss = clamp(CFG.ailEff * max(S.V, 8) * max(S.press or 1, 0.3) / max(CFG.pDamp, 0.02), 0.2, G.pmax)
@@ -3794,13 +3936,13 @@ function FR.crzSpeed(bankLim)
     local vt = sqrt(0.8 * gt * dB / (2 * sin(rad(min(phi, 90)))))
     if vt < V then V = max(vt, slow); FR.slowFor = "TURN TO " .. (w.name or "") end
   end
-  for k2 = legIdx, #ROUTE - 1 do
-    local B, C = ROUTE[k2], ROUTE[k2 + 1]
+  for k2 = legIdx, #ROUTE do
+    local B, C = ROUTE[k2], ROUTE[k2 + 1]; if not C then if not (B.hold or B.spd) then break end; C = B end      -- (a hold at the very end: it came in 25 m/s too fast, and its circle was 9 km wide)
     local l1 = sqrt((B.x - ax) ^ 2 + (B.z - az) ^ 2); dAcc = dAcc + l1
     local l2 = sqrt((C.x - B.x) ^ 2 + (C.z - B.z) ^ 2)
     local Vend, lead, why
     if B.spd then Vend, lead, why = B.spd, 0, "SPEED AT " .. (B.name or "")
-    elseif B.hold then Vend, lead, why = slow, 0, "HOLD"
+    elseif B.hold then Vend, lead, why = slow, B.hold.orb and FR.orbR(B) + 1.5 * slow * slow / gt or 0, "HOLD"
     elseif B.kind == "if" or B.kind == "faf" or (B.kind == "pat" and (C.kind == "if" or C.kind == "pat")) then Vend, lead, why = slow, 1500, "APPROACH"
     else
       -- a turn: how fast can it be flown and still end on the next leg?
@@ -4059,6 +4201,7 @@ function FR.startAuto(force)
   if #PLAN.wps == 0 and not PLAN.dest then msg("no flight plan"); return end
   if S.onGround and not force and FR.unk(PLAN.dest) and FR.unkOk ~= PLAN.dest then
     FR.unkOk = PLAN.dest; msg("HILLS BEFORE " .. PLAN.dest .. "? SAY SO, OR AGAIN = GO"); return end
+  local pa = S.onGround and FR.patAsk(); if pa then msg(pa); return end
   if S.onGround and PLAN.dest and FR.hmWall(PLAN.dest) then return end
   if S.onGround and not force and FR.nfAsk() then return end
   local r0 = PLAN.dest and AIRPORTS[PLAN.dest]; if r0 and S.onGround and not force and FR.hbOk ~= PLAN.dest and APP(r0).obsBad and not FR.hmPass(r0, APP(r0)) then
@@ -4540,7 +4683,7 @@ function FR.nfTxt(s)      -- the words for peaks, when it is a zone
   if not FR.hmT then return (s:gsub("THE PEAKS", "THE NO-FLY ZONE"):gsub("PEAK AHEAD", "NO-FLY ZONE AHEAD"):gsub(": HILLS ON", ": ZONE ON"):gsub(": HILLS AT", ": ZONE AT")) end
   return (s:gsub("THE PEAKS", "PEAKS AND ZONES"):gsub("PEAK AHEAD", "PEAK OR ZONE AHEAD"))
 end
-function FR.nfSave(s) saveT("/zones.txt", FR.nfL); FR.nfUse(); for _, r in pairs(AIRPORTS) do r.hmK = nil end; if M.phase == "AIR" and PLAN.dest and not S.onGround then FR.destNew = true end; return s end
+function FR.nfSave(s) saveT("/zones.txt", FR.nfL); FR.nfUse(); for _, r in pairs(AIRPORTS) do r.hmK = nil end; if M.phase == "AIR" and not S.onGround then if PLAN.dest then FR.destNew = true elseif not M.hold then FR.replan() end end; return s end
 function FR.nfFind(n) for i, q in ipairs(FR.nfL) do if q.n == n then return q, i end end end
 -- puts a zone in, or a changed one in place of the old. q: as in /zones.txt. Gives back a message, and true if it was taken
 function FR.nfPut(q, old)
@@ -4692,13 +4835,14 @@ function FR.hmFly0(R, a, b, x, z, t)
   FR.hmBm = FR.capOn and FR.deadN > 0 and min(CFG.maxBank, max(FR.bankOut() - abs(FR.bkO or 0), 8)) or CFG.maxBank      -- (what is left for turning with an engine out)
   FR.hmTp = CFG.ceiling - 10; local V = FR.hmV(FR.hmTp, S.onGround and 0 or S.V) * (FR.hmVk or 1); local g = 11 * math.tan(rad(clamp(FR.hmBm - 2, 8, 30))); local Rt = V * V / g
   local low, at, lx, lz, len = 1e9, nil, nil, nil, 0; local rl = CFG.profile and V * FR.rollT(FR.hmBm, V) or V * 1.5; local bk = (x == S.x and z == S.z and not S.onGround) and clamp(S.roll, -45, 45) / max(FR.hmBm, 5) or 0
-  for i = a, b do local A, B, C = R[i - 1], R[i], R[i + 1]
-    local rw = B.kind == "faf" and PLAN.dest and AIRPORTS[PLAN.dest]; local ap = rw and APP(rw)
+  for i = a, b do local A, B, C = R[i - 1], R[i], R[i + 1]; if B.hold and B.hold.orb then break end
+    local rw = B.kind == "faf" and (R[#R].kind == "rwy" and AIRPORTS[R[#R].name] or PLAN.dest and AIRPORTS[PLAN.dest])      -- (the runway of this way: FR.hmElse asks for another one than the destination)
+    local ap = rw and APP(rw)
     if ap and ap.vr then local bx, bz = FR.cvP(rw, ap, ap.cvD); B, C = { x = bx, z = bz, kind = "faf", alt = B.alt }, nil end      -- (the bend itself: hmLeg)
     if ap and A.kind ~= "if" then local dx, dz = rwyDir(ap.vr or rw); if abs((A.x - B.x) * -dz + (A.z - B.z) * dx) > 30 then A = { x = B.x - dx * 20000, z = B.z - dz * 20000, kind = "virt" } end end
     local ux, uz = B.x - A.x, B.z - A.z; local L = max(sqrt(ux * ux + uz * uz), 1); ux, uz = ux / L, uz / L; local crs = deg(atan2(ux, -uz)); local lead = 5
     if C then local cx, cz = C.x - B.x, C.z - B.z; local d = abs(wrap180(deg(atan2(cx, -cz)) - crs)); lead = clamp(Rt * math.tan(rad(min(d, 150) / 2)), 5, max(2000, min(9000, 0.45 * min(L, sqrt(cx * cx + cz * cz))))); lead = max(lead, min(lead + rl, 0.6 * L)) end
-    local y = FR.hmTp; if A.kind == "pat" and B.alt then y = min(y, B.alt) end; local yL = B.kind == "faf" and B.alt
+    local y = FR.hmTp; if A.kind == "pat" and B.alt then y = min(y, B.alt) end; local yL = rw and B.alt
     local n = 0
     while n < 1100 do n = n + 1; if n % 16 == 0 then FR.hmBrk(16) end; local st = (FR.hmFine and len < 4000) and 40 or V < 60 and 50 or 100
       local px, pz = x - A.x, z - A.z; local along = px * ux + pz * uz; if L - along < lead then break end
@@ -4707,7 +4851,7 @@ function FR.hmFly0(R, a, b, x, z, t)
       x, z = x + sin(rad(t)) * st, z - cos(rad(t)) * st; len = len + st
       if FR.hmUp and FR.hmUp.y < FR.hmTp then local U = FR.hmUp      -- climbing: 8 s to stop the sink, then with the angle, but only as high as the speed carries it (that rises by 2 m/s each second)
         U.t = U.t + st / U.V; U.V = max(U.V0 + 2 * max(U.t - 10, 0), 5); local c = min(U.y0 + max(0, len - 8 * U.V0) * U.k, FR.hmTp); while U.y + 4 <= c and FR.hmV(U.y + 4) * 1.04 <= U.V do U.y = U.y + 4 end; if U.y + 4 > FR.hmTp then U.y = FR.hmTp end; y = min(y, U.y) end
-      if yL and (abs(xt) < FR.hmW() and abs(wrap180(crs - t)) < 30 or L - along < max(y - yL, 0) * 20 + 6 * V) then y = min(y, yL + FR.hmStep(APP(AIRPORTS[PLAN.dest]), L - along)); if y <= yL then yL = nil end end
+      if yL and (abs(xt) < FR.hmW() and abs(wrap180(crs - t)) < 30 or L - along < max(y - yL, 0) * 20 + 6 * V) then y = min(y, yL + FR.hmStep(ap, L - along)); if y <= yL then yL = nil end end
       local W = B.kind == "faf" and 100 or 180      -- (on the way the prediction is not exact to 100 m: a peak that far beside it counts)
       for o = -W, W, W == 100 and 100 or 90 do local h = FR.hAt(x + cos(rad(t)) * o, z + sin(rad(t)) * o); if h and y - CFG.gearOffset - h < low then low, at, lx, lz = y - CFG.gearOffset - h, i, x, z end end
       if low < 0 and FR.hmQuick then return low, at, lx, lz, len end
@@ -4756,7 +4900,7 @@ function FR.hmMore(R, i, a0, last, low, x, z, t)      -- the best extra point ne
   FR.hmQuick = nil; return best
 end
 function FR.hmTurns(R)      -- where a turn swings over a peak one more point begins it elsewhere (or a point of the way round is moved)
-  local function faf() local l = #R; while l > 2 and R[l].kind ~= "faf" do l = l - 1 end; return l end
+  local function faf() local l = #R; while l > 2 and R[l].kind ~= "faf" do l = l - 1 end; if R[l] and R[l].kind ~= "faf" then l = #R; for i = 2, #R do if R[i].hold then l = i - 1; break end end end; return l end      -- (no runway: as far as the first circle)
   local a0, n, tried = 2, 0, {}; while R[a0] and R[a0].kind == "ppos" do a0 = a0 + 1 end
   local function start(i) local A, B = R[i - 1], R[i]; if not S.onGround and i <= a0 then return S.x, S.z, S.trk end; return A.x, A.z, deg(atan2(B.x - A.x, -(B.z - A.z))) end
   if S.onGround then a0 = a0 + 1 end      -- (the first turn after the takeoff is worked out at the liftoff: hmOut)
@@ -4783,8 +4927,9 @@ end
 function FR.hmRound()
   if not FR.hmP then FR.hmCoarse() end
   FR.hmWay, FR.hmCov = nil, nil; local R, n, no = { ROUTE[1] }, 0, false; local top = CFG.ceiling - 10 - CFG.gearOffset
-  for i = 2, #ROUTE do local A, B = ROUTE[i - 1], ROUTE[i]
-    if B.kind == "wp" or B.kind == "pat" or B.kind == "if" or B.kind == "ma" then local lim, W = top - 40, nil
+  local ob; for i = 2, #ROUTE do local A, B = ROUTE[i - 1], ROUTE[i]; ob = ob or B.hold and B.hold.orb      -- (a circle and what comes after it: worked out again when it leaves the circle)
+    if ob then
+    elseif B.kind == "wp" or B.kind == "pat" or B.kind == "if" or B.kind == "ma" then local lim, W = top - 40, nil
       if A.kind == "pat" and B.alt then lim = min(lim, B.alt - CFG.gearOffset - 25) end      -- (already low there)
       if not ((A.x - B.x) ^ 2 + (A.z - B.z) ^ 2 > 200000 ^ 2) then
         local cl; if i == 2 and A.kind == "ppos" and S.y < top then cl = { y = (S.onGround and groundY or S.y - CFG.gearOffset) - 25, run = S.onGround and 1200 or 0, k = math.tan(rad(CFG.climbFpa * 0.75)) } end
@@ -4839,8 +4984,9 @@ function FR.hmOut()
         if turned < 330 and abs(w) > m and (turned > 0 or q == q0 or abs(want) > 5) then local e = (abs(w) < 60 and turned > 30) and (w > 0 and 1 or -1) or q; t = t + e * m; turned = turned + m else t = t + w end end
       x, z = x + sin(rad(t)) * st, z - cos(rad(t)) * st; d = d + st; y = min(up, y + st * k); 
       local C, wx, wz = ROUTE[j + 1], W.x - x, W.z - z; local L = sqrt(wx * wx + wz * wz)
+      if W.hold and W.hold.orb and L < FR.orbR(W) + R then break end
       if L < 9000 and d > s then local cx, cz, e = 0, 0, 0; if C then cx, cz = C.x - W.x, C.z - W.z; e = abs(wrap180(deg(atan2(cx, -cz)) - deg(atan2(wx, -wz)))) end
-        if L < clamp(R * math.tan(rad(min(e, 150) / 2)), 300, max(2000, min(9000, 0.45 * min(L, sqrt(cx * cx + cz * cz))))) then if not C or C.kind == "rwy" or j > legIdx + 1 then break end; W, j = C, j + 1; turned = 31 end end
+        if L < clamp(R * math.tan(rad(min(e, 150) / 2)), 300, max(2000, min(9000, 0.45 * min(L, sqrt(cx * cx + cz * cz))))) then if not C or C.kind == "rwy" or C.hold and C.hold.orb or j > legIdx + 1 then break end; W, j = C, j + 1; turned = 31 end end
       for o = -180, 180, 60 do local h = FR.hAt(x + cos(rad(t)) * o, z + sin(rad(t)) * o); if h and h > gd then low = min(low, y - CFG.gearOffset - h) end end end
     return low
   end
@@ -5028,6 +5174,9 @@ end
 function FR.hmStop()
   if not FR.hmWw or FR.fuel.low or (FR.hmSee or 99) >= 3 or FR.hmSt == ROUTE or not FR.hmFree(ROUTE[legIdx]) then return end      -- (only for a peak that is really hit, not for the warning)
   local w = ROUTE[legIdx]; local R = S.gs * S.gs / (11 * math.tan(rad(max(CFG.maxBank - 6, 6)))); if (FR.hmSeeD or 0) > 3 * R + 2500 or S.t - (FR.hmSt0 or -99) < 5 then return end
+  local ar = FR.arCur(); local at = FR.arRec(ar); if at then      -- a lane of an area with something in the way: the next one
+    if (FR.hmWt or -99) <= (FR.hmNo or -99) then return end      -- (the search took a while, and the plane has climbed since: look once more first)
+    FR.hmSt0 = S.t; at.k = ar.ar + 1 - (at.nd or 0); at.done = at.k > at.n; at.fly = nil; FR.hmWw, FR.hmBad = nil, 0; FR.hmSl = true; buildRoute(S.x, S.z, ar.pi); FR.hmSl = nil; msg("LANE " .. ar.ar .. " BLOCKED: " .. (at.done and "AREA FLOWN" or "NEXT ONE")); return end
   FR.hmSt0 = S.t; local _, b = FR.hmPlace(1, S.y); if b < 12 then return end      -- (no room for the circle here: on, and look again)
   FR.hmSt = ROUTE; local k = w.kind; if k == "faf" then w.kind = "fax" end; FR.cmd("hold here force"); FR.askH = ROUTE[legIdx]; w.kind = k; FR.hmHeld = { r = ROUTE, t = S.t, k = 0, dest = PLAN.dest }; msg("NO WAY ROUND THE PEAKS: CIRCLING. WHERE TO?")
 end
@@ -5040,7 +5189,7 @@ function FR.hmElse(H)
   FR.hmJob({ { x = S.x, z = S.z, name = "PPOS", kind = "ppos" }, { x = rw.x - dx * d, z = rw.z - dz * d, name = "IF", kind = "if", alt = A.hiAlt, altType = "@" },
     { x = rw.x - dx * A.fafDist, z = rw.z - dz * A.fafDist, name = "FAF", kind = "faf", alt = A.fafAlt, altType = "@" }, { x = rw.x, z = rw.z, name = id, kind = "rwy" } }, function(ok, v) if FR.hmHeld ~= H or not M.hold then return end
     local a, b, c, e, f, g = ROUTE, legIdx, FR.hmWay, FR.hmCov, FR.hmLow, FR.hmDir; local go = FR.hmTake(ok, v, 25); ROUTE, legIdx, FR.hmWay, FR.hmCov, FR.hmLow, FR.hmDir = a, b, c, e, f, g
-    if go then local was = PLAN.dest; FR.hmHeld, FR.hmWw, FR.hmBad, FR.hmSt, FR.askH, M.hold, M.holdExit = nil, nil, 0, nil, nil, nil, false; FR.cmd("divert " .. id); msg("NO WAY TO " .. was .. ", NO ANSWER: GOING TO " .. id) end end)
+    if go then local was = PLAN.dest; FR.hmHeld, FR.hmWw, FR.hmBad, FR.hmSt, FR.askH, M.hold, M.holdExit = nil, nil, 0, nil, nil, nil, false; FR.cmd("divert " .. id); msg("NO WAY TO " .. tostring(was or "THAT PLACE") .. ", NO ANSWER: GOING TO " .. id) end end)
   return true
 end
 -- in that circle: every 8 s, from another place and heading, it looks again for a way, straight on or by one place at the side
@@ -5049,7 +5198,7 @@ function FR.hmBack()
   if not M.hold or S.t - H.t < 8 then return end
   H.t = S.t; H.k = H.k + 1; H.n0 = (H.n0 or 0) + 1; if H.n0 > 37 and H.k % 3 == 0 and FR.hmElse(H) then return end; local o, oi = ROUTE, legIdx; local T = { { x = S.x, z = S.z, name = "PPOS", kind = "ppos" } }
   if H.k % 2 == 0 then local R = S.gs * S.gs / (11 * math.tan(rad(max(CFG.maxBank - 2, 8)))); local d = ({ 0, 60, -60, 100, -100 })[floor(H.k / 2) % 5 + 1]; local f = ({ 1.5, 3, 5 })[floor(H.k / 2) % 3 + 1]; local c = rad(S.trk + d)
-    T[2] = { x = S.x + sin(c) * R * f, z = S.z - cos(c) * R * f, name = "RND0", kind = "avd" }; if FR.hmFly({ T[1], T[2], o[oi + 1] or T[2] }, 2, 2, S.x, S.z, S.trk) < 20 then return end end
+    T[2] = { x = S.x + sin(c) * R * f, z = S.z - cos(c) * R * f, name = "RND0", kind = "avd", pi = o[oi + 1] and o[oi + 1].pi }; if FR.hmFly({ T[1], T[2], o[oi + 1] or T[2] }, 2, 2, S.x, S.z, S.trk) < 20 then return end end
   for i = oi + 1, #o do if not (o[i].name or ""):find("^RND") and not (o[i].name or ""):find("^OUT") then T[#T + 1] = o[i] end end
   local rw = PLAN.dest and AIRPORTS[PLAN.dest]; for k = 2, #T do if T[k].kind == "faf" and rw and T[k - 1].kind ~= "if" and not T[k].cv then
     local A = APP(rw); local dx, dz = rwyDir(rw); table.insert(T, k, { x = rw.x - dx * A.ifDist, z = rw.z - dz * A.ifDist, name = "IF", kind = "if", alt = A.hiAlt, altType = "@" }); break end end
@@ -5063,8 +5212,8 @@ function FR.hmUpNow()
   if not S.onGround and S.y < CFG.ceiling - 12 then local y0 = S.y + min(S.vs, 0) * 4; return { y = y0, y0 = y0, V0 = max(S.V - 4, 5), V = max(S.V, 5), t = 0, k = FR.deadN > 0 and max(S.vs, 0) * 0.7 / max(S.V, 10) or math.tan(rad(CFG.climbFpa * 0.3)) } end
 end
 function FR.hmNew()
-  local f = #ROUTE; while f > 2 and ROUTE[f].kind ~= "faf" do f = f - 1 end; for i = 2, f do if ROUTE[i].kind == "hold" or ROUTE[i].hold or ROUTE[i].kind == "rwy" then f = i - 1; break end end
-  FR.hmUp = FR.hmUpNow(); local okf, l = pcall(FR.hmBoth, ROUTE, 2, max(f, 2)); FR.hmUp = nil; if not okf then error(l, 0) end; if f < 2 then l = 1e9 end; FR.hmLow = min(FR.hmLow or -99, l)
+  local f = #ROUTE; while f > 2 and ROUTE[f].kind ~= "faf" do f = f - 1 end; if ROUTE[f].kind ~= "faf" then f = #ROUTE end; for i = 2, f do if ROUTE[i].kind == "hold" or ROUTE[i].hold or ROUTE[i].kind == "rwy" then f = i - 1; break end end
+  FR.hmUp = FR.hmUpNow(); local okf, l = pcall(FR.hmBoth, ROUTE, 2, max(f, 2)); FR.hmUp = nil; if not okf then error(l, 0) end; if f < 2 then l = 1e9 end; FR.hmLow = min(FR.hmLow or (PLAN.dest and -99 or l), l)
 end
 -- moving the points a little did not help: first somewhere else, and the way round from there. One place each second: 27 of them, the ones with the smallest turn first
 function FR.hmNeed(K)
@@ -5075,7 +5224,7 @@ function FR.hmSeek()
   local K = FR.hmK; if K.o ~= ROUTE or K.oi ~= legIdx or S.t - K.t > 90 or S.t < K.t then FR.hmK = nil; return end
   local R = S.gs * S.gs / (11 * math.tan(rad(max(CFG.maxBank - 2, 8)))); 
   while K.i < 27 do K.i = K.i + 1; local d, f = ({ 0, 25, -25, 50, -50, 80, -80, 105, -105 })[floor((K.i - 1) / 3) + 1], ({ 1.3, 2.4, 4 })[(K.i - 1) % 3 + 1]
-    local c = rad(S.trk + d); local Q = { x = S.x + sin(c) * R * f, z = S.z - cos(c) * R * f, name = "RND0", kind = "avd" }; local T = { { x = S.x, z = S.z, name = "PPOS", kind = "ppos" }, Q }; for i = 1, #K.rest do T[#T + 1] = K.rest[i] end
+    local c = rad(S.trk + d); local Q = { x = S.x + sin(c) * R * f, z = S.z - cos(c) * R * f, name = "RND0", kind = "avd", pi = K.rest[1] and K.rest[1].pi }; local T = { { x = S.x, z = S.z, name = "PPOS", kind = "ppos" }, Q }; for i = 1, #K.rest do T[#T + 1] = K.rest[i] end
     FR.hmUp = FR.hmUpNow(); local okq, lq = pcall(FR.hmFly, T, 2, 2, S.x, S.z, S.trk); FR.hmUp = nil; if not okq then error(lq, 0) end; if lq >= FR.hmNeed(K) then
       FR.hmJob(T, function(ok, v) if FR.hmTake(ok, v, FR.hmNeed(K)) then FR.hmK, FR.hmWw, FR.hmBad = nil, nil, 0; msg("ROUTE GOES ROUND THE PEAKS") end end)
       return end end
@@ -5197,6 +5346,8 @@ function FR.mapAhead()
   end
   if M.lat == "LNAV" and not M.hold then
     for i = legIdx, #ROUTE do local w = ROUTE[i]; if w.kind == "faf" or w.kind == "rwy" or left <= 0 then break end; run(w.x, w.z) end
+  elseif M.hold and M.hold.ok and M.hold.R and ROUTE[legIdx] then local w, r, s = ROUTE[legIdx], M.hold.R, M.hold.s; local a, d, q = atan2(S.x - w.x, -(S.z - w.z)), sqrt((S.x - w.x) ^ 2 + (S.z - w.z) ^ 2), min(500, 0.4 * M.hold.R)      -- (round the place, not straight on: a peak beside the circle made it climb)
+    for i = 1, min(floor(4000 / q), math.ceil(6.3 * r / q)) do local u = r + (d - r) * max(1 - i * q / 2000, 0); run(w.x + sin(a + s * i * q / r) * u, w.z - cos(a + s * i * q / r) * u) end
   else local a = rad(S.trk or S.hdg); run(S.x + sin(a) * 4000, S.z - cos(a) * 4000) end
   return H.h
 end
@@ -5826,6 +5977,7 @@ local function control()
       T.bank = clamp(FR.ktrk(bankLim) * wrap180(M.hdgSel - S.hdg), -bankLim, bankLim)
     elseif M.lat == "LNAV" or M.lat == "LOC" then
       local b = lnav(bankLim)
+      if not b and not PLAN.dest and M.phase == "AIR" and M.ap then FR.cmd("hold here force"); if ROUTE[legIdx] and ROUTE[legIdx].kind == "hold" then msg("NO PLACE LEFT: HOLDING. WHERE TO?"); b = lnav(bankLim) end end
       if b then T.bank = b else M.lat = "HDG"; M.hdgSel = round(S.hdg); msg("END OF ROUTE") end
       if M.lat == "LOC" then local l = max(CFG.maxBankApp, (FR.bendB or 0) + 5); T.bank = clamp(T.bank, -l, l) end      -- (in a bend: room left to correct)
     end
@@ -6991,7 +7143,7 @@ local function cmd(line)
     local idx = tonumber(a[2])
     if not idx then for i, w in ipairs(PLAN.wps) do if w.name == a[2] then idx = i end end end
     if S.onGround then msg("DIR: NOT IN FLIGHT"); return end
-    M.hold = nil; M.desCap = nil
+    M.hold = nil; M.desCap = nil; if idx and PLAN.wps[idx] and PLAN.wps[idx].hold and PLAN.wps[idx].hold.area and FR.arM then local k = FR.arKey(PLAN.wps[idx]); if FR.arM[k] and FR.arM[k].done then FR.arM[k] = nil end end
     if a[2] == "FAF" or (a[2] and a[2] == PLAN.dest) then resumeRoute("faf")
     elseif idx and PLAN.wps[idx] then FR.hmSl = true; buildRoute(S.x, S.z, idx); FR.hmSl = nil
     else msg("DIR: NOT IN F-PLN"); return end
@@ -7045,22 +7197,26 @@ local function cmd(line)
       end
     elseif a[2] == "exit" then
       local cur = ROUTE[legIdx]
-      if M.hold then M.holdExit = true; msg("HOLD: EXIT AT FIX")
+      if FR.holdLast() and M.hold then msg("NOTHING COMES AFTER THIS: TAP DIVERT")
+      elseif M.hold then M.holdExit = true; msg("HOLD: EXIT AT FIX")
+      elseif cur and FR.arRec(FR.arCur()) then local r = FR.arCur(); FR.arRec(r).done = true; FR.hmSl = true; buildRoute(S.x, S.z, r.pi); FR.hmSl = nil; msg("AREA STOPPED")
       elseif cur and cur.kind == "hold" and ROUTE[legIdx + 1] then table.remove(ROUTE, legIdx); msg("HOLD CANCELLED")
       elseif cur and cur.kind == "hold" then
         table.remove(ROUTE, legIdx); M.lat = "HDG"; M.hdgSel = round(S.trk) % 360; msg("HOLD CANCELLED")
       end
     elseif a[2] == "resume" then M.holdExit = false; msg("HOLD RESUMED")
-    elseif a[2] == "turn" or a[2] == "leg" or a[2] == "laps" or a[2] == "alt" then      -- the circle that is being flown: hold turn L | leg 60 | laps 3 | alt 150
+    elseif a[2] == "turn" or a[2] == "leg" or a[2] == "laps" or a[2] == "alt" or a[2] == "orb" then      -- the circle that is being flown: hold turn L | leg 60 | laps 3 | alt 150
       local cur = ROUTE[legIdx]; local h = cur and cur.hold
       if not M.hold or not h then msg("HOLD: NOT NOW"); return end
       if a[2] == "turn" then h.turn = (a[3] == "L") and "L" or "R"
       elseif a[2] == "leg" then h.legT = clamp(n3 or 12, 5, 300); h.legD = nil
+      elseif a[2] == "orb" and n3 and not h.orb and select(2, FR.orbTop(cur, max(n3, S.gs * S.gs / (11 * math.tan(rad(max(CFG.maxBank - 3, 5))))))) then msg("THAT CIRCLE IS BLOCKED: STAYS ON THE OLD ONE"); return
+      elseif a[2] == "orb" then h.orb = n3 and clamp(round(n3), 50, 30000) or nil
       elseif a[2] == "laps" then h.laps = n3 and M.hold.lap + max(1, round(n3)) or nil
       else h.alt = n3 and round(n3) or nil end
       -- in the plan the rounds count from the start again (after three rounds "2 more" was kept as 5)
-      for _, w in ipairs(PLAN.wps) do if cur.id and w.id == cur.id then
-        w.hold = { crs = h.crs, turn = h.turn, legT = h.legT, legD = h.legD, alt = h.alt, laps = h.laps and max(1, h.laps - M.hold.lap) }; savePlan() end end
+      for _, w in ipairs(PLAN.wps) do if cur.id and w.id == cur.id and not (w.hold and w.hold.area) then
+        w.hold = { orb = h.orb, crs = h.crs, turn = h.turn, legT = h.legT, legD = h.legD, alt = h.alt, laps = h.laps and max(1, h.laps - M.hold.lap) }; if h.laps then h.laps = w.hold.laps; M.hold.lap = 0; M.hold.said = nil end; savePlan() end end
       msg(a[2] == "alt" and h.alt and FR.lowSay(h.alt) and "HOLD NOT BELOW MSA: AT " .. round(FR.terrFloor()) or "HOLD CHANGED") end
   elseif c == "spd" then
     if a[2] == "man" or a[2] == "managed" then M.spdSelMode = false else M.spdSel = clamp(n2 or M.spdSel, FR.spdLo(), CFG.Vmo or 130); M.spdSelMode = true end
@@ -7451,7 +7607,7 @@ function FR.resumeTick()
       if r and r.circ then FR.cmd("hold here " .. r.circ); msg("RESTARTED: HOLDING ON") else msg("RESTARTED: NO TRIP") end; return
     end
     if r.short then FR.short = AIRPORTS[PLAN.dest] end
-    FR.hmSl = true; buildRoute(S.x, S.z, r.kind == "avd" and (r.pi or #PLAN.wps + 1) or (r.kind == "wp" or r.kind == "ppos" or r.kind == "dep") and (r.pi or 1) or (#PLAN.wps + 1)); FR.hmSl = nil
+    FR.arM = type(r.ar) == "table" and not r.ar.key and r.ar or nil; FR.hmSl = true; buildRoute(S.x, S.z, r.kind == "avd" and (r.pi or #PLAN.wps + 1) or (r.kind == "wp" or r.kind == "ppos" or r.kind == "dep") and (r.pi or 1) or (#PLAN.wps + 1)); FR.hmSl = nil
     if #ROUTE < 2 then return end
     legIdx = 2; M.lat = "LNAV"; M.vert = "VNAV"; M.athr = "SPD"; M.auto = true; M.spdSelMode = false; M.desCap = nil
     if r.circ then FR.cmd("hold here " .. r.circ); if r.seek then FR.hmHeld = { r = ROUTE, t = S.t, k = 0, dest = PLAN.dest }; FR.askH = ROUTE[legIdx] end; msg("RESTARTED: HOLDING ON"); return end
@@ -7471,10 +7627,10 @@ function FR.resumeTick()
   if M.ap and (M.lat == "LNAV" or M.lat == "LOC" or M.lat == "RWY" or FR.esc) then on = true; cur = curLeg() end
   local h = on and M.lat == "LNAV" and ROUTE[legIdx]; h = h and h.kind == "hold" and h.hold and not h.clb and not h.link and ((h.hold.turn == "L") and "L" or "R") or nil
   local fld = PLAN.dest == "FIELD" and AIRPORTS.FIELD or nil
-  local key = tostring(on) .. "/" .. tostring(cur and cur.kind) .. "/" .. tostring(cur and (cur.pi or cur.name)) .. "/" .. tostring(PLAN.dest) .. "/" .. tostring(h) .. tostring(FR.short ~= nil) .. tostring(FR.hmHeld ~= nil)
+  local key = tostring(on) .. "/" .. tostring(cur and cur.kind) .. "/" .. tostring(cur and (cur.pi or cur.name)) .. "/" .. tostring(PLAN.dest) .. "/" .. tostring(h) .. tostring(FR.short ~= nil) .. tostring(FR.hmHeld ~= nil) .. (FR.arAt and FR.arAt.k + (FR.arAt.nd or 0) .. tostring(FR.arAt.done) or "")
   if key == FR.rsKey and t - (FR.rsT or 0) < 20 then return end
   FR.rsKey = key; FR.rsT = t
-  saveT("/resume.txt", { t = t, on = on, kind = cur and cur.kind or "wp", pi = cur and cur.pi, dest = PLAN.dest, circ = h, seek = FR.hmHeld and true or nil, short = FR.short and FR.short == AIRPORTS[PLAN.dest] or nil, fld = fld })
+  saveT("/resume.txt", { t = t, on = on, kind = cur and cur.kind or "wp", pi = cur and cur.pi, dest = PLAN.dest, circ = h, seek = FR.hmHeld and true or nil, short = FR.short and FR.short == AIRPORTS[PLAN.dest] or nil, fld = fld, ar = FR.arM })
 end
 function FR.del(p) for _, x in ipairs({ "", ".tmp", ".bak" }) do pcall(function() if fs.exists(p .. x) then fs.delete(p .. x) end end) end end      -- (an older copy must not come back)
 -- The computer was switched on while the plane rolls fast: stop it like after a landing, straight along the runway. It used to count as
@@ -7581,7 +7737,9 @@ function FR.circT(L, i)
   -- turning round first: right after a takeoff in the other direction that is a minute or more
   if L == ROUTE and w and not S.onGround and S.V > 5 and not M.hold then local o = rad(abs(wrap180(deg(atan2(w.x - S.x, -(w.z - S.z))) - S.trk))); s = R * (o - sin(o)) / S.V end
   for k = i or 1, #L do local w = L[k]; local h = w.hold
-    if h and not w.holdDone then
+    if h and h.area then local o = FR.arRoute(w, k, (L[k - 1] or S).x, (L[k - 1] or S).z); for q = 2, #o do s = s + sqrt((o[q].x - o[q - 1].x) ^ 2 + (o[q].z - o[q - 1].z) ^ 2) / v end
+    elseif h and h.orb and not w.holdDone then local r, H = FR.orbR(w), M.hold and M.hold.id == (w.id or w.name) and M.hold; s = s + 6.28 * r / v * max((h.laps or 1) - (H and H.lap + (H.ang or 0) / 360 or 0), 0); e = e or not h.laps
+    elseif h and not w.holdDone then
       local H = M.hold and M.hold.id == (w.id or w.name) and M.hold; local u = H and max(S.gs, 5) or v
       local T, G = math.pi * u / (11 * g), h.legD and h.legD / u or h.legT or 60      -- half a turn, a straight side
       local lap = 2 * (T + G)
@@ -7671,7 +7829,7 @@ function FR.fuelTick()
   if not U.endur or not M.ap or M.phase ~= "AIR" or M.gaT then return end
   if FR.fieldTick(U) then return end
   -- never circle until the tanks are empty: leave while there is still time for a landing, and one more try
-  if M.hold or (M.lat == "LNAV" and ROUTE[legIdx] and ROUTE[legIdx].kind == "hold") then
+  if M.hold or (M.lat == "LNAV" and ROUTE[legIdx] and (ROUTE[legIdx].kind == "hold" or not PLAN.dest or FR.arCur())) then
     local id, w = FR.pick()
     if id and U.endur < FR.timeTo(w) * 1.25 + 210 then U.low = true; FR.cmd("divert " .. id); msg("FUEL LOW: LANDING AT " .. id); return end
   end

@@ -5,6 +5,7 @@ An autopilot for your own aircraft in Minecraft with Create Aeronautics, CC: Twe
 ![The desktop program: an aircraft, and a flight played back](docs/program.jpg)
 
 - **Flies the whole way by itself:** takeoff, climb, cruise, approach, landing, go-around, holding, diversions.
+- **No destination needed:** fly to any place, circle it or sweep an area in lanes, and choose the runway later.
 - **Easy screen or full MCDU**, with a map you can drag, runways with their own glideslope and speeds, no-fly zones, and real terrain.
 - **A desktop program sets it up:** it reads your aircraft from the world or a schematic, says whether it can fly, test-flies it in a simulator, tunes the autopilot and puts it on the computer. Later it plays your flights back and says what to improve.
 
@@ -38,7 +39,7 @@ python3 -W ignore suite/app/tests/test_suite.py                      # its tests
 suite/hover/test.sh                                                  # hovering craft
 python3 tools/sim/regress.py src/fms.lua src/mcdu.lua zone           # planes; without a name: all of them
 ```
-The one-file versions are built on GitHub: *Actions > build > Run workflow*, or a tag like `v3.2`, which also makes a draft release.
+The one-file versions are built on GitHub: *Actions > build > Run workflow*, or a tag like `v3.3`, which also makes a draft release.
 
 ## Licence
 [MIT](LICENSE): use it, change it and pass it on, as long as the copyright notice stays with it. Parts made by others, and their licences: [THIRD-PARTY.md](THIRD-PARTY.md).
