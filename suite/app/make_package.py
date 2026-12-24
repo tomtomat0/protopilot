@@ -49,7 +49,7 @@ def collect():
         F[to + "pp_radio.lua"] = ROOT / "src" / "pp_radio.lua"
     F["engine/ppimport/lua/harness.lua"] = ROOT / "tools" / "sim" / "harness.lua"
     tree(ROOT / "suite" / "parts", "parts/", (".json", ".lua"))
-    tree(ROOT / "suite" / "hover", "hover/", (".lua",), (r"run\d", "dbg", "mkcraft", "mock", "test", "uitest", "uimap", "uizone", "calm", "power", "trips", "fails", "maplib", "scen"))
+    tree(ROOT / "suite" / "hover", "hover/", (".lua",), (r"run\d", "dbg", "mkcraft", "mock", "test", "uitest", "uimap", "uizone", "calm", "power", "mkwild", "trips", "fails", "maplib", "scen"))
     return F
 
 

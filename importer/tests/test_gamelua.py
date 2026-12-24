@@ -72,7 +72,7 @@ class Find(unittest.TestCase):
             self.assertEqual(g.find([]), c)      # remembered
 
     def test_own_lua_first(self):
-        with mock.patch.object(g, "find", lambda *a: ["java"]), mock.patch.object(shutil, "which", lambda n: None):
+        with mock.patch.dict(os.environ, {"PROTOPILOT_LUA_EXE": ""}), mock.patch.object(g, "find", lambda *a: ["java"]), mock.patch.object(shutil, "which", lambda n: None):
             self.assertEqual(ts.find_lua(), ["java"])
 
 

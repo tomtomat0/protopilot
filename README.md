@@ -38,4 +38,6 @@ python3 -W ignore suite/app/tests/test_suite.py                      # its tests
 suite/hover/test.sh                                                  # hovering craft
 python3 tools/sim/regress.py src/fms.lua src/mcdu.lua zone           # planes; without a name: all of them
 ```
+Parts made by others, and their licences: [THIRD-PARTY.md](THIRD-PARTY.md).
+
 The one-file versions are built on GitHub: *Actions > build > Run workflow*, or a tag like `v3.2`, which also makes a draft release.

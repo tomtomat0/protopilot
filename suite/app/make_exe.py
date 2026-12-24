@@ -39,6 +39,11 @@ def main():
                 continue
             F["python/" + r] = (f, os.access(f, os.X_OK) and not a.windows)
         F["lua/lua54.exe" if a.windows else "lua/lua5.4"] = (a.lua, True)
+        lic = HERE.parent.parent / "THIRD-PARTY.md"
+        if lic.exists():
+            F["THIRD-PARTY.md"] = (lic, False)
+        if not any(re.fullmatch(r"python/(.*/)?LICENSE\.txt", n) for n in F):
+            sys.exit("NOT BUILT: the licence of Python is missing")
         pay = HERE / "launcher" / "payload.zip"
         try:
             with zipfile.ZipFile(pay, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:

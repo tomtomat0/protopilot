@@ -31,6 +31,24 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
             p.terminate()
         p.wait(20)
         time.sleep(1)
+    if win:      # a real double click: a window with that title appears; closing it ends the program
+        ps = lambda c: subprocess.run(["powershell", "-NoProfile", "-Command", c], capture_output=True, text=True).stdout.strip()
+        mine = "Get-Process | Where-Object { $_.MainWindowTitle -like '*Protopilot*' } | "
+        p, t0, w = subprocess.Popen([str(exe)], env=env, stdin=subprocess.DEVNULL), time.time(), ""
+        while time.time() - t0 < 60 and not w and p.poll() is None:
+            time.sleep(1)
+            w = ps(mine + "ForEach-Object { $_.ProcessName + ' | ' + $_.MainWindowTitle }")
+        print("double click: window after %.0f s: %s" % (time.time() - t0, w or "NONE, program " + ("ended with %s" % p.poll() if p.poll() is not None else "still runs")), flush=True)
+        if not w:
+            print(ps("Get-CimInstance Win32_Process -Filter \"Name='msedge.exe' or Name='chrome.exe'\" | ForEach-Object { $_.CommandLine.Substring(0, [Math]::Min(300, $_.CommandLine.Length)) }")[:3000])
+            sys.exit("no window")
+        time.sleep(3)
+        ps(mine + "ForEach-Object { $_.CloseMainWindow() }")
+        try:
+            print("window closed: the program ended by itself with %s" % p.wait(30), flush=True)
+        except subprocess.TimeoutExpired:
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True)
+            sys.exit("the program still runs after its window was closed")
     app = next(d for d in (Path(t) / ("Protopilot" if win else "protopilot")).glob("app-*"))
     py, lua = app / "python" / ("python.exe" if win else "bin/python3"), app / "lua" / ("lua54.exe" if win else "lua5.4")
     print(subprocess.run([str(lua), "-v"], capture_output=True, text=True).stdout.strip(), flush=True)

@@ -23,7 +23,9 @@ jobs:
           ls suite/app/tests/test_{suite,replay,land,window}.py importer/tests/test_*.py | xargs -P 4 -I{} sh -c 'timeout 600 python3 -W ignore {} > /tmp/$(basename {}).log 2>&1 && echo "ok {}" || { cat /tmp/$(basename {}).log; echo "FAILED {}"; exit 1; }'
           node suite/app/tests/test_page.mjs
       - name: Hovering craft
-        run: cd suite/hover && J=4 ./test.sh && ./zone.sh && luajit uitest.lua && luajit uizone.lua && luajit power.lua && luajit calm.lua
+        run: |
+          cd suite/hover && J=4 ./test.sh && ./zone.sh && luajit uitest.lua && luajit uizone.lua
+          for f in power calm; do for i in 0 1 2 3; do echo "$f.lua ./hover.lua $i 4"; done; done | xargs -P 4 -L 1 luajit
       - name: Planes (a selection)
         run: printf "%s\n" zone engall fdslow fdstep | xargs -P 4 -I{} python3 tools/sim/regress.py src/fms.lua src/mcdu.lua {}
   exe:

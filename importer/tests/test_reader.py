@@ -340,7 +340,7 @@ class Schematic(Folder):
         self.assertEqual({tuple(b[:3]): m["palette"][b[3]]["name"].split(":")[1] for b in m["blocks"]}, {(0, 0, 0): "thruster", (2, 1, 0): "mechanical_bearing", (3, 1, 0): "thruster"})
         self.assertEqual(m["be"], {"3,1,0": big})
         self.assertTrue(any("not assembled" in n for n in m["notes"]))
-        self.assertEqual(reader.list_sources(self.dir + "/schematics"), [s])
+        self.assertEqual(reader.list_sources(os.path.join(self.dir, "schematics")), [s])
         self.assertEqual(reader.list_sources(self.dir), [s])
 
     def test_assembled_part_and_palettes(self):
@@ -404,7 +404,7 @@ class Places(Folder):
         self.put("minecraft/schematics/sub/s.nbt", gzip.compress(nbt(structure({(0, 0, 0): 0}, [STONE]))))
         out = reader.list_sources(self.dir)
         self.assertEqual([(s["kind"], s.get("world")) for s in out], [("sublevel", "One"), ("sublevel", "Two"), ("schematic", None)])
-        self.assertEqual(out, reader.list_sources(self.dir + "/minecraft"))
+        self.assertEqual(out, reader.list_sources(os.path.join(self.dir, "minecraft")))
         self.assertEqual([s["world"] for s in reader.list_sources(self.dir + "/minecraft/saves")], ["One", "Two"])
         self.assertEqual(len(reader.list_sources(out[0]["path"])), 1)
         self.assertEqual(reader.list_sources(out[0]["path"])[0]["world"], "One")
