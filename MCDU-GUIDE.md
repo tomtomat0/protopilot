@@ -78,7 +78,7 @@ You do not need to know where you will land. On FLY (or FLY > CHANGE) tap **ANY 
 1. Choose where to: a saved waypoint, **TYPE X AND Z** and then **GO THERE**, or **RIGHT HERE** (where the plane is now).
 2. Choose what it does there:
    - **ROUND IT:** a circle with the place in the middle. *Radius*, *Turns* and *Rounds* can be set; without a number of rounds it goes on until you choose something else. A circle tighter than the plane can turn is flown as tight as it can, and the page says so.
-   - **AREA:** it flies over the whole area in parallel lanes, for example to map it or collect data. *Width* is across the lanes, *Length* along them, *Lane gap* is the distance between two lanes, *Lanes run* is their direction. The page shows how many lanes that makes and how long they take. **MAP** shows the area. At most 40 lanes; if the gap would need more, it is made wider.
+   - **AREA:** it flies over the whole area in parallel lanes, for example to map it or collect data. *Width* is across the lanes, *Length* along them, *Lane gap* is the distance between two lanes, *Lanes run* is their direction. The page shows how many lanes that makes and how long they take. **MAP** shows the area. At most 40 lanes; if the gap would need more, it is made wider. You can change *Altitude* at any time, also between two lanes: higher up the plane turns wider, so it plans the turns and the remaining lanes again. Lanes it has flown stay done.
    - **OVER IT:** the usual holding pattern over the place.
 3. Tap **OK, NEXT: TAKE OFF**, then **TAKE OFF** twice.
 
@@ -1044,7 +1044,7 @@ With the mod **HUD Glasses CC**: put its HUD modem next to the computer, hold th
 A program for your PC. Its six steps: choose the aircraft, look at it, will it fly, tune, install, after flying.
 - **Windows:** double-click `Protopilot.exe`. Nothing else is needed. Windows may warn about an unknown program: *More info*, *Run anyway*.
 - **Linux:** unpack `Protopilot-linux.tar.gz`, double-click `Protopilot-linux`.
-- **Mac, or if you prefer to use your own Python:** unpack `Protopilot-3.3.zip` and double-click the start file.
+- **Mac, or if you prefer to use your own Python:** unpack `Protopilot-3.4.zip` and double-click the start file.
 - It opens in its own window. Closing the window ends the program.
 - It works for planes, helicopters, multicopters, VTOLs and airships.
 - The one-file versions bring all they need. The zip runs on Python 3.9 or newer; if Windows has none, its start file offers to install it: press Y. Its test flights borrow the Java of your Minecraft launcher and the Lua inside CC: Tweaked.

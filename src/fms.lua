@@ -1652,35 +1652,56 @@ function FR.arLanes(n, J)
   if Q[1][3] then table.remove(Q, 1) end; return Q
 end
 function FR.arKey(w) local a = w.hold.area; return ("%s/%d/%d/%d/%d/%d/%d"):format(tostring(w.id), w.x, w.z, a.w, a.l, a.s, w.hold.crs or 0) end
+-- the shortest way that can be flown with turns of radius R, from x z on the track t to X Z on the track T (radians): a turn, straight on, a turn. Its length, and the corners of it
+function FR.curve(x, z, t, X, Z, T, R)
+  local best, B; local tau = 2 * math.pi
+  for s = -1, 1, 2 do for q = -1, 1, 2 do
+    local dx, dz = X + q * R * cos(T) - x - s * R * cos(t), Z + q * R * sin(T) - z - s * R * sin(t); local D = sqrt(dx * dx + dz * dz)
+    if s == q or D > 2 * R then local w = atan2(dx, -dz) + (s == q and 0 or asin((s - q) * R / D)); local a, b = (s * (w - t)) % tau, (q * (T - w)) % tau; if a > 6.2 then a = 0 end; if b > 6.2 then b = 0 end
+      local l = R * (a + b) + (s == q and D or sqrt(D * D - 4 * R * R)); if not best or l < best then best = l; B = { s, a, w, q, b, l - R * (a + b) } end end end end
+  local o = {}; local function arc(h, a, s, e) local n = math.ceil(a / 1.6); for _ = 1, n do local g = R * math.tan(a / n / 2); x, z = x + sin(h) * g, z - cos(h) * g; o[#o + 1] = { x, z, e }; h = h + s * a / n; x, z = x + sin(h) * g, z - cos(h) * g end end
+  if B[2] > 0.05 then arc(t, B[2], B[1]) end; x, z = x + sin(B[3]) * B[6], z - cos(B[3]) * B[6]; if B[5] > 0.05 then arc(B[3], B[5], B[4], true) end
+  return best, o
+end
 function FR.arRec(r) return r and r.arK and FR.arM and FR.arM[r.arK] or nil end      -- what is known about the area a point of the route belongs to
 function FR.arRoute(w, wi, fx, fz, keep)      -- the points of the lanes that are left. FR.arM[key]: k = the lane it is at, nd = lanes flown before the last layout, rem = where the others lie (metres across)
   local a, c, K = w.hold.area, rad(w.hold.crs or 0), FR.arKey(w); local at = not S.onGround and FR.arM and FR.arM[K] or nil; if at and at.done then return {} end
-  local gap = max(a.s, a.w / 40); local N = max(1, math.ceil(a.w / gap - 0.05)); local V, R = FR.patV(w); local J = max(1, math.ceil((2.15 * R + 2 * V) / gap))
+  local gap = max(a.s, a.w / 40); local N = max(1, math.ceil(a.w / gap - 0.05)); local V, R = FR.patV(w); local rm = 2.15 * R + 2 * V * max(1, 1.5 * (FR.rollT(CFG.maxBank, V) - 1.7)); local J = max(1, math.ceil(rm / gap))      -- rm: room for the turn from one lane to the next (a slow roller needs 8 s to bank: 1.7 km beside the lane)
   if at then at.J = at.J or J end
   if at and not keep then local q = {}; for k, v in pairs(at) do q[k] = v end; at = q end
   local L, n, su, sv; local function use() L = at and at.rem or nil; if not L then L = {}; for i = 1, N do L[i] = (i - 1 - (N - 1) / 2) * gap end end; n = #L end
   local function at0(i) if sv < 0 then i = n - 1 - i end; return i < 0 and L[1] + gap * i or i >= n and L[n] + gap * (i - n + 1) or L[i + 1] end
   use(); local Q = FR.arLanes(n, at and at.J or J); local new = not at
-  if at and not at.fly and abs(R / at.R - 1) > 0.15 then new = true      -- (not in the middle of a lane)
+  -- the part of this lane inside the area is behind the plane, and it would have to come back for the rest of its run-out: flown, on to the next (it flew the lane again)
+  if at and at.fly and at.su and Q[at.k] and not S.onGround then local q = Q[at.k]; sv = at.sv; local v, h = at0(q[1]), q[2] * at.su; local dx, dz = S.x - w.x, S.z - w.z; local u, y = (dx * sin(c) - dz * cos(c)) * h, dx * cos(c) + dz * sin(c)
+    local on = abs(y - v) < 200 and abs(wrap180((S.trk or 0) - (w.hold.crs or 0) - (h < 0 and 180 or 0))) < 40
+    if on and u > a.l / 2 then at.k = at.k + 1; at.fly = nil; if at.k > #Q then at.done = true; return {} end
+    elseif not on and u < -a.l / 2 then at.fly = nil end end      -- (still turning onto it: it may be laid out again)
+  if at and not at.fly and abs(R / at.R - 1) > 0.15 then new = true -- (not in the middle of a lane)
     if at.k > 1 then local q = {}; sv = at.sv; for k = at.k, #Q do if not Q[k][3] then q[#q + 1] = at0(Q[k][1]) end end; table.sort(q); at.nd, at.rem, at.k = (at.nd or 0) + at.k - 1, q, 1; if #q == 0 then at.done = true; return {} end end
     at.V, at.R, at.J = V, R, J; use(); Q = FR.arLanes(n, J) end
   if not at then at = { key = K, id = w.id, k = 1, V = V, R = R, J = J } end
-  local e = a.l / 2 + R + V * (FR.rollT(CFG.maxBank, V) + 11) + max(0, 2.15 * R + 2 * V - at.J * gap) + 0.8 * max(R - 3500, 0)      -- (very wide turns, high up: more room to line up)
+  local rT = FR.rollT(CFG.maxBank, V); local e = a.l / 2 + R + V * (rT + 11 + 6 * max(0, rT - 4)) + max(0, rm - at.J * gap) + 1.6 * max(R - 3000, 0)      -- (very wide turns, high up: more room to line up)
   local function P(q, u) local v = at0(q[1]); u = u * q[2] * su; return w.x + sin(c) * u + cos(c) * v, w.z - cos(c) * u + sin(c) * v end
-  if new then local b      -- it begins at the nearest corner
-    for _, i in ipairs({ 1, -1 }) do for _, k in ipairs({ 1, -1 }) do su, sv = i, k; local x, z = P(Q[1], -e); local d = (x - fx) ^ 2 + (z - fz) ^ 2; if not b or d < b[1] then b = { d, i, k } end end end; at.su, at.sv = b[2], b[3]
+  local e0; local function way(q, m)      -- from the plane itself onto the beginning of lane q (m further along)
+    if S.onGround or fx ~= S.x or fz ~= S.z then return end; local x, z = P(q, (m or 0) - e); local x1, z1 = P(q, e); local t = rad(S.trk or 0); local g = max(S.gs or 0, 5); local l = g * (FR.rollT(CFG.maxBank, g) + 1)
+    return FR.curve(fx + sin(t) * l, fz - cos(t) * l, t, x, z, atan2(x1 - x, -(z1 - z)), 1.12 * max(R, g * g / (11 * math.tan(rad(max(CFG.maxBank - 3, 5)))))) end
+  if new then local b      -- it begins at the corner it reaches first
+    for _, i in ipairs({ 1, -1 }) do for _, k in ipairs({ 1, -1 }) do su, sv = i, k; local x, z = P(Q[1], -e); local d = way(Q[1]) or (x - fx) ^ 2 + (z - fz) ^ 2; if not b or d < b[1] then b = { d, i, k } end end end; at.su, at.sv = b[2], b[3]
     if keep then FR.arM = FR.arM or {}; FR.arM[K] = at end end
   su, sv = at.su, at.sv; V, R = at.V, at.R; at.n = #Q; local nd = at.nd or 0
   local o = {}; local function put(k, u, z) local x, y = P(Q[k], u); o[#o + 1] = { x = x, z = y, name = w.name, alt = w.alt, altType = w.altType or "@", spd = w.spd or not at.run and round(V) or nil, kind = "wp", id = w.id, pi = wi, ar = nd + k, arN = nd + #Q, arE = z, arO = Q[k][3], arK = K } end
   for k = min(at.k, #Q), #Q do
     local x0, z0 = P(Q[k], -e); local x1, z1 = P(Q[k], e); local d = sqrt((x1 - x0) ^ 2 + (z1 - z0) ^ 2); local ux, uz = (x1 - x0) / d, (z1 - z0) / d
     local l, v = (fx - x0) * ux + (fz - z0) * uz, (fx - x0) * -uz + (fz - z0) * ux
-    if k > at.k or S.onGround or abs(v) > 200 or l < 0 or l > d - 2 * R or abs(((S.trk or 0) - deg(atan2(ux, -uz)) + 180) % 360 - 180) > 40 then      -- (else it is on this lane already)
+    if k > at.k or S.onGround or abs(v) > 200 or l < 0 or l > d - (at.fly and 0 or 2 * R) or abs(((S.trk or 0) - deg(atan2(ux, -uz)) + 180) % 360 - 180) > 40 then      -- (else it is on this lane already)
       if k == at.k then at.run = true; local x, z = P(Q[k], -e - 1.3 * R); local gx, gz = x - fx, z - fz; local d, g = sqrt(gx * gx + gz * gz), deg(atan2(gx, -gz)); local t1, t2 = abs(wrap180(deg(atan2(ux, -uz)) - g)), S.onGround and 0 or abs(wrap180(g - (S.trk or g)))
-        if t1 > 100 or d < R * (math.tan(rad(min(t1, 150) / 2)) + math.tan(rad(min(t2, 150) / 2))) then local b, bx, bz      -- (no room to line up from here: by a point 2.3 turn radii beside it)
+        local n, W = way(Q[k]); if W and S.ra > 15 then local n2, W2 = way(Q[k], R); if n2 + 1.5 * R < n then W, e0 = W2, e - R end end      -- (a shorter run-in, when the whole one means a loop)
+        if W then for i, v in ipairs(W) do put(k, -e); local q = o[#o]; q.x, q.z, q.spd = v[1], v[2], w.spd or round(v[3] and V or max(V, S.V)) end      -- (the turns at the speed they were planned for)
+        elseif t1 > 100 or d < R * (math.tan(rad(min(t1, 150) / 2)) + math.tan(rad(min(t2, 150) / 2))) then local b, bx, bz      -- (no room to line up from here: by a point 2.3 turn radii beside it)
           for m = -1, 1, 2 do local X, Z = x - uz * m * 2.3 * R, z + ux * m * 2.3 * R; local l = sqrt((X - fx) ^ 2 + (Z - fz) ^ 2); l = l < 2.2 * R and 1e6 - l or l; if not b or l < b then b, bx, bz = l, X, Z end end
           put(k, -e - 1.3 * R); local q = o[#o]; o[#o + 1] = {}; for i, v in pairs(q) do o[#o][i] = v end; q.x, q.z = bx, bz
-        else put(k, -e - 1.3 * R) end; at.run = nil end; put(k, -e) end
+        else put(k, -e - 1.3 * R) end; at.run = nil end; put(k, -(e0 or e)); e0 = nil end
     put(k, e, true)
   end
   return o
@@ -2111,6 +2132,7 @@ end
 -- VNAV: target altitude as function of position
 local function vnavTarget()
   local tfl = FR.terrFloor()
+  if M.desCap and not PLAN.dest and not M.hold then local w = ROUTE[legIdx]; if w and w.kind == "wp" and not w.alt then M.desCap = nil end end      -- (no runway yet, and the next place "as cruise": up again)
   local crz = min(max(PLAN.crz or CFG.crzAlt, tfl or -1e9), M.desCap or 1e9)   -- descent phase never climbs back to cruise
   if M.vert == "GS" and PLAN.dest and AIRPORTS[PLAN.dest] then
     -- on the glideslope: pure glide path from the aim point (never capped)
@@ -2179,8 +2201,12 @@ local function vnavTarget()
     if best < ceil then ceil = best; slope = bestSlope end
     NAV.todDist = (crz - elevC - fd * A.tan) / tanG + fl
     NAV.fafAlt = A.fafAlt
-  else
-    NAV.dtg = 0
+  else      -- no runway yet: down to the heights set for the places on the way (they were ignored: it flew over an area at cruise height, planned for the lower one)
+    NAV.dtg = 0; NAV.hLvl = nil; local d, x, z = 0, S.x, S.z; local tn = math.tan(rad(CFG.descFpa))
+    for k = legIdx, #ROUTE do local w = ROUTE[k]; d = d + sqrt((w.x - x) ^ 2 + (w.z - z) ^ 2); x, z = w.x, w.z
+      if w.alt and w.kind == "wp" and not w.soft and (w.altType == "@" or w.altType == "B") then local e = 1500 + 2.5 * S.gs; local c = w.alt + max(0, d - e) * tn
+        if c < ceil then ceil = c; slope = d > e and -tn or 0; NAV.hLvl = w.alt end end
+      if d > 60000 then break end end
   end
   -- next "A"/"@" constraint ahead acts as a floor only if below ceiling
   local floorH = -1e9
@@ -2481,7 +2507,8 @@ local function lnav(bankLim)
   local at = FR.arRec(B); if at then FR.arAt = at; at.k = B.ar - (at.nd or 0); at.fly = B.arE
     if B.ar == B.arN and B.arE and L - (px * ux + pz * uz) < at.R + 2 * S.gs then      -- the last lane is behind it
       at.done = true; msg("AREA FLOWN" .. ((PLAN.dest or (B.pi or 0) < #PLAN.wps) and "" or ": WHERE TO?")); FR.hmSl = true; buildRoute(real.x, real.z, B.pi); FR.hmSl = nil; return lnav(bankLim) end
-    if not B.arE and S.clk - (FR.arRl or -99) > 20 then FR.arRl = S.clk; local _, R = FR.patV(B); if abs(R / at.R - 1) > 0.15 then FR.hmSl = true; buildRoute(real.x, real.z, B.pi); FR.hmSl = nil; return lnav(bankLim) end end end      -- (it turns wider or tighter than when the lanes were laid out)
+    if not B.arE and S.clk - (FR.arRl or -99) > 20 then FR.arRl = S.clk; local _, R = FR.patV(PLAN.wps[B.pi] or B);      -- (the place itself: the point still has the old speed)
+      if R / at.R > (A.arE and 1.15 or 1.3) or A.arE and R / at.R < 0.85 then FR.hmSl = true; buildRoute(real.x, real.z, B.pi); FR.hmSl = nil; return lnav(bankLim) end end end      -- (it turns wider or tighter than when the lanes were laid out)
   local along = px * ux + pz * uz
   local xtk = px * (-uz) + pz * ux       -- + right of track
   local crs = deg(atan2(ux, -uz)) % 360
@@ -2505,7 +2532,7 @@ local function lnav(bankLim)
     -- the turn starts early enough to end on the next leg; never more than 45 % of either leg before the point
     local lead = clamp(Rturn * math.tan(rad(min(dpsi, 150) / 2)), 5, max(2000, min(9000, (FR.short and 0.6 or 0.45) * min(L, sqrt((C.x - B.x) ^ 2 + (C.z - B.z) ^ 2)))))
     if CFG.profile and C.kind ~= "ma" then lead = max(lead, min(lead + S.gs * FR.rollT(bankLim) * (FR.dk < 1 and min(dpsi / 20, 1) or 1), 0.6 * L)) end      -- (a big one needs 5 s to bank: it came 2800 m past the line)
-    if B.name == "OUT1" then lead = 5 elseif at then lead = min(lead, at.R + 2 * S.gs) end      -- (a lane is flown to its end)
+    if B.name == "OUT1" then lead = 5 elseif at then lead = min(lead, at.R + S.gs * max(2, FR.rollT(bankLim))) end      -- (a lane is flown to its end)
     if togo < lead then
       if B.alt and (B.altType == "@" or B.altType == "B") and B.alt < (PLAN.crz or CFG.crzAlt) and B.kind == "wp" then M.desCap = B.alt end
       legIdx = legIdx + 1; msg("SEQ " .. (B.name or "")); return lnav(bankLim)
@@ -2515,7 +2542,7 @@ local function lnav(bankLim)
   end
   local Rt = S.gs * S.gs / (11 * math.tan(rad(bankLim)))
   FR.xNow = abs(xtk)
-  FR.inB = CFG.profile and bend ~= 0; local intercept = clamp(deg(atan2(xtk, FR.xtkD((M.lat == "LOC" or FR.inB) and 400 or (A.kind == "virt" and 800) or B.ar and 900 or max(600, Rt), bankLim))), -45, 45)
+  FR.inB = CFG.profile and bend ~= 0; local intercept = clamp(deg(atan2(xtk, FR.xtkD((M.lat == "LOC" or FR.inB) and 400 or (A.kind == "virt" and 800) or B.ar and 900 * max(1, S.V / 100) ^ 3 or max(600, Rt), bankLim))), -45, 45)
   if CFG.profile and abs(xtk) > 400 and M.lat ~= "LOC" then
     -- far off the line: head for it at 30 degrees or more, as long as there is room left to turn onto it
     local pss = clamp(CFG.ailEff * max(S.V, 8) * max(S.press or 1, 0.3) / max(CFG.pDamp, 0.02), 0.2, G.pmax)

@@ -157,7 +157,7 @@ J += [("pat" + n, "scen_pat", dict({"MEMFS": "1"}, **e), "PASS PAT", "FAIL PAT")
       ("orbd", {"KIND": "orb", "DEST": "1", "RAD": "6000", "GOAL": "400", "DUR": "2500"}), ("plain", {"KIND": "plain", "GOAL": "400", "DUR": "2500"}), ("area", {"KIND": "area", "AW": "3000", "DUR": "4500"}), ("aread", {"KIND": "area", "DEST": "1", "AW": "5000", "AS": "500", "CRS": "40", "GUST": "4"}),
       ("fuel", {"KIND": "orb", "FUEL0": "9000", "DUR": "3000"}), ("fuela", {"KIND": "area", "FUEL0": "9000", "AW": "12000", "DUR": "3000"}), ("zone", {"KIND": "orb", "ZONE": "GUN 4000 -8000 900", "GOAL": "300", "DUR": "2000"}), ("zonep", {"KIND": "plain", "ZONE": "GUN 6000 -14000 2000", "GOAL": "400", "DUR": "2000"}),
       ("zonea", {"KIND": "area", "ZONE": "GUN 6000 -14000 700", "DUR": "3800"}), ("light", {"KIND": "orb", "SETUP": "src/setup.lua", "RUDON": "1", "PLANE": "tools/sim/planesprop/light2.lua", "RAD": "800", "WX": "1500", "WZ": "-4000", "DUR": "2500", "GOAL": "500"}))]
-J += [("patrv" + k, "scen_patrv", {"MEMFS": "1", "RV": k}, "PASS PATRV", "FAIL PATRV") for k in ("two", "leg", "clear", "grow", "edge", "zone", "gone", "laps", "stop", "else", "beside")]
+J += [("patrv" + k, "scen_patrv", {"MEMFS": "1", "RV": k}, "PASS PATRV", "FAIL PATRV") for k in ("two", "leg", "clear", "grow", "edge", "zone", "gone", "laps", "stop", "else", "beside", "up", "upturn", "down", "downturn", "again", "low")]
 J += [("prest" + k, "scen_patrest", {"MEMFS": "1", "KIND": k}, "PASS PATREST", "FAIL PATREST") for k in ("orb", "area", "plain")] + [("free", "scen_free", {"MEMFS": "1"}, "ALL PASS", "SOME FAIL")]
 def run(j):
     n, sc, env, must, mustnot = j
