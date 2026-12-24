@@ -56,7 +56,9 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
     bad = r.returncode
     imp = here.parent.parent.parent / "importer" / "tests"      # reading aircraft, tuning planes in the simulator
     run = []
-    for f in sys.argv[2:] or [here / ("test_%s.py" % n) for n in ("suite", "replay", "land", "window")] + sorted(imp.glob("test_*.py")):      # all at the same time
+    for f in sys.argv[2:] or [here / ("test_%s.py" % n) for n in ("suite", "replay", "land", "window")] + sorted(imp.glob("test_*.py")):      # four at the same time
+        while sum(q.poll() is None for _, _, q in run) >= 4:
+            time.sleep(0.5)
         o = open(Path(t) / (Path(f).name + ".log"), "w+b")
         run.append((f, o, subprocess.Popen([str(py), "-W", "ignore", str(here / f)], env=dict(env, PROTOPILOT_LUA_EXE=str(lua), PYTHONUTF8="1"), cwd=(here / f).parent.parent, stdout=o, stderr=subprocess.STDOUT)))
     end = time.time() + 600

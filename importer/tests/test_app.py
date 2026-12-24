@@ -231,7 +231,7 @@ class PageTest(Base):
         t = time.time()
         self.ask("stop", job=job)
         self.assertEqual(self.ask("job", job=job)["state"], "stopped")
-        self.assertLess(time.time() - t, 1)
+        self.assertLess(time.time() - t, 4 if os.name == "nt" else 1)      # (taskkill takes a second or two on a busy PC)
         if os.path.exists("/proc"):
             end = time.time() + 5
             while alive(pid) and time.time() < end:
