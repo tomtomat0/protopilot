@@ -1887,7 +1887,7 @@ FR.WORDS = {
   { "^ONE ENGINE CANNOT", 3, "TOO WEAK TO STAY UP: LANDING STRAIGHT AHEAD", function() return FR.em ~= nil end },
   { "^THRUST IS BACK", 1, "THE ENGINES ARE BACK: FLYING ON" }, { "^FLYING ON", 1 },
   { "^LANDED: ENGINE OUT", 2, "LANDED: AN ENGINE STOPPED IN FLIGHT" },
-  { "^NO DRILL: THE ENGINE", 1, "PRACTICE NEEDS THE ENGINE CHECK: SWITCH IT ON" }, { "^ENGINE CHECK", 0 },
+  { "^NO DRILL: THE ENGINE", 1, "PRACTICE NEEDS THE ENGINE CHECK: SWITCH IT ON" }, { "^ENGINE CHECK", 0 }, { "^FLIGHTS ARE", 0 }, { "^RECORDED FLIGHTS", 0 }, { "^FLIGHT LOG", 0 },
   { "^NO DRILL", 1, "NO PRACTICE WITH PROPELLERS" }, { "^DRILL ENDED", 2, "PRACTICE ENDED: TOO WEAK TO STAY UP" }, { "^DRILL: ENGINE (%d+) OFF", 1, "PRACTICE: ENGINE %1 IS OFF" },
   { "TAKE OFF AGAIN = GO ANYWAY$", 0, nil, nil, "warn" }, { " MISSING: ", 2 }, { "^PLANE WAS CHANGED", 2 }, { "^STILL CHECKING", 0 }, { "^NOTED: ", 0 }, { "^PARTS OK", 0 },
   { "^ENGINE THRUST IS", 0 }, { "^ENGINES WEIGHED", 0 },
@@ -2646,7 +2646,18 @@ function FR.logWrite()
     local f = fs.open("/log.csv", "a"); f.write(t); f.close()
   end) then if fs.exists("/log.old") then pcall(fs.delete, "/log.old") else pcall(fs.delete, "/log.csv") end end
 end
+-- The pilot may switch the recording of the flights off (MORE > LOGBOOK, or /flightlog off): then /log.csv is not written any more. The logbook with the landings stays
+function FR.logSize() local n = 0; for _, p in ipairs({ "/log.csv", "/log.old" }) do pcall(function() if fs.exists(p) then n = n + fs.getSize(p) end end) end; return n end
+function FR.setLog(on)
+  FR.set.noLog = not on or nil; LOG = {}; FR.lw.t, FR.lw.low = nil, nil; saveT("/apset.txt", FR.set)
+  return on and "FLIGHTS ARE RECORDED" or "FLIGHTS ARE NOT RECORDED"
+end
+function FR.logClear()
+  LOG = {}; for _, p in ipairs({ "/log.csv", "/log.old" }) do pcall(function() if fs.exists(p) then fs.delete(p) end end) end
+  return FR.logSize() == 0 and "RECORDED FLIGHTS DELETED" or "COULD NOT DELETE THEM"
+end
 function FR.logLine()
+  if FR.set.noLog then return end
   if FR.logWant() then
     LOG[#LOG + 1] = string.format("%.2f,%s,%s,%s,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.2f,%.2f,%.2f,%.1f,%.1f,%.2f,%.2f,%.2f,%.2f,%.1f,%.1f,%.1f,%.2f,%.2f,%.2f,%d,%d,%d,%d,%.1f,%.3f,%.3f,%.2f,%.1f,%.2f,%.2f,%s,%.2f,%.2f,%.2f,%.2f",
       S.t, M.phase, M.lat, M.vert, S.x, S.y, S.z, S.V, S.hdg, S.trk, S.pitch, S.roll, S.fpa, S.vs, S.ra,
@@ -4667,12 +4678,18 @@ function FR.mapLoad()
   f.close()
 end
 function FR.mapSave()
-  if not FR.mapDirty then return end; FR.mapDirty = nil
+  if not FR.mapDirty or not FR.set.ground then return end; FR.mapDirty = nil      -- (written only when the pilot wants it: up to 70 KB. Until the restart it knows them anyway)
   local t = {}; for k, h in pairs(FR.map) do t[#t + 1] = k .. "=" .. h end
   -- (written beside it first: on a full disk the old heights stay, they were all lost)
   local p = "/ground.txt.tmp"; local function put() local f = fs.open(p, "w"); f.write(table.concat(t, "\n") .. "\n"); f.close() end
   if not pcall(put) then pcall(fs.delete, "/log.old"); if not pcall(put) then pcall(fs.delete, p); return end end
   pcall(function() if fs.exists("/ground.txt") then fs.delete("/ground.txt") end; fs.move(p, "/ground.txt") end)
+end
+function FR.mapDel() for _, p in ipairs({ "/ground.txt", "/ground.txt.tmp" }) do pcall(function() if fs.exists(p) then fs.delete(p) end end) end end
+function FR.setGround(on)
+  FR.set.ground = on or nil; saveT("/apset.txt", FR.set)
+  if on then FR.mapDirty = next(FR.map) ~= nil; FR.mapSave() else FR.mapDel() end
+  return on and "GROUND HEIGHTS ARE SAVED" or "GROUND HEIGHTS ARE NOT SAVED"
 end
 function FR.mapPut(x, z, y)
   local k = floor(x / 128) .. "," .. floor(z / 128); y = floor(y + 0.5)
@@ -7369,7 +7386,10 @@ local function cmd(line)
     msg(FR.terrSet()); if FR.hmT and v then FR.hmLn = nil; pcall(FR.hmLine); if FR.terr.top ~= v then msg("THE MAP SHOWS GROUND UP TO " .. FR.terr.top .. ": LINE RAISED, MSA " .. FR.msa()) end end
   elseif c == "radar" then
     if M.phase ~= "PARKED" then msg("RADAR SEARCH: ONLY PARKED") else msg("LOOKING FOR RADARS"); FR.radarWant = true end
-  elseif c == "ground" and a[2] == "clear" then FR.map, FR.mapN, FR.mapDirty = {}, 0, true; FR.mapSave(); msg("GROUND HEIGHTS FORGOTTEN")
+  elseif c == "ground" and a[2] == "clear" then FR.map, FR.mapN, FR.mapDirty = {}, 0, nil; FR.mapDel(); msg("GROUND HEIGHTS FORGOTTEN")
+  elseif c == "ground" and (a[2] == "on" or a[2] == "off") then msg(FR.setGround(a[2] == "on"))
+  elseif c == "flightlog" then      -- flightlog on | off | delete
+    msg(a[2] == "delete" and FR.logClear() or (a[2] == "on" or a[2] == "off") and FR.setLog(a[2] == "on") or ("FLIGHT LOG %s, %d KB"):format(FR.set.noLog and "OFF" or "ON", math.ceil(FR.logSize() / 1000)))
   elseif c == "engcheck" then      -- engcheck on | off
     if a[2] ~= "on" and a[2] ~= "off" then msg("ENGINE CHECK: " .. (FR.set.noEng and "OFF" or "ON")) else msg(FR.setEng(a[2] == "on")) end
   elseif c == "limits" then msg(FR.setExt(a[2] == "ext" or a[2] == "extended"))

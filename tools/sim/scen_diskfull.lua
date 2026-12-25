@@ -6,7 +6,7 @@ function S.init(SIM) SIM.y = 68.86; SIM.th = 0.5; SIM.psi = 0; SIM.onGround = tr
 function S.every(F, SIM, P, el)
   if not F or st or el < 4 then return end; st = true; local FR = F.api.FR; local MC = dofile(os.getenv("MCDU")); MC.init(_G.FMS)
   local function ok(c, t) if not c then bad = bad + 1 end; print((c and "ok   " or "FAIL ") .. t) end
-  for i = 1, 40 do FR.map[i .. ",3"] = 80 + i end; FR.mapDirty = true; FR.mapSave(); MC.setEasy(true); F.cmd("bank 17")
+  FR.setGround(true); for i = 1, 40 do FR.map[i .. ",3"] = 80 + i end; FR.mapDirty = true; FR.mapSave(); MC.setEasy(true); F.cmd("bank 17")
   local M, o, L = SIM.disk, fs.open, { "/ground.txt", "/mcdu_cfg.txt", "/apset.txt", "/heights.dat" }; local was = {}; for _, p in ipairs(L) do was[p] = M[p] end
   local room = 9; fs.getFreeSpace = function() return room + (M["/log.old"] and 0 or 5) end
   fs.open = function(p, m) if m ~= "w" and m ~= "wb" and m ~= "a" then return o(p, m) end; if m ~= "a" then M[p] = "" end

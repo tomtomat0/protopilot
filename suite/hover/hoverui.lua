@@ -294,7 +294,9 @@ end
 function SC.log(t)
   local L = H.msgs; tx(t, 2, 3, "MESSAGES (NEWEST FIRST)", colors.lightGray); pager(t, #L, 11, 3)
   for i = 1, 11 do local m = L[#L - U.pg * 11 - i + 1]; if m then tx(t, 2, 4 + i, fmt("%5s ", clock(max(0, S.t - m.t))), colors.lightGray); tx(t, 9, 4 + i, m.s:sub(1, 42)) end end
-  bottom(t, { back() })
+  local kb = H.logSize and math.ceil(H.logSize() / 1000) or 0      -- the recording of the flights: on, off, delete
+  bottom(t, { back(), { C.noLog and "RECORD OFF" or "RECORD ON", C.noLog and colors.gray or colors.green, function() cmd("flightlog " .. (C.noLog and "on" or "off")) end },
+    kb > 0 and { armed("lgd") and "TAP AGAIN" or "DELETE " .. kb .. " KB", armed("lgd") and colors.orange or colors.brown, function() if arm("lgd") then cmd("flightlog delete") end end } or nil })
 end
 
 -- ---------------------------------------------------------------- RADIO LINK (only with hoverlink.lua and pp_radio.lua) ---

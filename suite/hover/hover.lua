@@ -44,7 +44,7 @@ function H.save(p, t)      -- first the new file, then the old one away: a compu
 end
 function H.msg(s) M.msg = s; M.msgT = S.t; local L = H.msgs; L[#L + 1] = { t = S.t, s = s }; if #L > 60 then table.remove(L, 1) end; H.newMsgs = (H.newMsgs or 0) + 1 end
 local msg = H.msg
-function H.saveCfg() H.save("/hover_cfg.txt", { terr = C.terr, terrMargin = C.terrMargin, clock = C.clock, pads = H.pads, lim = C.lim, cruise = C.cruise, noEng = C.noEng }) end
+function H.saveCfg() H.save("/hover_cfg.txt", { terr = C.terr, terrMargin = C.terrMargin, clock = C.clock, pads = H.pads, lim = C.lim, cruise = C.cruise, noEng = C.noEng, noLog = C.noLog }) end
 
 -- ---------------------------------------------------------------- the craft ---
 local function vec(t) if not t then return { 0, 0, 0 } end return { t.f or t[1] or 0, -(t.r or t[2] or 0), t.u or t[3] or 0 } end
@@ -2002,7 +2002,7 @@ function H.craftSig(c)      -- a rebuilt aircraft must not fly with what the old
 end
 function H.boot()
   C.lim = {}
-  local cf = H.load("/hover_cfg.txt", {}); for _, k in ipairs({ "terr", "terrMargin", "clock", "lim", "cruise", "noEng" }) do if cf[k] ~= nil then C[k] = cf[k] end end; H.pads = cf.pads or {}
+  local cf = H.load("/hover_cfg.txt", {}); for _, k in ipairs({ "terr", "terrMargin", "clock", "lim", "cruise", "noEng", "noLog" }) do if cf[k] ~= nil then C[k] = cf[k] end end; H.pads = cf.pads or {}
   H.PR = peripheral.find and peripheral.find("peripheral_router"); H.RR = peripheral.find and peripheral.find("redstone_router")
   local c = H.load("/craft.txt"); if not c then error("no /craft.txt: run the setup first", 0) end
   if c.format and c.format > 1 then error("/craft.txt is newer than this program", 0) end
@@ -2066,7 +2066,15 @@ function H.logRoom()      -- -> how large each of the two log files may get, how
   local ok, fr = pcall(function() return tonumber(fs.getFreeSpace("/")) end); if not ok or not fr then return 48000, 1e9 end      -- ("unlimited", or an old version that cannot tell)
   return min(48000, floor((fr + size(LOG) + size(OLD) - FREE) / 2)), fr
 end
+function H.logSize() local n = 0; for _, p in ipairs({ LOG, OLD }) do pcall(function() if fs.exists(p) then n = n + fs.getSize(p) end end) end; return n end
+function H.logClear() for _, p in ipairs({ LOG, OLD }) do pcall(function() if fs.exists(p) then fs.delete(p) end end) end end
+function CMD.flightlog(w)      -- flightlog on | off | delete: the pilot may switch the recording off
+  if w[2] == "delete" then H.logClear(); H.track = nil; if H.logSize() > 0 then return "COULD NOT DELETE THEM" end; msg("RECORDED FLIGHTS DELETED"); H.newMsgs = 0; return end
+  if w[2] == "on" or w[2] == "off" then C.noLog = w[2] == "off" or nil; H.track = nil; H.saveCfg(); msg(C.noLog and "FLIGHTS ARE NOT RECORDED" or "FLIGHTS ARE RECORDED"); H.newMsgs = 0; return end
+  return fmt("FLIGHT LOG %s, %d KB", C.noLog and "OFF" or "ON", math.ceil(H.logSize() / 1000))
+end
 function H.writeLog()
+  if C.noLog then H.newMsgs = 0; H.track = nil; return end
   local n = min(H.newMsgs or 0, #H.msgs); H.newMsgs = 0
   local t, q = S.t or 0, H.track; local go = false      -- at most once a second, and only when it moved; every 10 seconds in any case
   if M.phase == "PARKED" then H.track = nil

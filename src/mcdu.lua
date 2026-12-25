@@ -3008,8 +3008,12 @@ function EZ.scrLog(t)
   if #l == 0 then tx(t, 2, 5, "No landings yet.", colors.lightGray, colors.black) end
   local st = A.FR and A.FR.stor and A.FR.stor()
   if st then tx(t, 2, 4, st == "save" and "STORAGE FULL: NOT SAVING" or "STORAGE FULL: NOT LOGGED", colors.orange, colors.black) end
-  tx(t, 2, st and 16 or 4, "Old logs are overwritten", colors.gray, colors.black)      -- (line 16 is where messages appear)
-  bottom(t, { { "BACK", colors.gray, nil, function() EZ.scr = "more" end } })
+  local FR = A.FR; local off = FR.set.noLog
+  tx(t, 2, st and 16 or 4, off and "Flights aren't recorded" or "Old logs are overwritten", colors.gray, colors.black)      -- (line 16 is where messages appear)
+  local kb = math.ceil(FR.logSize() / 1000); local ar = ezArmed("lgd")
+  bottom(t, { { "BACK", colors.gray, nil, function() EZ.scr = "more" end },
+    { off and "RECORD OFF" or "RECORD ON", off and colors.gray or colors.green, nil, function() return FR.setLog(off) end },
+    kb > 0 and { ar and "TAP AGAIN" or "DELETE " .. kb .. " KB", ar and colors.orange or colors.brown, nil, function() if not ezArm("lgd") then return "DELETE THE RECORDED FLIGHTS? TAP AGAIN" end; return FR.logClear() end } or nil })
 end
 -- what the computer said, newest first; a computer problem with its full text
 function EZ.wrap(s, w)
@@ -3097,7 +3101,9 @@ function EZ.scrExtra(t)
     if not S.onGround then return "ONLY ON THE GROUND" end
     if not ezArm("gc") then return "FORGETS ALL HILLS IT HAS SEEN. TAP AGAIN" end
     F.cmd("ground clear"); return "GROUND HEIGHTS FORGOTTEN" end)
-  tx(t, 2, 13, "Plane on map", colors.lightGray, colors.black); btn(t, 15, 13, 25, 13, EZ.icon or "ARROW", colors.blue, colors.white, EZ.iconNext); EZ.hits[#EZ.hits][6] = "MAP ICON"
+  local keep = FR.set and FR.set.ground      -- (off by itself: the file takes room on the computer)
+  tx(t, 2, 12, "Save ground", colors.lightGray, colors.black); btn(t, 15, 12, 25, 12, keep and "SAVE ON" or "SAVE OFF", keep and colors.green or colors.gray, colors.white, function() return FR.setGround(not keep) end)
+  tx(t, 2, 14, "Plane on map", colors.lightGray, colors.black); btn(t, 15, 14, 25, 14, EZ.icon or "ARROW", colors.blue, colors.white, EZ.iconNext); EZ.hits[#EZ.hits][6] = "MAP ICON"
   tx(t, 2, 15, "Version " .. tostring(A.VERSION), colors.lightGray, colors.black)
   bottom(t, { { "BACK", colors.gray, nil, function() EZ.scr = "more" end },
     { ezArmed("pro") and "TAP AGAIN" or "PRO MODE", ezArmed("pro") and colors.orange or colors.gray, ezArmed("pro") and colors.white or colors.lightGray,
@@ -3806,7 +3812,7 @@ function MC.key(k)
       local w = {}
       for x in sp:sub(2):gmatch("%S+") do w[#w + 1] = x end
       if w[1] then w[1] = w[1]:lower() end
-      if w[2] and not w[2]:find("/") and not tonumber(w[2]) and (({ ap = 1, athr = 1, spd = 1, rwy = 1, wp = 1, air = 1, land = 1, ground = 1, drill = 1, engcheck = 1, sound = 1, fastcrz = 1, terrain = 1, flap = 1 })[w[1]]
+      if w[2] and not w[2]:find("/") and not tonumber(w[2]) and (({ ap = 1, athr = 1, spd = 1, rwy = 1, wp = 1, air = 1, land = 1, ground = 1, drill = 1, engcheck = 1, flightlog = 1, sound = 1, fastcrz = 1, terrain = 1, flap = 1 })[w[1]]
         or (w[1] == "hold" and not WPDB[w[2]] and ({ EXIT = 1, HERE = 1, CANCEL = 1, RESUME = 1, OFF = 1 })[w[2]:upper()])) then w[2] = w[2]:lower() end
       local c = table.concat(w, " "); sp = ""
       local ok, e = pcall(F.cmd, c); if not ok then flash(tostring(e):sub(1, 24)) end
