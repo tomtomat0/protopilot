@@ -173,10 +173,10 @@ end
 function G.modem() local ok, m = pcall(peripheral.find, "modem", function(_, m) return m.isWireless() end); return ok and m ~= nil end
 
 -- ---------------------------------------------------------------- the group code ---
-function G.codeBad(radio, s)      -- a short code can be tried out at home by anybody who listens
-  local n, m = #radio.clean(s), radio.MIN or 6; if n == 0 then return "TYPE THE CODE FIRST" elseif n < m then return "TOO SHORT: AT LEAST " .. m .. " LETTERS OR DIGITS" end
+function G.codeBad(radio, s, old)      -- a short code can be tried out at home by anybody who listens. old = the one in use: it goes on working, even with 6 or 7
+  local n, m = #radio.clean(s), radio.MIN or 8; if n >= 6 and old and radio.clean(s) == radio.clean(old) then return end; if n == 0 then return "TYPE THE CODE FIRST" elseif n < m then return "TOO SHORT: AT LEAST " .. m .. " LETTERS OR DIGITS" end
 end
-function G.showCode(s) s = tostring(s or ""); return #s == 8 and s:sub(1, 4) .. " " .. s:sub(5) or s end      -- in two halves it is easier to copy
+function G.showCode(s) s = tostring(s or ""); return (#s == 8 or #s == 12) and (s:gsub("....", "%0 "):gsub(" $", "")) or s end      -- in fours it is easier to copy
 
 -- ---------------------------------------------------------------- typing ---
 -- F = { title, list = { { key, label, value, max = letters, num = true, hint } }, at = field, done = fn(values) -> error text, cancel = fn, extra = { label, fn }, info }

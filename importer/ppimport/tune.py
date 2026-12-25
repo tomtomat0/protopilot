@@ -426,7 +426,7 @@ def _tune(m, k, todo, R, say, note, find, F, log, show=None, clock=None, pace=No
             f["text"] = f["text"].replace("The engines are too weak:", "The engines are only just strong enough:")
             if f["level"] != "info":
                 f["level"] = "warn" if any(not a[2] for a in first) else "info"
-                f["text"] = "The normal test flights went well, but there is little to spare. " * (f["level"] == "info") + f["text"]
+                f["text"] = "The normal test flights went well, but there is little to spare. " * (f["level"] == "info" and "little to spare" not in f["text"]) + f["text"]
         find_soft(first, find)
         report(m, first, rs, find)
         line = m.get("line")

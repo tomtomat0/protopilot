@@ -171,6 +171,9 @@ J += [("pat" + n, "scen_pat", dict({"MEMFS": "1"}, **e), "PASS PAT", "FAIL PAT")
 J += [("patrv" + k, "scen_patrv", {"MEMFS": "1", "RV": k}, "PASS PATRV", "FAIL PATRV") for k in ("two", "leg", "clear", "grow", "edge", "zone", "gone", "laps", "stop", "else", "beside", "up", "upturn", "down", "downturn", "again", "low")]
 J += [("prest" + k, "scen_patrest", {"MEMFS": "1", "KIND": k}, "PASS PATREST", "FAIL PATREST") for k in ("orb", "area", "plain")] + [("free", "scen_free", {"MEMFS": "1"}, "ALL PASS", "SOME FAIL")]
 # default thrusters (x1.1): the nose has to come up early, or it never leaves its wheels (real flights 2026-12-25); weaker than remembered on a short runway: it stops at once
+J += [("attack" + r, "scen_link_attack", {"MEMFS": "1", "HOOK": "1", "PP": "link,radio", "REM": r}, "ALL PASS", "FAIL") for r in "10"]      # a stranger with a modem tries to take the plane over
+# an aircraft from the desktop program, 1.4 x its weight in thrust: flies off only with the nose up early (the same airliner did so for real, 2026-12-25). It was called too weak
+J += [("weakjet", "../../importer/ppimport/lua/pp_flight", {"MEMFS": "1", "SYNC": "1", "NO_THRFILE": "1", "ROUTER": "0", "RUD": "5", "PLANE": "tools/sim/plane_weakjet.lua", "SETUP": "importer/ppimport/lua/pp_setup.lua"}, ("ARRIVED", "run=1"), "NOSE STAYS DOWN")]      # (run: 1150 blocks, 2700 without the early nose)
 W = {"MEMFS": "1", "THRX": "1.1", "PP": "noseW=0.9", "GNDMU": "4", "Q": "0"}
 J += [("weakto", "scen_shortto", dict(W, LEN="1600"), "SHORTTO 1600: PASS", "lift at -"), ("weakto3", "scen_shortto", dict(W, LEN="1600", THRFILE="3"), "SHORTTO 1600: PASS", "lift at -"),
       ("weakrwy", "scen_shortto", dict(W, LEN="600", THRFILE="3"), ("SHORTTO 600: PASS", "ENGINES WEAKER, RUNWAY"), "SHORTTO 600: FAIL"), ("weakno", "scen_shortto", dict(W, LEN="600"), "T/O RWY SHORT", "FAIL")]

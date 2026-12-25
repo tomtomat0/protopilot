@@ -782,8 +782,8 @@ every takeoff and rescales itself: ENGINE THRUST IS x1.10 - ADJUSTED. It keeps t
   exact number follows the next time they run at full power.
 - **Weaker than before:** if it finds that out at the start of the roll and the runway is now too short, it stops at once:
   ENGINES WEAKER THAN BEFORE: RUNWAY 600 M, NEEDS 984.
-- **Weak engines:** a heavy plane may get no faster than 50 to 60 m/s on its wheels. The first plane then raises its nose
-  early, from about 28 m/s, so that the wings carry and the wheels drag less. With default thrusters it lifted off after about 700 m
+- **Weak engines:** a heavy plane may get no faster than 50 to 60 m/s on its wheels. The autopilot then raises the nose
+  early (the first plane from about 28 m/s), so that the wings carry and the wheels drag less. With default thrusters the first plane lifted off after about 700 m
   in the game; with thrusters three times as strong after 400 to 600 m.
 - The lever shows engine power: 15 of 15 is everything the engines have. Takeoff uses all of it.
 - Taxi by lever fades the thrust out towards 16 m/s, however far the lever is pushed.
@@ -892,7 +892,7 @@ Each add-on is a file of its own. If one has a problem, the plane flies on witho
 Aircraft with the same group code see each other and keep apart.
 
 1. Put an **ender modem** on the plane's computer. A normal wireless modem reaches only 64 blocks on the ground.
-2. MORE > ADD-ONS > RADIO LINK: tap NEW CODE, then type the same code into the other aircraft. A code of your own needs at least 6 letters or digits.
+2. MORE > ADD-ONS > RADIO LINK: tap NEW CODE, then type the same code into the other aircraft. A code of your own needs at least 8 letters or digits, and should not be a word or a name.
 3. **RADIO ON**: the list shows who is near, how far away, how much higher or lower, and what they are doing.
 4. **RULES ON**: your plane waits before the takeoff, circles or goes around while the runway is taken, and climbs, descends or turns away from others. Whatever you choose yourself counts.
    - Two planes that meet share the work, like TCAS on an airliner: the higher one climbs, the lower one descends, each about half of the way, until 40 m lie between them. They agree on it by radio, also when both fly at the same height. The screen says for example TRAFFIC PP-12: CLIMBING TO 240, and CLEAR OF TRAFFIC when it is over; then the plane goes back to its planned height.
@@ -904,7 +904,16 @@ Aircraft with the same group code see each other and keep apart.
 6. **REMOTE ALLOWED** (two taps): the tower and your pocket computer may send this plane somewhere. Off means only you decide. Whoever touches the controls always wins.
 7. AIRPORTS: SHARE MINE sends your runways to the others. Runways from others are only saved when you tap ADD.
 
-If a runway stays blocked, the plane circles until you decide something else or the fuel gets low. If the radio stops, the flight goes on as planned. Tried in the real game with two planes on two runways, twelve landings: one waited with its takeoff until the other had passed or landed, went around, circled while the runway was taken (even across a restart of its computer), and flew in when it was free. Give the group code only to friends: whoever knows it can see your aircraft.
+If a runway stays blocked, the plane circles until you decide something else or the fuel gets low. If the radio stops, the flight goes on as planned. Tried in the real game with two planes on two runways, twelve landings: one waited with its takeoff until the other had passed or landed, went around, circled while the runway was taken (even across a restart of its computer), and flew in when it was free.
+
+**Who can send it orders?** Only somebody who has the group code, and only while REMOTE ALLOWED is on.
+
+- The radio is off at first, and without a code nothing is sent. Every message is encrypted and signed with keys made from the code. The code itself is never sent.
+- Orders with another code, made-up ones, changed ones and recorded ones that are played again do nothing (all of these were tried in the simulator, on a plane and on a multicopter).
+- NEW CODE makes 12 letters and digits. A code you type needs at least 8: whoever records your messages can try out short ones at home. A shorter code from an older version goes on working; better make a new one.
+- Whoever has the code sees all aircraft of the group. Give it only to friends. NEW CODE locks the others out until they have the new one too.
+- The code lies in a file on each computer, and on the disk that a tower makes for the remote. Protect them (land claim), and do not leave the disk lying around.
+- A stranger with a modem can disturb the radio by sending a lot. Then your aircraft may not see each other, but they cannot be steered that way, and the flight goes on as planned.
 
 ### Airline mode: the plane flies a line by itself
 
@@ -958,7 +967,7 @@ With the mod **HUD Glasses CC**: put its HUD modem next to the computer, hold th
 A program for your PC. Its six steps: choose the aircraft, look at it, will it fly, tune, install, after flying.
 - **Windows:** double-click `Protopilot.exe`. Nothing else is needed. Windows may warn about an unknown program: *More info*, *Run anyway*.
 - **Linux:** unpack `Protopilot-linux.tar.gz`, double-click `Protopilot-linux`.
-- **Mac, or if you prefer to use your own Python:** unpack `Protopilot-3.5.7.zip` and double-click the start file.
+- **Mac, or if you prefer to use your own Python:** unpack `Protopilot-3.5.8.zip` and double-click the start file.
 - It opens in its own window. Closing the window ends the program.
 - It works for planes, helicopters, multicopters, VTOLs and airships.
 - The one-file versions bring all they need. The zip runs on Python 3.9 or newer; if Windows has none, its start file offers to install it: press Y. Its test flights borrow the Java of your Minecraft launcher and the Lua inside CC: Tweaked.
@@ -1072,7 +1081,7 @@ The commands are the same as for the planes: `zone GUNS 2000 -1500 900`, `zone B
 ### Radio for helicopters, multicopters, VTOLs and airships
 Put an ender modem on the computer in the aircraft. Tap PLANE, then RADIO LINK.
 
-- **NEW CODE** makes a group code. Type the same code into your other aircraft, the tower and the remote. Without a code nothing is sent.
+- **NEW CODE** makes a group code. Type the same code into your other aircraft, the tower and the remote. Without a code nothing is sent. Who can send orders, and who cannot: see *Radio link: other aircraft*.
 - Now everybody in the group sees each other on the map, and aircraft on autopilot keep apart by themselves. If a pad is taken, yours waits beside it. Four aircraft on three pads work well; eight get along, but it is tight and some wait long.
 - **REMOTE ALLOWED** (tap twice) lets the tower and the pocket remote send this aircraft. It is off until you want it. Whoever touches the controls always wins.
 - The first flight needs somebody on board, and you must have told it once how high the land is (TUNE).

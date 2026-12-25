@@ -6,9 +6,9 @@
 --   R:peers() -> { [id] = { id, name, kind, t = heard at (epoch seconds), dist = metres (nil: other dimension), last = { [type] = table }, at = { [type] = sent at, epoch s } } }
 --   R.on = false without a modem or a code; R.why says which. R:setup{ code =, name =, kind = } changes them. R:check() looks for the modem again (every few seconds while R.on is false)
 -- A packet: { v = 1, g = group (8 hex digits), n = nonce (28 hex digits, begins with the time), b = encrypted JSON, m = MAC (32 hex digits) } on channel 7447.
--- Order of the checks, cheapest first: form and size, group, age (10 s), nonce seen before, MAC, and only then it is decrypted and read as JSON. Nothing
+-- Order of the checks, cheapest first: form and size, group, age (10 s, and not from before this radio started: it does not know which of those it had), nonce seen before, MAC, and only then it is decrypted and read as JSON. Nothing
 -- received is ever run. Without a match it is dropped without a word (R.n counts them).
-local radio = { CH = 7447, MAX = 2048, AGE = 10, RATE = 80, MIN = 6 }      -- MIN: shortest code the pages accept: whoever listens can try out short ones at home
+local radio = { CH = 7447, MAX = 2048, AGE = 10, RATE = 80, MIN = 8 }      -- MIN: shortest code the pages accept: whoever listens can try out short ones at home (6 letters: minutes, 8: hours to days, 12: hopeless). A shorter one saved earlier goes on working
 local bit32 = assert(bit32, "pp_radio needs bit32")
 local bxor, band, rrot, rsh = bit32.bxor, bit32.band, bit32.rrotate, bit32.rshift
 local floor, byte, char, fmt, concat = math.floor, string.byte, string.char, string.format, table.concat
@@ -89,14 +89,14 @@ local function ms() return floor(os.epoch("utc")) end
 local function enc(t) return (textutils.serialiseJSON or textutils.serializeJSON)(t) end
 local function dec(s) return (textutils.unserialiseJSON or textutils.unserializeJSON)(s) end
 function radio.clean(c) return (tostring(c or ""):upper():gsub("[^A-Z0-9]", "")) end      -- a code: capital letters and digits, so that it is typed the same way everywhere
-function radio.newCode()      -- 8 letters and digits by chance, none that look alike (no 0 O 1 I)
+function radio.newCode()      -- 12 letters and digits by chance, none that look alike (no 0 O 1 I)
   local s = {}; for i = 1, 16 do s[i] = tostring(math.random()) end; s[17] = tostring({}) .. os.epoch("utc") .. "/" .. os.clock() .. "/" .. os.getComputerID()
   local h, A, o = feed(copy(H0), concat(s, " ")), "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", ""
-  for i = 1, 8 do local n = h[i] % 32 + 1; o = o .. A:sub(n, n) end; return o
+  for i = 1, 12 do local n = floor(h[(i - 1) % 8 + 1] / (i > 8 and 4096 or 1)) % 32 + 1; o = o .. A:sub(n, n) end; return o
 end
 local function word(s, n) s = tostring(s or ""):upper():gsub("[^A-Z0-9%-]", ""):sub(1, n); return s end
 function radio.new(o)
-  local r = setmetatable({ id = o.id or os.getComputerID(), own = o.modem, name = "?", kind = "plane", mods = {}, seen = {}, L = {}, c = 0, on = false,
+  local r = setmetatable({ id = o.id or os.getComputerID(), own = o.modem, name = "?", kind = "plane", mods = {}, seen = {}, L = {}, c = 0, on = false, t0 = ms(),
     n = { tx = 0, ok = 0, form = 0, group = 0, old = 0, again = 0, mac = 0, json = 0, busy = 0 } }, R)
   r:setup(o); return r
 end
@@ -138,7 +138,7 @@ function R:receive(ev)
     or #p.n ~= 28 or #p.m ~= 32 or #p.b < 2 or #p.b > radio.MAX or not p.n:find("^%x+$") then N.form = N.form + 1; return end
   if p.g ~= self.g then N.group = N.group + 1; return end
   local now = ms(); local at = tonumber(p.n:sub(1, 6), 16) * 16777216 + tonumber(p.n:sub(7, 12), 16)
-  if math.abs(now - at) > radio.AGE * 1000 then N.old = N.old + 1; return end
+  if math.abs(now - at) > radio.AGE * 1000 or at < self.t0 then N.old = N.old + 1; return end
   if self.seen[p.n] then N.again = N.again + 1; return end
   -- somebody floods the channel: no more than RATE of them are worked on each second
   if math.abs(now - (self.rt or 0)) >= 1000 then self.rt, self.rn = now, 0

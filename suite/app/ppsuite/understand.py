@@ -148,7 +148,7 @@ def quick(A):
         return {}, []
 
 
-AGAIN = [("no wings|too heavy for its wings|push it down more", "no wings that lift"), ("too heavy for its wings|needs a lot of speed", "Too little wing|heavy for its wings"), ("engines are too weak: rolling", "engines are too weak: they|engines have little to spare"), ("would sit on its tail", "falls on its tail"),
+AGAIN = [("no wings|too heavy for its wings|push it down more", "no wings that lift"), ("too heavy for its wings|needs a lot of speed", "Too little wing|heavy for its wings"), ("engines (are too weak|have little to spare|are only just strong enough): rolling", "engines are too weak: they|engines have little to spare"), ("would sit on its tail", "falls on its tail"),
          ("elevator is weak", "elevators lift the nose only|elevators cannot lift the nose|elevators are weak"), ("leans to the", "unevenly"), ("ailerons are weak", "ailerons are weak"), ("no engine", "no engine|cannot fly this aircraft|None of the"), (r"only \d+ wheel", r"only \d+ wheel")]
 
 
@@ -159,7 +159,7 @@ def both(A, F):
         F = [f for f in F if f["text"].startswith("It has no ") and "wings" not in f["text"]]
     if any("no wings that lift" in g["text"] for g in G):      # (without a lift-off speed nothing can be said about the engines)
         F = [f for f in F if "engines are too weak" not in f["text"]]
-    F = [f for f in F if not any(f["text"][:25] == g["text"][:25] for g in G)]
+    F = [f for f in F if not any(f["text"][:25] == g["text"][:25] for g in G) or "engines have little to spare" in f["text"]]
     for a, b in AGAIN:
         mine, theirs = [f for f in F if re.search(a, f["text"])], [g for g in G if re.search(b, g["text"]) and g["level"] != "info"]
         if mine and theirs:
@@ -167,7 +167,7 @@ def both(A, F):
                 F = [f for f in F if f not in mine]
             else:
                 G = [g for g in G if g not in theirs]
-                if any(g["level"] == "error" for g in theirs):
+                if any(g["level"] == "error" for g in theirs) and not any(re.search("only just strong enough|little to spare", f["text"]) for f in mine):      # (it has flown: then paper has nothing more to say)
                     F = [dict(f, level="error") if f in mine else f for f in F]
     return G + F
 

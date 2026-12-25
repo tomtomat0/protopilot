@@ -362,6 +362,12 @@ When two planes meet, one climbs and the other descends. Neither goes below what
 
 When you fly by hand it only warns you.
 
+**Can a stranger take over my plane?** Not without the group code. The radio is off until you turn it on, all messages are encrypted and signed, and the code itself is never sent. Somebody who has the code still cannot send your plane anywhere until you allow it with **REMOTE ALLOWED**, and whoever touches the controls on board always wins.
+
+- Use **NEW CODE**, not a word or a name. Give it only to friends.
+- Did the code get around? Tap **NEW CODE** again, and type it into your other aircraft.
+- Protect the aircraft itself, for example with a land claim. Whoever can open its computer can read the code, and could fly it anyway.
+
 ## 13. When something goes wrong
 
 Read the message row first. It says in plain words what is wrong.

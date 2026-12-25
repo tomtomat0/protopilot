@@ -26,14 +26,14 @@ local run = coroutine.create(function()
   chk("NEW CODE is offered", T.has("NEW CODE"))
   local function typ(s) if os.getenv("PAD") then T.mc().touch(3, 5); T.mc().dump() end; for ch in s:gmatch(".") do if os.getenv("HOOK") then T.mc().char(ch); T.mc().dump() else T.tap(ch) end end end
   T.tap("TYPE THE GROUP'S CODE"); if os.getenv("SHOTS") then T.shot("LINK, type a code") end
-  typ("AB12"); T.tap("SAVE"); chk("short code refused, with the reason", T.toast():find("AT LEAST 6") and lk.C.code == "", T.toast())
-  for _ = 1, 4 do if os.getenv("HOOK") then T.mc().key("CLR") else T.tap("DELETE") end end; typ("BLUE42"); if os.getenv("SHOTS") then T.shot("LINK, typed") end; T.tap("SAVE")
-  chk("own code saved, radio on", lk.C.code == "BLUE42" and lk.R.on, lk.C.code); wait(2)
-  chk("kept in the file", tostring(SIM.disk and SIM.disk["/link.txt"]):find("BLUE42") ~= nil)
-  local R = station("BLUE42", 50); local seen = hear(R); chk("position is sent", #seen > 0 and seen[1][1] == "pos" and seen[1][2].ph == "PARKED", #seen)
+  typ("AB12XY7"); T.tap("SAVE"); chk("short code refused, with the reason", T.toast():find("AT LEAST 8") and lk.C.code == "", T.toast())
+  for _ = 1, 7 do if os.getenv("HOOK") then T.mc().key("CLR") else T.tap("DELETE") end end; typ("BLUE42XY"); if os.getenv("SHOTS") then T.shot("LINK, typed") end; T.tap("SAVE")
+  local R = station("BLUE42XY", 50); chk("own code saved, radio on", lk.C.code == "BLUE42XY" and lk.R.on, lk.C.code); wait(6)
+  chk("kept in the file", tostring(SIM.disk and SIM.disk["/link.txt"]):find("BLUE42XY") ~= nil)
+  local seen = hear(R); chk("position is sent", #seen > 0 and seen[1][1] == "pos" and seen[1][2].ph == "PARKED", #seen)
   if seen[1] then local s = {}; for k in pairs(seen[1][2]) do s[#s + 1] = k end; table.sort(s); chk("runway by place", seen[1][2].on == true and math.abs(seen[1][2].rx or 9e9) < 1 and seen[1][2].rcrs == 0, table.concat(s, " ")) end
-  T.tap("CODE BLU.."); if os.getenv("SHOTS") then T.shot("LINK, the code") end; T.tap("NEW CODE"); chk("asks before a new code", lk.C.code == "BLUE42", T.toast()); T.tap("NEW CODE"); local code = lk.C.code
-  chk("new code: 8 characters, none alike", #code == 8 and not code:find("[01OI]"), code); if os.getenv("SHOTS") then T.shot("LINK, new code") end
+  T.tap("CODE BLU.."); if os.getenv("SHOTS") then T.shot("LINK, the code") end; T.tap("NEW CODE"); chk("asks before a new code", lk.C.code == "BLUE42XY", T.toast()); T.tap("NEW CODE"); local code = lk.C.code
+  chk("new code: 12 characters, none alike", #code == 12 and not code:find("[01OI]"), code); if os.getenv("SHOTS") then T.shot("LINK, new code") end
   chk("old group is not heard any more", order(R, "stop", {}).ok == nil); R = station(code, 50); T.tap("BACK")
   -- the others
   local A7 = station(code, 7); send(A7, "pos", { x = 3000, y = 180, z = -4000, vx = 0, vy = 0, vz = 90, hdg = 180, ph = "AIR", dest = "HOME/36", dtg = 9000, eta = 95, sp = 20, ln = 60, ap = true, ty = 180 }, 5000)

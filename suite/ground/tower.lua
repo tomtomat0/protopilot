@@ -366,8 +366,8 @@ end
 function T.askCode(V, first)
   openForm(V, { title = first and "PROTOPILOT TOWER. Type the group code (aircraft: page RADIO LINK):" or "The group code: the same on all aircraft, towers and remotes.", ok = first and "START" or "SAVE",
     info = first and "No code yet? Tap NEW CODE. Whoever has the code sees your aircraft and can send them orders, nobody else can." or "With another code this tower hears another group.", extra = { "NEW CODE", function() T.newCode(V) end }, cancel = not first and function() closeForm(V) end or nil,
-    list = { { key = "code", label = "GROUP CODE", value = first and "" or (V and V.own and T.st.code or ""), max = 12, check = function(s) return G.codeBad(radio, s) end }, first and { key = "name", label = "NAME", value = T.st.name or "TOWER", max = 10, hint = "ENTER = AS IT IS" } or nil },
-    done = function(v) local e = G.codeBad(radio, v.code); if e then return e, 1 end; T.st.code = radio.clean(v.code); if v.name and v.name ~= "" then T.st.name = v.name end; save(); T.start(); closeForm(V) end })
+    list = { { key = "code", label = "GROUP CODE", value = first and "" or (V and V.own and T.st.code or ""), max = 12, check = function(s) return G.codeBad(radio, s, T.st.code) end }, first and { key = "name", label = "NAME", value = T.st.name or "TOWER", max = 10, hint = "ENTER = AS IT IS" } or nil },
+    done = function(v) local e = G.codeBad(radio, v.code, T.st.code); if e then return e, 1 end; T.st.code = radio.clean(v.code); if v.name and v.name ~= "" then T.st.name = v.name end; save(); T.start(); closeForm(V) end })
 end
 function T.askName(V) openForm(V, { title = "The name of this tower, as the others see it", cancel = function() closeForm(V) end, list = { { key = "name", label = "NAME", value = T.st.name or "TOWER", max = 10 } },
   done = function(v) if v.name == "" then return "A NAME, PLEASE" end; T.st.name = v.name; save(); R:setup({ name = v.name }); closeForm(V) end }) end
@@ -500,7 +500,7 @@ function T.event(ev)
 end
 function T.run()
   T.start(); T.scan(); T.other = G.autostart("tower.lua")
-  if not T.st.code or G.codeBad(radio, T.st.code) then T.askCode(nil, true) end
+  if not T.st.code or G.codeBad(radio, T.st.code, T.st.code) then T.askCode(nil, true) end
   for _, V in ipairs(T.views) do T.fitText(V); T.draw(V) end; T.timer = os.startTimer(1)
   while true do T.event({ os.pullEvent() }) end
 end

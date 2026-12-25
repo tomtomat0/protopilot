@@ -246,8 +246,12 @@ local function physics(dt)
       qd = P.elEff * SIM.el * V * p - P.Ma * (alpha - P.alpha0) * V * p - P.noseW * math.max(wForce, 0) / P.mass - P.noseV * V - P.noseQ * SIM.q
       if SIM.th <= P.noseTh then qd = math.max(qd, 0) end      -- the nose wheel carries it
     elseif P.gndK2 then      -- the same from the aircraft's own geometry, see groundOf
-      local n = math.max(wForce, 0) / P.mass; local drag = math.min(P.gndDrag * V, P.gndMu * n)      -- what the main wheels carry, and their drag; both per unit of mass
-      qd = P.elEff * SIM.el * V * p - P.Ma * (alpha - P.alpha0) * V * p - P.qDamp * SIM.q - deg((P.mainAft - P.gndH * sin(rad(SIM.th))) * n + P.gndH * drag) / P.gndK2      -- (nose up brings the wheels forward under the middle)
+      local n = math.max(wForce, 0) / P.mass
+      -- every wheel drags for itself, as long as it touches, and it pulls at its mount, not at the ground (WheelMountBlockEntity 1.3.3): gndArm = how far the mounts of the main wheels are under
+      -- the middle, gndMain = the share of the main wheels. The nose wheel comes off within about a degree. As in the real takeoffs with weak engines of 2026-12-25 (0.30 a second nose down, 0.27 nose up)
+      local off = P.tailWheel and P.thHi - SIM.th or SIM.th - P.thLo; local drag = math.min(P.gndDrag * (1 - (1 - (P.gndMain or 1)) * clamp(off, 0, 1)) * V, P.gndMu * n)      -- what the main wheels carry, and the drag; both per unit of mass
+      local arm = P.gndArm or P.gndH
+      qd = P.elEff * SIM.el * V * p - P.Ma * (alpha - P.alpha0) * V * p - P.qDamp * SIM.q - deg((P.mainAft - arm * sin(rad(SIM.th))) * n + arm * drag) / P.gndK2 + (P.gndArm and SPEC and SPEC.pp and (SPEC.pp.thrQ or 0) * thr or 0)      -- (nose up brings the wheels forward under the middle)
       if SIM.th <= P.thLo - (SIM.sag or 0) and not P.tailWheel then qd = math.max(qd, 0) elseif SIM.th >= P.thHi and P.tailWheel then qd = math.min(qd, 0) end      -- the nose or tail wheel carries it
       SIM.wheelN, SIM.wheelDrag = n, drag
     end
@@ -282,6 +286,12 @@ local function physics(dt)
   SIM.psi = (SIM.psi + (SIM.q * sin(ph) + SIM.r * cos(ph)) / cos(th) * dt) % 360
   -- TURNK=0.88: it turns that much of what the bank should give (measured on the real plane in a curved final, 2026-12-24: 2.57 deg/s at 83 m/s and 21 degrees)
   if TURNK and not SIM.onGround then local f = (TURNK - 1) * P.mass * P.g * math.tan(clamp(ph, -1, 1)); Fx, Fz = Fx + f * cos(rad(SIM.psi)), Fz + f * sin(rad(SIM.psi)); SIM.psi = SIM.psi + (TURNK - 1) * SIM.r * dt end
+  -- with the nose up the dampers of the wheels push it up as long as they touch: they work along the aircraft's own axis, so rolling fast with the nose up looks to them like sinking
+  -- (10 x strength for each m/s, the drag is 1.5 x strength). That is how weak engines get off the ground: the real plane hopped off at 58 m/s, its wings alone carry it from about 63 on
+  if P.gndMain and P.gndK2 and SIM.onGround and not P.tailWheel then
+    SIM.damp = P.gndMain * P.gndDrag / 0.15 * math.max(V * sin(rad(SIM.th)) - SIM.vy, 0)
+    if SIM.damp > (SIM.wheelN or P.g) or SIM.hop then Fy = Fy + SIM.damp * P.mass end
+  else SIM.damp = 0 end
   -- translation
   SIM.vx = SIM.vx + Fx / P.mass * dt; SIM.vy = SIM.vy + Fy / P.mass * dt; SIM.vz = SIM.vz + Fz / P.mass * dt
   -- ground
@@ -291,7 +301,8 @@ local function physics(dt)
   if P.gndK2 then
     -- turning about the main wheels moves the middle, and the springs of the wheels come out (0.8 m) while the last fifth of the weight leaves them
     local n = SIM.onGround and (SIM.wheelN or P.g) or 0
-    local x, x0 = 0.8 * clamp(1 - n / (0.18 * P.g), 0, 1), SIM.susp or 0; SIM.susp = x0 + (x - x0) * clamp(dt / (x > x0 and 0.3 or 1), 0, 1)
+    local x, x0 = 0.8 * clamp(1 - n / (0.18 * P.g), 0, 1), SIM.susp or 0; if P.gndMain and not P.tailWheel then x = P.g / (400 * P.gndMain * P.gndDrag / 1.5) * clamp(1 - math.max(n - SIM.damp, 0) / P.g, 0, 1) end
+     SIM.susp = x0 + (x - x0) * clamp(dt / (x > x0 and 0.3 or 1), 0, 1)
     gh = gh + P.mainAft * (sin(rad(clamp(SIM.th, P.thLo, P.thHi))) - sin(rad(P.tailWheel and P.thHi or P.thLo))) + SIM.susp
   end
   local ghRate = (gh - (SIM.ghPrev or gh)) / dt; SIM.ghPrev = gh; SIM.gh = gh0
@@ -320,7 +331,7 @@ local function physics(dt)
       SIM.events[#SIM.events + 1] = string.format("t=%.1f TOUCHDOWN vs=%.2f pitch=%.1f roll=%.1f V=%.1f", SIM.t, -sink, SIM.th, SIM.ph, V)
       if sink > 4 or SIM.th < -2 or abs(SIM.ph) > 12 then SIM.crashed = true; SIM.events[#SIM.events + 1] = "CRASH" .. ((sink > 4 and gh0 > 0) and " INTO TERRAIN" or "") end
     end
-    SIM.onGround = true
+    SIM.onGround, SIM.hop = true, false
     SIM.y = P.gearY + gh; SIM.vy = math.max(SIM.vy, ghRate)
     local th0 = (P.thLo or P.noseTh or 0.5) - (SIM.sag or 0)
     if P.tailWheel then      -- it stands on its tail wheel; the nose touching the ground at speed is the end
@@ -328,19 +339,27 @@ local function physics(dt)
       if SIM.th <= th0 and not SIM.crashed and SIM.V and SIM.V > 5 then SIM.crashed = true; SIM.events[#SIM.events + 1] = string.format("t=%.1f CRASH: NOSE OVER at %.0f m/s", SIM.t, SIM.V) end
     end
     if SIM.th < th0 then SIM.th = th0; SIM.q = math.max(SIM.q, 0) end
-    if SIM.th > P.tailStrike then SIM.th = P.tailStrike; SIM.q = math.min(SIM.q, 0); SIM.events[#SIM.events + 1] = string.format("t=%.1f TAILSTRIKE", SIM.t) end
+    local ts = P.tailStrike + (P.gndMain and SPEC and deg(((SIM.susp or 0) + math.max(SIM.y - P.gearY - gh, 0)) / math.max(SPEC.size.tail - P.mainAft, 3)) or 0)      -- (the springs come out: more room under the tail)
+    if SIM.th > ts then SIM.th = ts; SIM.q = math.min(SIM.q, 0); SIM.events[#SIM.events + 1] = string.format("t=%.1f TAILSTRIKE", SIM.t) end
     -- wheels: velocity follows heading, rolling friction + brakes
     local gs = sqrt(SIM.vx ^ 2 + SIM.vz ^ 2)
     -- calibrated to real rollouts: drag and brakes both scale with speed (82 -> 0 m/s in ~6 s, 172 m)
     -- rolling drag re-measured on the rebuilt plane 2026-12-21 (no brakes: 40 -> 1 m/s in 11.5 s, 139 m = 0.29/s);
     -- GNDDRAG=0.05 gives the old plane back
-    local dec = (0.3 + math.min((P.gndDrag or tonumber(os.getenv("GNDDRAG")) or 0.29) * gs, os.getenv("GNDMU") and tonumber(os.getenv("GNDMU")) * (SIM.nW or 11) or 1e9) + SIM.brake * 0.6 * gs) * dt
+    local dec = ((P.gndMain and 0.3 * clamp(1 - gs / 5, 0, 1) or 0.3) + math.min(P.gndMain and SIM.wheelDrag or (P.gndDrag or tonumber(os.getenv("GNDDRAG")) or 0.29) * gs, os.getenv("GNDMU") and tonumber(os.getenv("GNDMU")) * (SIM.nW or 11) or 1e9) + SIM.brake * 0.6 * gs) * dt
     gs = math.max(0, gs - dec)
     local hx, hz = sin(rad(SIM.psi)), -cos(rad(SIM.psi))
     if SIM.prop[1] and SIM.vx * hx + SIM.vz * hz < 0 then gs = -gs end      -- (a propeller that turns the other way round pushes it backwards)
     SIM.vx, SIM.vz = hx * gs, hz * gs
   else
     if SIM.y > P.gearY + gh + 0.3 then SIM.onGround = false end
+    -- taking off, the wheels go on touching for 0.36 m after their springs have come out, and hold it like a cushion: the real plane stays there for two seconds
+    if P.gndMain and not P.tailWheel then
+      if SIM.y > P.gearY + gh + 3 then SIM.flew = true end
+      if not SIM.flew then SIM.onGround = SIM.y <= P.gearY + gh + 0.36 end
+      SIM.hop = SIM.onGround and SIM.y > P.gearY + gh + 0.02
+    end
+    if SIM.onGround and P.gndMain and SIM.wheelDrag then local k = math.max(0, 1 - SIM.wheelDrag * dt / math.max(sqrt(SIM.vx ^ 2 + SIM.vz ^ 2), 1)); SIM.vx, SIM.vz = SIM.vx * k, SIM.vz * k end      -- (the springs are out, but the wheels still touch)
   end
   SIM.x = SIM.x + SIM.vx * dt; SIM.y = SIM.y + SIM.vy * dt; SIM.z = SIM.z + SIM.vz * dt
   SIM.V, SIM.alpha, SIM.press = V, alpha, p

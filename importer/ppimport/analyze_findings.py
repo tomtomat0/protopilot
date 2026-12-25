@@ -208,7 +208,13 @@ def findings(A, d):
         if drive and T > 0:
             hold = M * (aero.UDRAG + d["drag"]) * V + 0.97 * air["drag"] * V
             A["aero"]["thrustNeeded"], a = round(hold, 1), T / M
-            if T < hold:
+            main = sum(w["drag"] for w in A["wheels"] if w.get("main")) / M      # nose up: only the main wheels brake, their dampers push it up, and the wings carry (measured on a real aircraft)
+            up, top = math.sin(math.radians(reach)), T / (M * (aero.UDRAG + main) + 0.97 * air["drag"])
+            hop = not d["tail"] and not d["pdrive"] and main > 0 and (0.97 * (air["liftA"] + air["liftB"] * up) + M * main / 0.15 * up) * top + T * up > 1.1 * W and T / (M * aero.UDRAG + 0.97 * air["drag"]) > 1.15 * V
+            if T < 1.3 * hold and hop:
+                say("warn", "The engines have little to spare: rolling with the nose down it gets no faster than about %.0f m/s. The autopilot raises the nose early, so that the wings carry and the wheels brake less, and flies off like that. The take-off gets long." % (T / (hold / V)),
+                    "Use a long runway for the first flight. A third more thrust would make the take-offs much shorter.")
+            elif T < hold:
                 say("error", "The engines are too weak: they push with %.0f kN, but at the lift-off speed of %.0f m/s the wheels and the air already hold back %.0f kN." % (T, V, hold),
                     "It needs about %.1f times the thrust, more wing, %sor less weight." % (1.3 * hold / max(T, 1.0), "softer wheels (their suspension strength also brakes) " if d["drag"] > 0.25 else ""))
             elif T < 1.3 * hold:

@@ -35,8 +35,8 @@ SPEC.deflect = function()
   -- flaps carry or push down as well: the wings as a whole give that much more or less (P is read again in every step)
   if dL ~= 0 or pq ~= 0 then local k = math.max(K0 + dL / 0.475, 0.02 * K0); P.K0 = k; P.liftS = LS * K0 / k; pq = dL end
   local th = 0; for i = 1, #SPEC.engines do th = th + SIM.engLv(i) / 15 * pp.engT[i] end
-  -- (engines below it: on the wheels the recorded takeoffs of the owner's plane show nothing of the lift of the nose they should give, so it is left out there)
-  if pp.thrQ ~= 0 and (not SIM.onGround or pp.thrQ < 0 and SIM.th > (P.thLo or 0.5)) then SIM.q = SIM.q + pp.thrQ * th * dt end      -- engines above or below the centre of mass turn the nose
+  -- (engines below it: with P.gndArm the harness counts them on the wheels itself, together with the drag of the wheels. A model without it (the owner's first plane) was fitted to its recorded takeoffs as a whole, so it is left out there)
+  if pp.thrQ ~= 0 and (not SIM.onGround or not P.gndArm and pp.thrQ < 0 and SIM.th > (P.thLo or 0.5)) then SIM.q = SIM.q + pp.thrQ * th * dt end      -- engines above or below the centre of mass turn the nose
   if pp.rollQ ~= 0 and not SIM.onGround then SIM.p = SIM.p + pp.rollQ * vp * dt end
   -- (whoever looks here from outside a simulated flight gets a number, never a division by nothing)
   return { pitch = c.pitch / math.max(P.elEff, 1e-6), roll = c.roll / math.max(P.ailEff, 1e-6), yaw = (c.yaw + (pp.nb and pp.nb - 0.25 / 80 / X or 0) * math.max(-30, math.min(30, SIM.beta or 0))) * 80 * X / RUD }

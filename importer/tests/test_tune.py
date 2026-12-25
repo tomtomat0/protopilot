@@ -205,6 +205,13 @@ class Advice(unittest.TestCase):
         F, todo, _ = self.look(small(thrust=900))
         self.assertGreater(todo["thrust"], 1.2)
 
+    def test_weak_but_flies(self):      # it lifts the nose early and flies off like that: no error, but said
+        F, todo, _ = self.look(small(thrust=2500))
+        self.assertEqual([l for l, t, f in F if "engines" in t], ["warn"], F)
+        self.assertTrue(any("little to spare" in t for l, t, f in F), F)
+        F, _, _ = self.look(small(thrust=1500))
+        self.assertTrue(any(l == "error" and "too weak" in t for l, t, f in F), F)
+
     def test_said_twice(self):
         out = tune.without([{"level": "error", "text": "It has no elevator (x), so", "fix": "a"}, {"level": "warn", "text": "other", "fix": None}], [{"text": "Nothing moves the nose up and down (no elevator)."}])
         self.assertEqual([f["text"] for f in out], ["other"])

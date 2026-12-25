@@ -161,9 +161,9 @@ local function close() P.form = nil end
 function P.start() if R then R:close() end; R = radio.new({ code = P.st.code or "", name = P.st.name or "REMOTE", kind = "remote" }); P.R = R end
 function P.askCode(first)
   P.form = G.form({ title = first and "PROTOPILOT REMOTE. Type the group code that the aircraft shows on its page RADIO LINK:" or "The group code, as on your aircraft:", ok = first and "START" or "SAVE", cancel = not first and close or nil,
-    list = { { key = "code", label = "GROUP CODE", max = 12, check = function(s) return G.codeBad(radio, s) end }, first and { key = "name", label = "YOUR NAME", value = P.st.name or "REMOTE", max = 10 } or nil },
+    list = { { key = "code", label = "GROUP CODE", max = 12, check = function(s) return G.codeBad(radio, s, P.st.code) end }, first and { key = "name", label = "YOUR NAME", value = P.st.name or "REMOTE", max = 10 } or nil },
     info = first and "Easier: the tower can set this up for you. SETUP, POCKET REMOTE." or nil,
-    done = function(v) local e = G.codeBad(radio, v.code); if e then return e, 1 end; P.st.code = radio.clean(v.code); if v.name and v.name ~= "" then P.st.name = v.name end; save(); P.start(); close(); go(nil) end })
+    done = function(v) local e = G.codeBad(radio, v.code, P.st.code); if e then return e, 1 end; P.st.code = radio.clean(v.code); if v.name and v.name ~= "" then P.st.name = v.name end; save(); P.start(); close(); go(nil) end })
 end
 function P.askName() P.form = G.form({ title = "Your name, as the others see it", cancel = close, list = { { key = "name", label = "NAME", value = P.st.name or "REMOTE", max = 10 } }, done = function(v) if v.name == "" then return "A NAME, PLEASE" end; P.st.name = v.name; save(); R:setup({ name = v.name }); close() end }) end
 function P.askPlace() local function nr(s) if not tonumber(s) then return "A NUMBER, PLEASE" end end
@@ -195,7 +195,7 @@ function P.event(ev)
   elseif e == "term_resize" then P.draw() end
 end
 function P.run()
-  G.palette(term, true); pcall(term.setCursorBlink, false); P.start(); P.other = G.autostart("remote.lua"); if G.codeBad(radio, P.st.code) then P.askCode(true) end
+  G.palette(term, true); pcall(term.setCursorBlink, false); P.start(); P.other = G.autostart("remote.lua"); if G.codeBad(radio, P.st.code, P.st.code) then P.askCode(true) end
   P.draw(); P.timer = os.startTimer(1); while true do P.event({ os.pullEvent() }) end
 end
 function P.locate()      -- asks the GPS now and then; without one it asks less often

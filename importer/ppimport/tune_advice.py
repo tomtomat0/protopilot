@@ -212,6 +212,18 @@ def ail_for(m, V):
     return n
 
 
+def hops(m):
+    """Weak engines, nose wheel: does it fly off once the nose is up? Then the wings carry more, the nose wheel does not brake any more, and the dampers of the main
+    wheels push it up (WheelMountBlockEntity: 10 x strength for each m/s across the wheel, the drag is 1.5 x). The real airliner with 1.4 times its weight in thrust: off at 58 m/s"""
+    P, T = m["P"], sum(e["T"] for e in m["engines"])
+    if m["tail"] or propellers(m) or not P.get("gndMain") or rot_speed(m) > 0.97 * ground_top(m):
+        return False
+    s, wh, W = math.sin(math.radians(min(max(P["tailStrike"] - 0.5, 0.5), 8.0))), P["gndMain"] * P["gndDrag"], m["mass"] * grav(m)
+    air = dens(m) * (0.0689 * P["N"] + P["dragK"])
+    V = T / (wh * m["mass"] + air)
+    return (dens(m) * P["K0"] * (ta.L0 + P.get("liftS", 0.75) * s) + m["mass"] * wh / 0.15 * s) * V + T * s > 1.1 * W and T / air > 1.15 * level_speed(m, 6.0)
+
+
 def weak_propellers(m, k, V, find, todo):
     """Is there enough push left at flying speed? It has to roll faster than it lifts off, and to climb about 3 degrees."""
     def ok(q):
@@ -318,7 +330,11 @@ def look(m, find):
         weak_propellers(m, k, Vt, find, todo)
     elif vg < 1.2 * min(Vt, 95 if todo and todo[0][0] == "wings" else Vt):
         f = 1.35 * Vt / vg
-        find("error", "The engines are too weak: rolling with full power it gets no faster than about %d m/s. It lifts off at %d and needs a fifth more than that on the ground." % (vg, Vt), "It needs %.1f times the thrust%s." % (f, ", that is about %s" % n_(len(m["engines"]) * (f - 1), "more engine") if f < 6 else ""))
+        if hops(m):
+            find("warn", "The engines have little to spare: rolling with the nose down it gets no faster than about %d m/s. The autopilot raises the nose early, so that the wings carry and the wheels brake less, and flies off like that. The takeoff gets long." % vg,
+                 "Use a long runway for the first flight. A third more thrust would make the takeoffs much shorter.")
+        else:
+            find("error", "The engines are too weak: rolling with full power it gets no faster than about %d m/s. It lifts off at %d and needs a fifth more than that on the ground." % (vg, Vt), "It needs %.1f times the thrust%s." % (f, ", that is about %s" % n_(len(m["engines"]) * (f - 1), "more engine") if f < 6 else ""))
         todo.append(("thrust", f))
     # balance
     if P["Ma"] < 0.02 * P["elEff"] and pit:

@@ -45,14 +45,17 @@ def build(mass, I, fixed, flaps, engines, wheels, profile, size, fwd, q, router)
     dp = (profile.get("distPark") or {}).get("tail")
     if dp is not None and size["tail"] + mf > 1:
         strike = math.degrees(math.atan(max(dp, 0.1) / (size["tail"] + mf))) + (profile.get("parkPitch") or 0)
-    drag = 0.0
+    drag = main = 0.0
     for w in wheels:      # WheelMountBlockEntity: rolling drag 0.075 x grip x 20 x (suspension strength, or the mass that rests there if that is less)
         nm = 1 / (1 / mass + w["f"] ** 2 / I["pitch"] + w["r"] ** 2 / I["roll"])
-        drag += 0.075 * 20 * min(nm, w.get("strength") or 10.0) / mass
+        d = 0.075 * 20 * min(nm, w.get("strength") or 10.0) / mass
+        drag, main = drag + d, main + (d if w.get("main") else 0.0)
     rpm = [q["rpm"] for q in B if q.get("rpm")]
     P = {"g": G, "N": max(b["kd"] / 0.0689, 1.0), "K0": K0, "liftS": slope / K0, "pExp": 1, "dragK": ta.UDRAG * mass / 0.9 + b["drag"], "Ma": Ma, "alpha0": b["c0"] / Ma,
          "qDamp": b["qDamp"], "pDamp": b["pDamp"], "elEff": max(sum(abs(q["dq"]) for q in B if "pitch" in q["axes"]), 1e-6), "ailEff": max(sum(abs(q["dp"]) for q in B if "roll" in q["axes"]), 1e-6),
          "actTau": max([0.25] + [q["deg"] / (6.0 * abs(q["rpm"])) for q in B if q.get("rpm")]), "gearY": 63 + gear, "tailStrike": max(strike, 0.6), "gndDrag": max(min(drag, 1.5), 0.03)}
+    if main > 0 and all(w.get("u") is not None for w in mains):      # each wheel drags only while it touches, and pulls at its mount, not at the ground
+        P["gndMain"], P["gndArm"] = main / drag, max(-sum(w["u"] for w in mains) / len(mains), 0.3)
     return {"mass": mass, "I": I, "fwd": fwd, "q": q, "routerFRU": list(router), "P": P, "B": B, "engines": engines, "wheels": wheels, "size": size, "profile": profile, "tail": tail,
             "thrQ": -math.degrees(sum(e["T"] * e["u"] for e in engines) / I["pitch"]), "rollQ": b["roll0"], "nb": b["nb"], "aero": b, "mainF": mf, "rpm": rpm}
 
@@ -353,8 +356,8 @@ def rot_speed(m, aft=None, control=1.0):
     while V < top:
         vp = V * dens(m)
         n = max(grav(m) - vp * P["K0"] * (ta.L0 + P.get("liftS", 0.75) * math.sin(math.radians(a0))) / m["mass"], 0)
-        up = (P["elEff"] * control - P["Ma"] * (a0 - P["alpha0"])) * vp + min(m["thrQ"], 0)
-        if up < math.degrees(aft * n + h * min(P["gndDrag"] * V, 5.5 * n)) / k2 + 0.3:
+        up = (P["elEff"] * control - P["Ma"] * (a0 - P["alpha0"])) * vp + (m["thrQ"] if "gndArm" in P else min(m["thrQ"], 0))
+        if up < math.degrees(aft * n + P.get("gndArm", h) * min(P["gndDrag"] * V, 5.5 * n)) / k2 + 0.3:
             last = V
         V += 1
     return last + 1 if last < top - 1 else 400.0

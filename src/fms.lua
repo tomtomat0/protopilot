@@ -5914,8 +5914,9 @@ local function control()
     -- weak engines (default thrusters, 2026-12-25): on its wheels this aircraft gets no faster than 50 to 57 m/s and never reaches the speed to rotate. As on a soft field the
     -- elevator then comes early: with the nose up the wings carry, the wheels drag less, and it flies off at about 60
     -- (weak engines known from before: the elevator goes up while it is still slow. Begun at 43 m/s the nose came up 100 m later; real flight 2026-12-25)
-    if not CFG.profile and S.onGround and not M.lineUp and not M.soft and S.V > 28 and FR.thrKnown and CFG.thrScale < 1.6 then M.rotate, M.soft, M.noseUp, M.softP = true, true, true, S.pitch end
-    if not CFG.profile and S.onGround and not M.lineUp and not M.soft and S.V > 38 then
+    -- (any other aircraft on a nose wheel: the same, in shares of its own takeoff speed, and early once it has flown off like that with this thrust)
+    if S.onGround and not M.lineUp and not M.soft and FR.softNow() then M.rotate, M.soft, M.noseUp, M.softP = true, true, true, S.pitch end
+    if (not CFG.profile or not FR.tw and not FR.prop) and S.onGround and not M.lineUp and not M.soft and S.V > (CFG.profile and 0.55 * CFG.V2 * FR.vk() or 38) then
       local A = FR.sft
       if not A or A.id ~= M.toT then FR.sft = { id = M.toT, v = S.V, t = S.clk }
       elseif S.clk - A.t >= 1 then
@@ -6014,6 +6015,7 @@ local function control()
     end
     -- (weak engines: it hops off at 58 m/s, in the wake of the ground. The climb let the nose down there from 5.7 to 1.6 degrees and it sank back to the runway;
     -- real flight 2026-12-25. The nose stays where it is until there is speed to climb with)
+    if M.soft and CFG.profile and S.ra > 0.5 and (type(LPERF.soft) ~= "number" or abs(LPERF.soft / CFG.thrScale - 1) > 0.02) then LPERF.soft = CFG.thrScale; saveT("/lperf.txt", LPERF) end
     if M.soft and S.V < CFG.V2 * FR.vk() and S.ra < 6 then return end
     if S.ra > 3 or (S.ra > 1.5 and S.vs > 0.4) then
       if FR.first then
@@ -6706,6 +6708,11 @@ end
 -- ===== is every engine pushing? =====
 FR.dead, FR.deadN, FR.eng = {}, 0, {}
 -- engine lost on the takeoff roll: stop if the runway is long enough for it, otherwise fly (V1 on an airliner)
+-- weak engines known from an earlier takeoff: raise the nose early this time?
+function FR.softNow()
+  if not CFG.profile then return S.V > 28 and FR.thrKnown and CFG.thrScale < 1.6 end
+  return not FR.tw and not FR.prop and not FR.first and type(LPERF.soft) == "number" and abs(LPERF.soft / CFG.thrScale - 1) < 0.1 and S.V > 0.45 * CFG.V2 * FR.vk()
+end
 function FR.canStop()
   if FR.capOn then return true end      -- off-centre thrust the rudder cannot hold once the wheels are off the ground: never fly away with it
   if rwyDep and rwyDep.len then

@@ -326,7 +326,7 @@ local function big(t, s, x, y)      -- letters of 5 by 5, to be read from afar
   for i = 1, #s do local n = ("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"):find(s:sub(i, i), 1, true); local c = i <= 4 and colors.white or colors.cyan
     for r = 1, 5 do local v = tonumber(FONT:sub(n * 5 - 5 + r, n * 5 - 5 + r), 32); for k = 0, 4 do if floor(v / 2 ^ (4 - k)) % 2 == 1 then tx(t, x + (i - 1) * 6 + k, y + r - 1, " ", c, c) end end end end
 end
-local function typeCode() U.ask("GROUP CODE (6 TO 12 LETTERS AND DIGITS)", { { label = "CODE", kind = "name", max = 12 } }, function(v) local e = H.link.setCode(v[1]); toast(e or "GROUP CODE SAVED", e ~= nil) end) end
+local function typeCode() U.ask("GROUP CODE (8 TO 12 LETTERS AND DIGITS)", { { label = "CODE", kind = "name", max = 12 } }, function(v) local e = H.link.setCode(v[1]); toast(e or "GROUP CODE SAVED", e ~= nil) end) end
 local function newCode() H.link.newCode(); U.scr = "code"; toast("TYPE THIS CODE INTO ALL THE OTHERS") end
 function SC.link(t)
   local L = H.link; if not L then U.scr = nil; return end; local C = L.C

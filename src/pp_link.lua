@@ -472,7 +472,7 @@ function m.note(s) s = tostring(s); lastMsg = s; if cap then cap[#cap + 1] = s e
 -- Any command that did not come from this file: the pilot (or another add-on) decides. What was being done because of the traffic ends
 local STEER = { ap = 1, man = 1, lnav = 1, vnav = 1, dir = 1, reroute = 1, hold = 1, level = 1, divert = 1, auto = 1, ga = 1, crz = 1 }
 local function setCode(c)
-  c = radio and radio.clean(c) or ""; if #c < (radio and radio.MIN or 6) then return "AT LEAST 6 LETTERS OR DIGITS: A SHORT CODE CAN BE GUESSED" end
+  c = radio and radio.clean(c) or ""; if #c < (radio and radio.MIN or 8) then return "AT LEAST 8 LETTERS OR DIGITS: A SHORT CODE CAN BE GUESSED" end
   C.code = c; C.on = true; for k in pairs(T) do T[k] = nil end; tune(); save(); return "GROUP CODE SAVED. RADIO " .. (R.on and "ON" or "OFF: " .. tostring(R.why)) end
 function m.cmd(c, a, line)
   if c == "link" then local s, v = (a[2] or ""):lower(), a[3]; local on = v ~= "off"
@@ -538,8 +538,8 @@ function PG.main(t, k)
 end
 function PG.code(t, k)
   k.tx(t, 2, 4, "Type it into the others:", colors.lightGray, colors.black); local c = C.code
-  if #c <= 8 then big(t, k, c:sub(1, 4), 2, 5); big(t, k, c:sub(5), 2, 11) else k.tx(t, 2, 8, c, colors.white) end
-  k.tx(t, 2, 10, c:sub(1, 4) .. " " .. c:sub(5), colors.yellow, colors.black)
+  if #c <= 8 then big(t, k, c:sub(1, 4), 2, 5); big(t, k, c:sub(5), 2, 11) else k.tx(t, 2, 6, "(without the gaps)", colors.lightGray, colors.black) end
+  k.tx(t, 2, #c <= 8 and 10 or 8, (c:gsub("....", "%0 ")), colors.yellow, colors.black)
   k.bottom(t, { { "BACK", colors.gray, nil, go() }, { "NEW CODE", colors.green, nil, function() if not k.arm("nc") then return "THE OLD CODE STOPS WORKING HERE. TAP AGAIN" end; setCode(radio.newCode()); return "TYPE IT INTO ALL THE OTHERS TOO" end }, { "TYPE ONE", colors.blue, nil, go("type") } })
 end
 local function entry(t, k, mx, done, hint)      -- letters and digits: the usual keys if this version offers them (EZ.extF), else keys of its own
@@ -553,7 +553,7 @@ local function entry(t, k, mx, done, hint)      -- letters and digits: the usual
   end
   k.bottom(t, { { "BACK", colors.gray, nil, go() }, { "SAVE", colors.green, nil, function() local e, ok = done(f.name); if ok then go()() end; return e end } })
 end
-PG["type"] = function(t, k) entry(t, k, 12, function(s) local e = setCode(s); return e, e:find("^GROUP") ~= nil end, "6 or more letters/digits") end
+PG["type"] = function(t, k) entry(t, k, 12, function(s) local e = setCode(s); return e, e:find("^GROUP") ~= nil end, "8 or more letters/digits") end
 function PG.name(t, k) entry(t, k, 8, function(s) C.name = word(s, 8); tune(); save(); return "THE OTHERS SEE " .. myName(), true end, "How the others see you") end
 function PG.apt(t, k)
   for i = #O, 1, -1 do if known(O[i]) then table.remove(O, i) end end
