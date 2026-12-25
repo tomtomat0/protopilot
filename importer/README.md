@@ -8,7 +8,7 @@ Your worlds and the game are only read, never changed.
 
 - **Python 3.9 or newer** (free, <https://www.python.org/downloads/>). On Windows the start file offers to install it. Nothing else has to be installed.
 - Nothing for the simulated test flights: they borrow the Java of your Minecraft launcher and the Lua inside CC: Tweaked. A Lua 5.4 of your own (free) is used first; it is about three times as fast.
-- In the game: Create Aeronautics, CC: Tweaked and CC: Relative Routing.
+- In the game: Create Aeronautics, CC: Tweaked, CC: Relative Routing and CC: Sable.
 
 ## Start
 

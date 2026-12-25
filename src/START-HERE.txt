@@ -1,7 +1,10 @@
-PROTOPILOT - an autopilot for your own plane (Create Aeronautics + CC: Tweaked + CC: Relative Routing)
+PROTOPILOT - an autopilot for your own plane
+
+MODS (on the server and on your PC)
+ Create Aeronautics, CC: Tweaked, CC: Relative Routing (it brings the two routers) and CC: Sable (height and position)
 
 BUILD
- 1. A golden (advanced) computer on the plane. Next to it, touching it: a PERIPHERAL ROUTER and a REDSTONE ROUTER,
+ 1. A golden (advanced) computer anywhere on the plane. Next to it, touching it: a PERIPHERAL ROUTER and a REDSTONE ROUTER,
     both facing the same way.
  2. Engines (thrusters), at least three wheels, and flaps on flap bearings that turn: at the tail for up and down,
     one on each wing for leaning, and a rudder if you like.

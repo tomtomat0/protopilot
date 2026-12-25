@@ -1,6 +1,6 @@
 # Protopilot
 
-An autopilot for your own aircraft in Minecraft with Create Aeronautics, CC: Tweaked and CC: Relative Routing. For planes, helicopters, multicopters, VTOLs and airships of any size.
+An autopilot for your own aircraft in Minecraft with Create Aeronautics. For planes, helicopters, multicopters, VTOLs and airships of any size.
 
 ![The desktop program: an aircraft, and a flight played back](docs/program.jpg)
 
@@ -8,6 +8,15 @@ An autopilot for your own aircraft in Minecraft with Create Aeronautics, CC: Twe
 - **No destination needed:** fly to any place, circle it or sweep an area in lanes, and choose the runway later.
 - **Easy screen or full MCDU**, with a map you can drag, runways with their own glideslope and speeds, no-fly zones, and real terrain.
 - **A desktop program sets it up:** it reads your aircraft from the world or a schematic, says whether it can fly, test-flies it in a simulator, tunes the autopilot and puts it on the computer. Later it plays your flights back and says what to improve.
+
+## Requirements
+| | |
+|---|---|
+| **Game** | Minecraft 1.21.1 with NeoForge |
+| **Mods, on the server and on your PC** | [Create Aeronautics](https://modrinth.com/mod/create-aeronautics) (with Create), [CC: Tweaked](https://modrinth.com/mod/cc-tweaked), [CC: Relative Routing](https://modrinth.com/mod/cc-relative-routing) (the two routers), [CC: Sable](https://modrinth.com/mod/cc-sable) (height, position and attitude) |
+| **Only for a map of the land on a server** | [Distant Horizons](https://modrinth.com/mod/distanthorizons) on your PC. In single player the map works without it. |
+| **On the aircraft** | A computer, best an advanced (golden) one. A plane also needs a peripheral router and a redstone router. |
+| **PC** | Windows or Linux, with a browser such as Edge, Chrome or Firefox. The zip, also for Mac, needs Python 3.9 or newer. |
 
 ## Start
 | | |

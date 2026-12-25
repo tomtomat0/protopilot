@@ -159,6 +159,16 @@ test("a new place in fast flight is not flying away", function()
 test("refuses one shaft for four rotors", function() local W = start(Sim.loadCraft("copta_coupled"), {}, { "takeoff" }); fly(W, 10); return (W.flew or not W.H.M.refused) and "it took off" or nil, W.H.M.refused end)
 test("refuses too heavy", function() local c = Sim.loadCraft("quad"); c.mass = c.mass * 4; local W = start(c, {}, { "takeoff" }); fly(W, 10); return (W.flew or not (W.H.M.refused or ""):find("TOO HEAVY")) and "no refusal" or nil, W.H.M.refused end)
 test("heavier than the file says: found in the run-up", function() local W = start(Sim.loadCraft("quad"), { mass = 4 }, { "takeoff" }); fly(W, 40); return (W.flew or W.crash or W.H.M.phase ~= "PARKED") and "no refusal" or nil, W.H.M.refused end)
+test("tanks that fill up in flight are not running out", function() local r = {}
+  -- { capacity, burns, flows in, s between gushes, supply from, supply until, warning wanted }: all per second
+  for i, q in ipairs({ { 1000, 20, 20, 0 }, { 1000, 20, 21, 17 }, { 1000, 20, 21, 21 }, { 4000, 20, 25, 90 }, { 1000, 20, 25, 0, 15 }, { 9000, 20, 0, 0, 0, 0, 1 }, { 9000, 20, 20, 0, 0, 200, 1 }, { 9000, 20, 22, 25, 0, 200, 1 }, { 9000, 20, 8, 15, 0, 1e9, 1 } }) do
+    local W = start(Sim.loadCraft("quad"), {}, { "takeoff 8" }); local H = W.H; fly(W, 90, function() return H.M.phase == "AIR" end); if H.M.phase ~= "AIR" then return "not flying" end
+    H.S.fuel = nil; local v, g, t0, at = q[1], 0, H.S.t, nil
+    for n = 0, 700 do local t = n * 2; H.S.t = t0 + t; v = v - q[2] * 2; if t >= (q[5] or 0) and t < (q[6] or 1e9) then g = g + q[3] * 2; if t % math.max(q[4], 2) < 2 then v, g = v + g, 0 end end; v = max(0, min(q[1], v)); H.fuelIn(v, q[1])
+      if H.S.fuel.endur and H.S.fuel.endur < 200 and v > 0 then at = t; break end; if v <= 0 then at = at or -1; break end end
+    r[#r + 1] = at and fmt("%d: at %d s with %d s left", i, at, v / q[2]) or i .. ": none"
+    if q[7] and not (at and at > 0 and v / q[2] > 60) or not q[7] and at then r.bad = "case " .. i .. " wrong: " .. r[#r] end end
+  return r.bad, table.concat(r, ", ") end)
 test("refuses nose heavy", function() local c = Sim.loadCraft("quad"); for _, a in ipairs(c.act) do a.pos.f = a.pos.f - 4.5 end; local W = start(c, {}, { "takeoff" }); fly(W, 10); return (W.flew or not (W.H.M.refused or ""):find("HEAVY")) and "no refusal" or nil, W.H.M.refused end)
 for _, f in ipairs({ { "pp_pquad", { sideN = true, sideT = true } }, { "pp_pquad", { sideT = true } }, { "scout_heli", { engR = true, engL = true } }, { "scout_heli", { engL = true } } }) do test("finds reversed motors " .. f[1], function() local c = Sim.loadCraft(f[1]); local W = start(c, { flip = f[2] }, { "pad save B 60 20 64", "land B" }); fly(W, 240); return landed(W, 60, 20), info(W, 60, 20) end) end
 for _, v in ipairs({ 1, -1 }) do test("finds the nozzle axes " .. v, function() local W = start(Sim.loadCraft("pp_vquad"), { vmap = { { 0, v, 0 }, { v, 0, 0 } } }, { "pad save B 60 20 64", "land B" }); fly(W, 240); return landed(W, 60, 20), info(W, 60, 20) end) end

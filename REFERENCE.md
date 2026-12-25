@@ -552,7 +552,7 @@ Many worlds have hills and mountains, and Protopilot cannot see them without hel
   - A mountain that is too high: it says MOUNTAIN TOO HIGH, turns back, and circles until you choose another way. If it gets over after all, it goes on by itself.
 
 ### Terrain map: let it know every hill
-The easiest way to fly among mountains. The desktop program reads the ground heights from your world, or from what *Distant Horizons* has already seen on a server, and writes one small file, `heights.dat` (60 KB at most). It only reads your world and never changes it.
+The easiest way to fly among mountains. The desktop program reads the ground heights from your saved world. **For a server it needs the mod [Distant Horizons](https://modrinth.com/mod/distanthorizons)** (2.1 or newer) on your PC, and reads the land that mod has already seen. It writes one small file, `heights.dat` (60 KB at most). It only reads your world and never changes it.
 
 1. In the desktop program press **Map of the land**, choose your world or server, then **Make the map**. For your runways to be covered, drop the file `airports.txt` from the plane's computer on the page first. With a closed world, **Put it on the computer** does steps 1 and 2 for you: it asks first and makes a backup.
 2. Drag `heights.dat` onto the screen of the plane's computer, as you did with the installer. It says TERRAIN MAP LOADED. If the file is damaged (TERRAIN MAP DAMAGED) or too big for the free storage (NO STORAGE LEFT FOR THE TERRAIN MAP), the map it had before stays.
@@ -638,7 +638,7 @@ Normally the autopilot flies like that of an airliner: gentle banks, glideslopes
 
 The files come from the desktop program on your PC (see *Set up another aircraft with the desktop program*). It also reads your aircraft and does nearly everything for you: then the setup in the game only looks for the parts, pushes the engines and moves the flaps (steps 1, 2, 4 and 5 below). The full setup described here asks about everything. It comes when you type `setup`, or tap LOOK MYSELF because the file does not fit the plane.
 
-You need: a computer (best an ADVANCED one: golden, takes clicks), a peripheral router and a redstone router, all three on the aircraft, both routers **touching the computer or joined to it by wired modem**, and both facing the same way; engines (thrusters), at least three wheels, and flaps on flap bearings with power. Put the computer near the middle of a very big plane: the routers reach 128 blocks.
+You need the mods Create Aeronautics, CC: Tweaked, **CC: Relative Routing** (it brings the two routers) and **CC: Sable** (it tells the computer height, position and attitude), on the server and on your PC. And these blocks: a computer (best an ADVANCED one: golden, takes clicks), a peripheral router and a redstone router, all three on the aircraft, both routers **touching the computer or joined to it by wired modem**, and both facing the same way; engines (thrusters), at least three wheels, and flaps on flap bearings with power. The computer and its routers can be anywhere on the aircraft. The routers reach 128 blocks in every direction; if a gigantic aircraft needs more, raise `maxRange` (flaps) and `peripheralMaxRange` (engines, wheels, sensors) in `config/ccrelativerouting-common.toml` on the server.
 
 1. In the desktop program press **Get the file**, drag `protopilot.lua` onto the window of the new computer and type `protopilot`. (The files in the source folder `src` are too big for the game: it takes no more than 512 KB at once.) Park on flat ground with free space ahead.
 2. A list shows what is still missing and what to do. It looks again every second, so just build on. When all is there, it goes on.
@@ -767,12 +767,18 @@ Two things to know: the thrust a propeller shows is what it pulls standing still
 
 ## Engine thrust setting
 
-Thruster strength is a game setting (Create Propulsion, `config/createpropulsion-common.toml`, one file for every
-world of this game instance) and also depends on the fuel. The engines report their thrust, so the computer reads it
-whenever they run and rescales itself. PRO mode says ENGINE THRUST IS x3.00 - ADJUSTED when it finds a new value and keeps
-it in `/thrust.txt`.
+How strong a thruster is depends on the server's settings (Create Propulsion, `config/createpropulsion-common.toml`) and on the
+fuel. You never have to type these numbers. The engines report the thrust they really give, and the computer measures it on
+every takeoff and rescales itself: ENGINE THRUST IS x1.10 - ADJUSTED. It keeps the value in `/thrust.txt`.
 
-- The lever shows engine power: 15 of 15 is everything the engines have. Takeoff uses all of it, cruise needs about 4.
+- **Another fuel during a flight:** if the engines suddenly give over 40 % more or less, it notices in the air as well. The
+  exact number follows the next time they run at full power.
+- **Weaker than before:** if it finds that out at the start of the roll and the runway is now too short, it stops at once:
+  ENGINES WEAKER THAN BEFORE: RUNWAY 600 M, NEEDS 984.
+- **Weak engines:** a heavy plane may get no faster than 50 to 60 m/s on its wheels. The first plane then raises its nose
+  early, from about 28 m/s, so that the wings carry and the wheels drag less. With default thrusters it lifted off after about 700 m
+  in the game; with thrusters three times as strong after 400 to 600 m.
+- The lever shows engine power: 15 of 15 is everything the engines have. Takeoff uses all of it.
 - Taxi by lever fades the thrust out towards 16 m/s, however far the lever is pushed.
 
 ## Air curves (PLANE > AIR CURVES)
@@ -821,6 +827,11 @@ If the plane is rebuilt with other dimensions, change `geom`, `distPark`, `halfS
 - **The power gets weaker and weaker** (steam, fuel supply, rotation: what all engines share): this is likelier in the game than one engine that stops. The computer compares what the engines give with what they gave before. Only a loss that goes on steadily for about 10 seconds counts; a short dip or a drop that stays is flown through. Then `THE ENGINES GET WEAKER: LANDING AT ...` takes the nearest runway, and if that would take too long, it lands in the field ahead while there is still thrust. In the simulator that turned a crash into a landing with 3.5 m/s when the power went away within 3 minutes. Within 40 seconds it is still a hard landing. Not watched on propeller planes. Afterwards: `THE ENGINES GOT WEAKER, FIND OUT WHY`.
 - **All engines stop:** this plane comes down too fast for a safe landing. Watch the fuel.
 - **Fuel:** the computer learns on each flight how much is burnt. `THE FUEL MAY NOT REACH ...` comes when the trip is too long, and with less than 5 minutes left it lands at a clearly closer runway by itself. The start screen warns before takeoff (`! Fuel for 38 km only`).
+- **Tanks that fill up in flight:** engines on a pump, a hose or a tank the computer does not know are no problem. It watches whether the level comes back or stays, and then gives no fuel warning, does not turn round for it and shows no fuel time. If the supply stops, it notices that the level goes on falling and warns. If a warning came too early, `THE TANKS FILL UP AGAIN: FUEL IS FINE` takes it back. After such a flight it remembers the supply, so the start screen does not warn either.
+  - On the very first flight of an aircraft whose tanks hold less than a minute of fuel, a long dip can still give a false warning.
+  - With a pump that brings less than the engines burn, the warning is right: the tanks do run empty, only more slowly.
+  - The computer sees only the engines' own tanks. While they are kept full, it cannot know how much is left in the tank behind them.
+- **Ion, creative and solid fuel thrusters** cannot tell the computer their fuel. There is no fuel warning for them, so watch it yourself.
 - **Circling with little fuel:** it leaves the circle in time for the nearest runway (`FUEL LOW: LANDING AT ...`). If a landing then fails, it flies a short way round for the next try. If the fuel ends before any runway is reached, it lands under power in the field ahead (`TOO LITTLE FUEL: LANDING IN THE FIELD AHEAD`), only over flat land. Afterwards the screen says `LANDED IN A FIELD`; your destination is kept: fill the tanks, tap WHERE NEXT? and take off from there. This needs tanks the computer can read, as on the first plane.
 - **The game's computer stands still for some seconds (server lag):** the plane flies on with the controls as they were. When it happens again within a minute, the autopilot steers more gently for 30 seconds.
 - **Switching the engine check off:** PERF > SYSTEMS > *Engines: CHECK ON* (two taps), or `/engcheck off` in PRO mode. Then the autopilot never says that an engine stopped or gets weaker, stops no takeoff for it and starts no emergency landing for it. Switched off in flight, it also forgets a false alarm and flies on. The setting stays until you change it, also after a restart. **But if an engine really stops, nothing helps you any more:** the plane tries to fly on as if all engines were running, and will probably crash. The checks for fuel, terrain and traffic stay on.
@@ -940,7 +951,7 @@ With the mod **HUD Glasses CC**: put its HUD modem next to the computer, hold th
 A program for your PC. Its six steps: choose the aircraft, look at it, will it fly, tune, install, after flying.
 - **Windows:** double-click `Protopilot.exe`. Nothing else is needed. Windows may warn about an unknown program: *More info*, *Run anyway*.
 - **Linux:** unpack `Protopilot-linux.tar.gz`, double-click `Protopilot-linux`.
-- **Mac, or if you prefer to use your own Python:** unpack `Protopilot-3.5.3.zip` and double-click the start file.
+- **Mac, or if you prefer to use your own Python:** unpack `Protopilot-3.5.4.zip` and double-click the start file.
 - It opens in its own window. Closing the window ends the program.
 - It works for planes, helicopters, multicopters, VTOLs and airships.
 - The one-file versions bring all they need. The zip runs on Python 3.9 or newer; if Windows has none, its start file offers to install it: press Y. Its test flights borrow the Java of your Minecraft launcher and the Lua inside CC: Tweaked.
@@ -952,6 +963,7 @@ A program for your PC. Its six steps: choose the aircraft, look at it, will it f
 - It only reads your worlds and schematics. It writes to an aircraft only when you press Install in a world that is closed, and keeps a copy of the old files.
 - Planes check themselves once in the game after that: are all parts there, where is the nose, do the flaps move the right way? Look closely at the flaps. `setup check` on the computer repeats it.
 - Four small aircraft to try are in the folder `example-aircraft` of the project page (schematics for the Create schematicannon; give the finished one an assembler).
+- **The same settings on a second aircraft:** the program `clone` on the aircraft's computer copies them with a floppy disk (disk drive beside the computer, or on a wired modem). Planes: speeds, PERF settings, learned lift, takeoff and landing distances, thrust setting, voice, HUD and screen choice. Helicopters, multicopters, VTOLs and airships: the learned tuning, limits and cruise speed. Runways or pads, waypoints and no-fly zones only if you say yes; what the second aircraft knows already stays. Never copied: where the nose is, which way the flaps move, HOME, the radio name, the timetable and the logbook. An engine may be up to 2 blocks off (a big thruster has several blocks), a flap 1 block. It warns if the weight differs by more than 5 %.
 - After you rebuilt an aircraft, run it through the program again. The autopilot notices the change and repeats its test movements at the next takeoff.
 
 ## Every flight again: the replay (desktop program, step 6)

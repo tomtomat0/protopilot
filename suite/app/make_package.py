@@ -41,7 +41,7 @@ def collect():
     tree(HERE / "ppsuite", "ppsuite/", (".py", ".lua", ".gz"))
     tree(HERE / "web", "web/", (".html", ".css", ".js", ".svg"))
     tree(ROOT / "importer" / "ppimport", "engine/ppimport/", (".py", ".html", ".css", ".js", ".lua", ".json", ".class", ".java"))
-    for n in ("fms.lua", "mcdu.lua", "setup.lua", "startup.lua"):
+    for n in ("fms.lua", "mcdu.lua", "setup.lua", "startup.lua", "clone.lua"):
         F["engine/protopilot/" + n] = ROOT / "src" / n
     for p in sorted((ROOT / "src").glob("pp_*.*")):      # the add-ons of the flight computer
         if p.suffix in (".lua", ".dat"):
@@ -49,6 +49,7 @@ def collect():
     tree(ROOT / "suite" / "ground", "ground/", (".lua", ".txt", ".md", ".dat"), (r"test", "sim", "run"))
     for to in ("ground/", "hover/"):      # both speak to the aircraft by radio
         F[to + "pp_radio.lua"] = ROOT / "src" / "pp_radio.lua"
+    F["hover/clone.lua"] = ROOT / "src" / "clone.lua"
     F["engine/ppimport/lua/harness.lua"] = ROOT / "tools" / "sim" / "harness.lua"
     tree(ROOT / "suite" / "parts", "parts/", (".json", ".lua"))
     tree(ROOT / "suite" / "hover", "hover/", (".lua",), (r"run\d", "dbg", "mkcraft", "mock", "test", "uitest", "uimap", "uizone", "calm", "power", "mkwild", "trips", "fails", "maplib", "scen"))

@@ -165,10 +165,10 @@ local function ready()
   look()
   local k = page(function()
     title(CK and "Your plane is known. Now a look at its flaps." or "Welcome! This computer learns to fly your plane.")
-    line(4, c.fly, "This computer is on an aircraft.", "This computer is not on an aircraft yet.")
-    if not c.fly then put(7, 5, "Build the plane, then assemble it.", "8") end
+    line(4, c.fly, "This computer is on an aircraft.", sublevel and "This computer is not on an aircraft yet." or "The mod CC: Sable is missing.")      -- (it brings the sublevel functions)
+    if not c.fly then put(7, 5, sublevel and "Build the plane, then assemble it." or "It tells height and position. Install it.", "8") end
     line(6, c.pr, "Peripheral router found.", "Put a PERIPHERAL ROUTER next to the computer.")
-    if not c.pr then put(7, 7, "Or join it to the computer by wired modem.", "8") end
+    if not c.pr then put(7, 7, "Or by wired modem. Mod: CC: Relative Routing.", "8") end
     line(8, c.rr, "Redstone router found.", "Put a REDSTONE ROUTER next to the computer.")
     if not (c.pr and c.rr) then put(7, 9, c.rr and "Both routers must face the same way." or "Or by wired modem. Both face the same way.", "8") end
     line(10, c.still, "The plane stands still.", c.fly and "Wait until the plane stands still." or "The plane stands still on flat ground.")
@@ -358,7 +358,7 @@ local function search()
     line(4, c.e >= 1, c.e .. (c.ctl and " speed control" or " engine") .. (c.e == 1 and "" or "s"), #c.by.prop > 0 and "no speed control" or "no engine yet", 30); line(5, c.w >= 3, c.w .. " wheels", c.w .. " of 3 wheels", 30)
     line(6, c.f >= 2, c.f .. " flap bearings", c.f == 1 and "1 flap, too few" or "no flaps yet", 30)
     put(30, 8, c.ctl and "E sets a propeller" or "E engine   o wheel", "8"); put(30, 9, "= flap     C computer", "8")
-    if SR.out and (SR.looked or SR.lined or SR.near) then put(30, 11, ("I reach %d blocks."):format(SR.lim), "4"); put(30, 12, "Is a part missing? Put", "4"); put(30, 13, "them nearer the middle", "4")
+    if SR.out and (SR.looked or SR.lined or SR.near) then put(30, 11, ("I reach %d blocks."):format(SR.lim), "4"); put(30, 12, "Is a part missing? Put", "4"); put(30, 13, "the routers closer.", "4")
     elseif (SR.done or SR.near) and c.enough then put(30, 11, "Count them: a part", "4"); put(30, 12, "that is missing here", "4"); put(30, 13, "cannot be used.", "4")
     elseif SR.looked and not c.min then put(30, 11, "Not all there yet.", "4"); put(30, 12, "Build it now:", "4"); put(30, 13, "I keep looking.", "4") end
     local all = SR.cells + max(SR.left or 0, 0); local q = min(SR.cells / max(all, 1), 1); local s = max(SR.left or 0, 0) / rate()

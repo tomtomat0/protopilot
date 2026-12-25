@@ -141,6 +141,10 @@ local function physics(dt)
   -- fuel: FUEL0 = mB in each engine's own tank, BURN = mB/s at full power (without them the tanks never empty)
   if SIM.fuel then for i = 1, (SPEC and #SPEC.engines or 2) do
     SIM.fuel[i] = math.max(0, (SIM.fuel[i] or SIM.fuel0) - SIM.burn * SIM.engLv(i) / 15 * dt) end end
+  -- FEED = mB/s that flow into every engine's tank from outside, up to FUEL0 (FEEDPER: in gushes, so many s apart; FEEDEND: the supply ends at this time)
+  SIM.t00 = SIM.t00 or SIM.t
+  if SIM.fuel and os.getenv("FEED") and SIM.t - (SIM.t00 or SIM.t) < (tonumber(os.getenv("FEEDEND")) or 1e9) and SIM.t - (SIM.t00 or SIM.t) >= (tonumber(os.getenv("FEEDFROM")) or 0) then local per = tonumber(os.getenv("FEEDPER") or 0); SIM.fdT = (SIM.fdT or 0) + dt
+    if SIM.fdT >= per then for i = 1, (SPEC and #SPEC.engines or 2) do SIM.fuel[i] = math.min(SIM.fuel0, SIM.fuel[i] + tonumber(os.getenv("FEED")) * SIM.fdT) end; SIM.fdT = 0 end end
   -- aero: wing normal n = -U (wings face up, Sable normal = opposite of facing)
   local vn = -(U[1] * vx + U[2] * vy + U[3] * vz)                 -- velocity along n
   local Kp = P.K0 and P.K0 * p ^ (P.pExp or 1) or p * P.N      -- effective lift constant vs pressure
@@ -234,7 +238,7 @@ local function physics(dt)
   elseif SIM.onGround then
     -- on the wheels: roll held level, pitch pivots on the main gear
     pd = -SIM.ph * 5 - SIM.p * 3 + 3 * P.ailEff * SIM.ail * V * p      -- the suspension gives a little under aileron
-    local wForce = P.mass * P.g - (lift - fn) * U[2] - thr * P.thrustMax * F[2]
+    local wForce = P.mass * P.g - (lift - fn) * U[2] - thr * P.thrustMax * F[2]; SIM.nW = math.max(wForce, 0) / P.mass
     if wForce > 0 and SIM.th <= 0.55 then qd = math.max(qd, 0) end
     -- the real plane's nose: the weight still on the main wheels (behind the centre of gravity) and their drag press it down, measured in
     -- 17 takeoffs. Without that the simulated nose came up at 65 m/s with a third of the elevator; the real one needs 0.8 of it at 73 m/s
@@ -330,7 +334,7 @@ local function physics(dt)
     -- calibrated to real rollouts: drag and brakes both scale with speed (82 -> 0 m/s in ~6 s, 172 m)
     -- rolling drag re-measured on the rebuilt plane 2026-12-21 (no brakes: 40 -> 1 m/s in 11.5 s, 139 m = 0.29/s);
     -- GNDDRAG=0.05 gives the old plane back
-    local dec = (0.3 + (P.gndDrag or tonumber(os.getenv("GNDDRAG")) or 0.29) * gs + SIM.brake * 0.6 * gs) * dt
+    local dec = (0.3 + math.min((P.gndDrag or tonumber(os.getenv("GNDDRAG")) or 0.29) * gs, os.getenv("GNDMU") and tonumber(os.getenv("GNDMU")) * (SIM.nW or 11) or 1e9) + SIM.brake * 0.6 * gs) * dt
     gs = math.max(0, gs - dec)
     local hx, hz = sin(rad(SIM.psi)), -cos(rad(SIM.psi))
     if SIM.prop[1] and SIM.vx * hx + SIM.vz * hz < 0 then gs = -gs end      -- (a propeller that turns the other way round pushes it backwards)
@@ -345,7 +349,7 @@ end
 -- ------------------------------------------------------------ CC mocks
 local function noop() end
 local monitor = setmetatable({}, { __index = function() return function() return 1, 1 end end })
-local engine = function(i) return { no = i, setPower = function(l) SIM.thrLv[i] = l end, getFuelAmountMb = function() return SIM.fuelOf(i) end,
+local engine = function(i) return { no = i, setPower = function(l) SIM.thrLv[i] = l end, getFuelAmountMb = (not os.getenv("NOFUELREAD")) and function() return SIM.fuelOf(i) end or nil,
   getPower = function() return SIM.thrLv[i] / 15 end,
   getDisplayedThrustKN = function() return SIM.engShow(i) / 15 * 14580 * (tonumber(os.getenv("THRX")) or 3) end } end
 local wheel = { setSteering = function(s) SIM.steer = s end, clearSteering = function() SIM.steer = 0 end,
@@ -432,7 +436,7 @@ if SPEC then
         isActive = function() here(); return math.abs(w.rpm) > 0.04 end, isOverstressed = function() here(); return w.bad == "over" end, hasSource = function() here(); return w.bad ~= "stop" end,
         getSailPower = big and function() here(); return w.bad == "loose" and 0 or q.sails end or nil, isAssembled = big and function() here(); return w.bad ~= "loose" end or nil }) end end end
   else SIM.thrLv[i] = 0; put(e, "thruster", { setPower = function(l) SIM.thrLv[i] = l end, getPower = function() return (SIM.thrLv[i] or 0) / 15 end,
-    getFuelAmountMb = function() return SIM.fuelOf(i) end, getDisplayedThrustKN = (not os.getenv("NOKN")) and function() return SIM.engShow(i) / 15 * SPEC.engKN * ((SPEC.engShare and SPEC.engShare[i]) or 1) end or nil }) end end
+    getFuelAmountMb = (not os.getenv("NOFUELREAD")) and function() return SIM.fuelOf(i) end or nil, getDisplayedThrustKN = (not os.getenv("NOKN")) and function() return SIM.engShow(i) / 15 * SPEC.engKN * ((SPEC.engShare and SPEC.engShare[i]) or 1) end or nil }) end end
   for _, w in ipairs(SPEC.wheels) do local main = math.abs(w[SPEC.swap and 3 or 1] + SPEC.router[1] - SPEC.gnd.aft) < 1.5
     put(w, "wheel_mount", { setSteering = function(v) v = v * (SPEC.steerInv or P.tailWheel and -1 or 1); if main then mSteer(v) else SIM.steer = v end end, clearSteering = function() if main then mSteer(0) else SIM.steer = 0 end end,
     setBrake = noop, clearBrake = noop, getExtension = (not os.getenv("NOEXT")) and function() if GR and GR.rows then local d = GR.rows[main and GR.main or 3 - GR.main].d or 1.25; return d < 0.9 + GR.R and d or 0.65 end; return SIM.onGround and (tonumber(os.getenv("EXTGND")) or 1.25) or (tonumber(os.getenv("EXTAIR")) or 0.65) end or nil, getTireRadius = function() return 0.9 end }) end
@@ -552,7 +556,7 @@ if os.getenv("FRAMEFILE") then
   local f = io.open(P_("/frame.txt"), "w"); f:write("{ k = " .. os.getenv("FRAMEFILE") .. " }"); f:close()
 end
 if not os.getenv("NO_THRFILE") then
-  local f = io.open(P_("/thrust.txt"), "w"); f:write("{ scale = " .. (tonumber(os.getenv("THRX")) or 3) .. " }"); f:close()
+  local f = io.open(P_("/thrust.txt"), "w"); f:write("{ scale = " .. (os.getenv("THRFILE") or os.getenv("THRX") or 3) .. " }"); f:close()
 end
 fs = {
   exists = function(p) local f = io.open(P_(p), "r"); if f then f:close(); return true end
@@ -885,6 +889,7 @@ if SPEC then
     peripheral.find = function(k) if SIM.t - T0 < (k == "redstone_router" and 9 or 5) then return nil end return pf(k) end
     SPEC.hide = function(x, y, z, p) if not p then return end; local t = SIM.t - T0; return p.ty == "wheel_mount" and t < 70 or p.ty:find("flap") and t < 100 end
   end
+  if E("NOSABLE") then local keep, f = sublevel, peripheral.find; peripheral.find = function(k) if SIM.t - T0 < 6 then sublevel = nil else sublevel = keep end return f(k) end end      -- the mod CC: Sable is not there at first
   if E("NAME") then sublevel.getName = function() return E("NAME") end end
   -- reads: 180 in a game tick
   local nr, task, tid = 0, {}, 0

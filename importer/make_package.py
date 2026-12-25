@@ -46,7 +46,7 @@ def main():
     for p in sorted((HERE / "ppimport").rglob("*")):
         if p.is_file() and "__pycache__" not in p.parts and p.suffix in (".py", ".html", ".css", ".js", ".lua", ".json", ".class", ".java"):
             files[p.relative_to(HERE).as_posix()] = p
-    for n in ("fms.lua", "mcdu.lua", "setup.lua", "startup.lua"):
+    for n in ("fms.lua", "mcdu.lua", "setup.lua", "startup.lua", "clone.lua"):
         files["protopilot/" + n] = lua / n
     for p in sorted(lua.glob("pp_*.*")):      # the add-ons
         if p.suffix in (".lua", ".dat"):

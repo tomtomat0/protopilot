@@ -10,7 +10,7 @@ The source code here needs only Python's and Lua's own standard libraries. The o
 
 The cockpit voice (`suite/voice`) is synthetic: made with the speech model Qwen3-TTS. No person was recorded.
 
-Minecraft, Create, Create Aeronautics, CC: Tweaked, CC: Relative Routing and the other mods belong to their makers. Nothing of theirs is included; this project is not connected with them.
+Minecraft, Create, Create Aeronautics, CC: Tweaked, CC: Relative Routing, CC: Sable and the other mods belong to their makers. Nothing of theirs is included; this project is not connected with them.
 
 ## Lua
 Copyright (C) 1994-2026 Lua.org, PUC-Rio.

@@ -2,9 +2,9 @@
 
 Sets up an autopilot for your aircraft from Create Aeronautics: planes, helicopters, multicopters, VTOLs and airships. It reads your aircraft from the world or a schematic, says whether it can fly, test-flies it in a simulator, and puts the autopilot on its computer.
 
-## You need
-- In the game: Create Aeronautics, CC: Tweaked and CC: Relative Routing (server and player). Distant Horizons only for the map of the land.
-- On the aircraft: a computer, best an Advanced (golden) one. A plane also needs a Peripheral Router and a Redstone Router that touch the computer: through them it reaches engines and flaps. Something missing? Step 3 shows where to put it.
+## Requirements
+- In the game (Minecraft 1.21.1 with NeoForge): Create Aeronautics, CC: Tweaked, CC: Relative Routing and CC: Sable (server and player). Distant Horizons only for the map of the land on a server (single player works without it).
+- On the aircraft: a computer, best an Advanced (golden) one. A plane also needs a Peripheral Router and a Redstone Router, touching the computer or joined to it by wired modems: through them it reaches engines and flaps. Something missing? Step 3 shows where to put it.
 
 `Manual.html` in this folder explains flying, with pictures and animations. Double-click it: it opens in your browser and needs no internet. The button *Manual* in the program opens it too.
 

@@ -10,18 +10,43 @@ This manual shows how to do things, one task per chapter. Every message, setting
 
 **Helicopter, multicopter, VTOL or airship?** Read chapters 1 and 2, then go to [chapter 14](#14-helicopters-multicopters-vtols-and-airships).
 
-## 1. What you need
+## 1. Requirements
+
+| | You need |
+|---|---|
+| **Game** | Minecraft 1.21.1 with NeoForge |
+| **Mods** | Create Aeronautics, CC: Tweaked, CC: Relative Routing, CC: Sable |
+| **Only for a land map on a server** | Distant Horizons |
+| **On the aircraft** | A computer. A plane also needs a peripheral router and a redstone router |
+| **PC** | Windows or Linux, with a browser such as Edge, Chrome or Firefox. Nothing else to install. On a Mac use the zip, which needs Python 3.9 or newer. |
+
+### The mods
+
+Protopilot runs on a computer from CC: Tweaked, and that computer needs two small add-ons to feel and steer the aircraft. All four mods must be installed, **on the server and on your PC**:
+
+| Mod | What it is for |
+|---|---|
+| **[Create Aeronautics](https://modrinth.com/mod/create-aeronautics)** (with Create) | The aircraft itself |
+| **[CC: Tweaked](https://modrinth.com/mod/cc-tweaked)** | The computer and the monitor |
+| **[CC: Relative Routing](https://modrinth.com/mod/cc-relative-routing)** | The two routers. Through them the computer reaches engines, wheels and flaps |
+| **[CC: Sable](https://modrinth.com/mod/cc-sable)** | Tells the computer its height, position and attitude |
+
+Useful, but not required: **[Create Propulsion: Simulated](https://modrinth.com/mod/create-propulsion-simulated)** for thrusters (propellers work too), and **[Create: Avionics](https://modrinth.com/mod/create-avionics)** for radars and for better monitoring of propellers.
+
+For the **map of the land** (chapter 10) you also need **[Distant Horizons](https://modrinth.com/mod/distanthorizons)** on your PC if you play on a server. In single player the map works without it.
+
+### The blocks
 
 ![Computer, peripheral router, redstone router and golden monitor, placed side by side](docs/guide/parts.png)
 
 | Block | What it is for |
 |---|---|
 | **Advanced (golden) computer** | Runs the autopilot. A grey one works too, but its window takes no clicks. |
-| **Peripheral router** | Lets the computer read and drive engines, wheels and sensors, without cables. |
-| **Redstone router** | Lets the computer move the flaps. |
+| **Peripheral router** (CC: Relative Routing) | Lets the computer read and drive engines, wheels and sensors, without cables. |
+| **Redstone router** (CC: Relative Routing) | Lets the computer move the flaps. |
 | **Golden monitor**, 3 wide and 2 high or bigger | The touch screen. Not required: the computer's own window shows the same page. |
 
-Both routers must **face the same way**. Put the computer near the middle of a very big aircraft: the routers reach 128 blocks.
+**The computer can be anywhere on the aircraft:** in the cockpit, in the tail or in the cargo hold. The two routers touch it or are joined to it by cable, and both must **face the same way**. They reach 128 blocks in every direction, which matters only on gigantic aircraft.
 
 ### How to connect them
 
@@ -47,21 +72,58 @@ A plane needs engines, at least three wheels, and flaps on flap bearings: at the
 
 ## 2. Install it
 
-You need the desktop program on your PC. It reads your aircraft, says whether it will fly, and makes one file for the game.
+You need the desktop program on your PC. It reads your aircraft, says whether it will fly, test-flies it in a simulator, and makes one file for the game. Nothing in your worlds is changed unless you press Install.
 
-1. **Start the program.** Windows: double-click `Protopilot.exe`. Linux: unpack `Protopilot-linux.tar.gz` and double-click `Protopilot-linux`. Windows may warn about an unknown program: *More info*, then *Run anyway*.
-2. **Choose your aircraft**, from a world or from a Create schematic.
-3. **Look at "Will it fly?".** A red or yellow line says what to change on the aircraft.
+![Animation: choose the aircraft, press Get it ready, watch the test flight, press Install it, press Get the file](docs/guide/program-tour.gif)
 
-   ![The desktop program lists what it checked and says Yes](docs/guide/program-check.jpg)
+**Start it.** Windows: double-click `Protopilot.exe`. Linux: unpack `Protopilot-linux.tar.gz` and double-click `Protopilot-linux`. Windows may warn about an unknown program: *More info*, then *Run anyway*.
 
-4. **Start the test flights.** The program flies your aircraft in a simulator. That takes a few seconds and finds problems that a look at the blocks cannot.
-5. **Press "Get the file".** You get `protopilot.lua`.
-6. **In the game,** right-click the computer in the aircraft, drag `protopilot.lua` onto the game window, type `protopilot` and press Enter.
+The steps 1 to 6 are at the top of the window. From step 2 on there is **one bright button at the bottom right: that is the way on.** You can click any earlier step to go back.
 
-   ![The four steps from the program into the game](docs/guide/program-install.jpg)
+### Step 1: Choose your aircraft
 
-If your world is closed, the program can also put the autopilot on the computer by itself. It asks first and makes a backup.
+![Step 1: worlds and schematics on the left, the aircraft in them as pictures](docs/guide/program-1-choose.jpg)
+
+On the left are your worlds and your schematics. Click one, then click your aircraft.
+
+- **Single player:** choose the world. The aircraft must be assembled, and the game must have saved the world.
+- **On a server:** save the aircraft as a schematic with Create's *Schematic and Quill*. It then appears under **Schematics**.
+- **Not in the list?** Press **Open a schematic (.nbt)**, or drag the file onto the window.
+
+### Step 2: Look at it
+
+Turn the picture with the mouse. Check two things on the right: **is the kind right** (plane, helicopter, airship …), and **does the nose point the right way?** If not, choose the right one from the list. Then press **Get it ready**: the program does steps 3 and 4 by itself, and stops at step 3 if something is missing. **Step by step** lets you look at each of them.
+
+### Step 3: Will it fly?
+
+Green means good, yellow means read this, red means it cannot fly yet. A red line says what to build and marks the place in the picture:
+
+![Step 3 says Not yet: the computer is missing, and a free place for it is marked in green](docs/guide/program-3-missing.jpg)
+
+Build it in the game, save, and press **I changed it: open the new file**.
+
+### Step 4: Test flights
+
+![Step 4: It flies. The simulated flight from above and from the side, with a play button](docs/guide/program-4-flies.jpg)
+
+The program flies your aircraft in a simulator and finds the best settings. You can watch the flight. Under **Change how it flies** you can set its name, gentle or agile, the cruise speed, and how high the mountains are on your server. All of that can stay as it is.
+
+### Step 5: Put it into the game
+
+![Step 5: the four steps from the program into the game](docs/guide/program-install.jpg)
+
+1. Press **Get the file**. You get `protopilot.lua`.
+2. In the game, right-click the computer **in the aircraft**. If a program runs on it, hold Ctrl+T until it stops.
+3. Drag `protopilot.lua` onto the game window.
+4. Type `protopilot` and press Enter. It unpacks itself and starts.
+
+If your world is closed, the program can also put the autopilot on the computer by itself (**Straight into your world**). It makes a backup first, and one click puts everything back.
+
+### Step 6 and the map: for later
+
+- **After flying** shows your flights again and says what to improve (chapter 15).
+- **Map of the land** makes a map of your world, so the aircraft knows the hills (chapter 10).
+- **Manual** opens this page.
 
 ### The questions in the game (planes)
 
@@ -211,10 +273,19 @@ Tell it how high the highest mountain is: **PERF → VERTICAL → Terrain line**
 
 ### The better way: a map of the land
 
-The plane then knows every hill on the map and flies round the high ones.
+The plane then knows every hill on the map and flies round the high ones. Where the heights come from:
 
-1. In the desktop program press **Map of the land**, choose your world or server, and press **Make the map**. It only reads your world.
-2. Drag the file `heights.dat` onto the screen of the computer in the plane. It says TERRAIN MAP LOADED.
+- **On a server:** you need the mod **[Distant Horizons](https://modrinth.com/mod/distanthorizons)** (2.1 or newer) on your PC. It remembers the land you have seen, and the desktop program reads that. Fly or walk over the area once with the mod on.
+- **In single player:** the program reads your saved world, so no extra mod is needed. With Distant Horizons the map also covers land that only that mod has loaded.
+
+Without a map, the terrain line above still works everywhere.
+
+1. In the desktop program press **Map of the land** at the top, choose your world or server on the left, and press **Make the map**. It only reads your world.
+
+   ![The page Map of the land: the land in colours, its highest point, and the button Get the file](docs/guide/program-map.jpg)
+
+2. Press **Get the file**. You get `heights.dat`.
+3. Drag it onto the screen of the computer in the plane. It says TERRAIN MAP LOADED.
 
 ![Animation: the plane follows a bent route between red peaks and lands](docs/guide/map-flight.gif)
 
@@ -266,6 +337,7 @@ Read the message row first. It says in plain words what is wrong.
 | **LANDING STRAIGHT AHEAD** | Nothing. It lands as softly as it can. |
 | **PULL UP** · **TERRAIN AHEAD** | Keep your hands off the keys. |
 | **THE FUEL MAY NOT REACH …** | **LAND NEAREST**, or **DIVERT** to a closer place. |
+| **THE TANKS FILL UP AGAIN** | Nothing. Your engines are supplied from another tank, and the fuel warning is taken back. |
 | **THE CONTROLS HAVE NO POWER** | The flaps do not move. Get the steam or power back. |
 | **GOING AROUND** | Nothing. It comes round and tries again. |
 | **TAKEOFF REJECTED: …** | It says why. When the plane stands still, repair that and try again. |
@@ -336,7 +408,10 @@ On the ground you can also build a **tower** with a map and a departures board, 
 The desktop program plays a flight back in 3D and says what to improve. For that the flight must be recorded, and **recording is off by default** because it takes storage on the computer.
 
 1. Before the flight: **MORE → LOGBOOK**, tap **RECORD OFF**. It then says RECORD ON.
-2. After the flight, open step 6 in the desktop program.
+2. After the flight, choose your aircraft in the desktop program and open step 6, **After flying**. In single player press **Read computer**. On a server, ask its owner for the files named there and drop them on the page.
+3. Every flight gets a grade from A to E. Click one to watch it. **Show me an example** works without any files.
+
+   ![Step 6: a list of flights with grades from A to C and the most important point of each](docs/guide/program-6-flights.jpg)
 
 ![The logbook page with the button RECORD OFF](docs/guide/logbook.png)
 
@@ -359,6 +434,19 @@ Most planes need none of these. In **PERF**, light blue means the computer decid
 | record flights | MORE → LOGBOOK |
 | remember ground heights after a restart | MORE → EXTRAS → SAVE OFF |
 | use the airliner-style MCDU | MORE → EXTRAS → PRO MODE |
+
+### Two aircraft that are built the same
+
+You have tuned one and want the same settings on the other? Copy them with a floppy disk:
+
+1. Install Protopilot on the second aircraft as in chapter 2. You can use the same `protopilot.lua`.
+2. In the **tuned** aircraft, put a **disk drive** beside the computer and a **floppy disk** into it. Park, hold Ctrl+T until Protopilot stops, and type `clone`. Answer `y`.
+3. Put the disk into a drive beside the computer of the **second** aircraft. Stop Protopilot there in the same way, type `clone` and choose `1`.
+4. It compares both aircraft. If they are the same, it takes over the speeds, the settings and everything the first one learned. It also asks whether you want the runways, waypoints and no-fly zones.
+
+Then restart the first aircraft with Ctrl+R. The second one restarts by itself.
+
+"The same" means: engines and flaps in the same places, and the computer and both routers in the same places too. If something is different, `clone` says so and leaves the learned values out, because they would be wrong there. The second aircraft keeps its own name on the radio, its logbook and its timetable.
 
 ## 17. Words
 

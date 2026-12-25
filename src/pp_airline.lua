@@ -68,7 +68,7 @@ local function input(s) local ok, v = pcall(redstone.getInput, s.side); return o
 -- ===== may it leave? =====
 local function fuel()      -- seconds the fuel lasts, seconds it must last: the flight and a fifth, and five minutes (less than that is FUEL LOW in the air)
   local tot, burn, id, U, n, lo = FR.fuelAll(), API.LEARN.burn or A.burn, PLAN.dest, F.FUEL, #(F.CFG.engines or {}), nil
-  if not (tot and burn and burn > 0 and AP[id]) then return end
+  if not (tot and burn and burn > 0 and AP[id]) or API.LEARN.fed then return end      -- (fed: the tanks are filled up in flight)
   for i = 1, n do local e = U.e[i]; if e then lo = min(lo or e, e) end end      -- each engine has a tank of its own: the emptiest one counts, not the sum (one ran dry with 15000 mB in the other)
   return min(tot, lo and n * lo + (U.tanks and #U.tanks > 0 and U.total or 0) or tot) / burn, 1.2 * FR.timeTo(FR.wayTo(id)) + 300
 end

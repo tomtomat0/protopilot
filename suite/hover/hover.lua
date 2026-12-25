@@ -2043,17 +2043,29 @@ function H.tick()      -- one round: read everything, hand over the last command
   if HM.co or HM.id then HM.try(HM.tick) end
 end
 function H.controlLoop() if not M.booted then H.boot() end; while true do H.tick() end end
+-- Tanks that fill up in flight (a pump, a hose, a tank nobody named): a level that dips and comes back, or stays, is no fuel that runs out. hi = the level it came down from, fall = the deepest dip
+-- that was filled up again. f.ok: nothing speaks for a shortage now (FR.fuelFed in fms.lua does the same)
+function H.fed(f, sum, t)
+  local r = sum - f.lo; if sum < f.lo then f.tF = t end      -- (tF: when it last went down)
+  if r > max(0.002 * f.hi, 0) then f.fed = true end
+  if sum >= f.hi - 0.1 * (f.hi - f.lo) then if f.fed then f.fall = max(f.fall or 0, f.hi - f.lo) end; if sum >= f.hi or r > 0 then f.hi, f.lo = sum, sum end else f.lo = min(f.lo, sum) end
+  f.ok = t - f.tF > 120 or f.fed and (sum - f.lo > 0.002 * f.hi or f.hi - sum <= min(1.5 * max(f.fall or 0, 0.1 * f.hi), 0.6 * f.hi)) or not f.fed and sum > 0.5 * f.hi and t - f.t0 < 120      -- (the last: a first climb with small tanks on a pump)
+  if t - f.tF > 120 then f.burn = nil end
+end
+function H.fuelIn(sum, cap)      -- a new reading: what all tanks hold, what fits in
+  local t = S.t; local f = S.fuel or {}; S.fuel = f; f.amount = sum; f.frac = cap > 0 and sum / cap or nil
+  if M.phase == "PARKED" or not f.hi then f.hi, f.lo, f.t0, f.tF, f.last, f.lt = sum, sum, t, t, sum, t; f.fall, f.fed, f.burn, f.endur, f.ok = nil, nil, nil, nil, nil; return end
+  if t - f.lt > 20 then local b = (f.last - sum) / (t - f.lt); if b > 0 then f.burn = f.burn and f.burn * 0.6 + b * 0.4 or b end; f.last, f.lt = sum, t end
+  H.fed(f, sum, t); f.endur = not f.ok and f.burn and f.burn > 0 and sum / f.burn or nil
+end
 function H.fuelLoop()      -- craft.fuel = { src = { { per, call, arg, cap } } }: contents over time gives the endurance
   while not M.booted do sleep(0.5) end
   local src = {}; for _, s in ipairs(craft.fuel and craft.fuel.src or {}) do local w = type(s.per) == "table" and H.PR and H.PR.wrap(s.per[1], s.per[2], s.per[3]) or type(s.per) == "string" and peripheral.wrap(s.per); if w and w[s.call] then src[#src + 1] = { w = w, s = s } end end
-  local last, lt
   while true do
     if #src > 0 then
       local sum, cap = 0, 0
       for _, q in ipairs(src) do local ok, v = pcall(q.w[q.s.call], q.s.arg); if ok and type(v) == "table" then local t = 0; for _, e in pairs(v) do t = t + (type(e) == "table" and (e.amount or e.count) or 0) end; v = t end; if ok and tonumber(v) then sum = sum + v; cap = cap + (q.s.cap or 0) end end
-      local t = S.t; local f = S.fuel or {}; S.fuel = f; f.amount = sum; f.frac = cap > 0 and sum / cap or nil
-      if M.phase == "PARKED" then last = nil elseif not last then last, lt = sum, t elseif t - lt > 20 then local b = (last - sum) / (t - lt); if b > 0 then f.burn = f.burn and f.burn * 0.6 + b * 0.4 or b end; last, lt = sum, t end
-      if f.burn and f.burn > 0 then f.endur = sum / f.burn end
+      H.fuelIn(sum, cap)
     end
     sleep(2)
   end

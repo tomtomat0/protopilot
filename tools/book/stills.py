@@ -16,6 +16,23 @@ for n, p in (("how-high", "a/shot_how_high"), ("landed", "a/shot_landed"), ("log
     if (R / p).exists(): one(n + ".png", p)
     else: print("missing", p)
 one("hover-fly.png", "h/fly_hover.scr", [(12, 2, 1), (24, 6, 2), (29.5, 5, 3), (39.6, 12, 4), (12, 17.6, 5)], 3)
-for n, p in (("program-check", "3-fly"), ("program-install", "5-install"), ("program-replay", "6-replay")):
+for n, p in (("program-install", "5-install"), ("program-replay", "6-replay")):
     Image.open(R / ("app2/dark-%s.png" % p)).convert("RGB").save(OUT / (n + ".jpg"), quality=84, optimize=True)
 im = Image.open(R / "film_207.png").convert("RGB"); im = im.crop((60, 150, 1920, 900)); im.thumbnail((1500, 900), Image.LANCZOS); im.save(OUT / "title.jpg", quality=86, optimize=True)
+
+
+def shots():      # the desktop program step by step (tools/book/program.mjs), with made-up worlds
+    P = R / "pr"
+    if not P.is_dir(): return print("missing", P)
+    for n, p, w in (("program-1-choose", "1-press", 1000), ("program-3-missing", "3x", 1000), ("program-4-flies", "4b-press", 1000), ("program-6-flights", "6b", 1000), ("program-map", "7b", 1000)):
+        im = Image.open(P / (p + ".png")).convert("RGB")
+        if n == "program-1-choose": im = im.crop((0, 0, im.width, 440))
+        im = im.resize((w, round(im.height * w / im.width)), Image.LANCZOS); im.save(OUT / (n + ".jpg"), quality=84, optimize=True); print(n, (OUT / (n + ".jpg")).stat().st_size // 1024, "KB")
+    F = [Image.open(P / (p + ".png")).convert("RGB").resize((900, 580), Image.LANCZOS) for p in ("1", "1-press", "2", "2-press", "4b", "4b-press", "5", "5-press")]
+    pal = F[4].copy(); big = Image.new("RGB", (900, 580 * 4))
+    for i, k in enumerate((1, 3, 5, 7)): big.paste(F[k], (0, 580 * i))
+    pal = big.quantize(128); F = [f.quantize(palette=pal, dither=0) for f in F]
+    F[0].save(OUT / "program-tour.gif", save_all=True, append_images=F[1:], duration=[1200, 1300, 1800, 1300, 2600, 1300, 2600, 1800], loop=0, optimize=True); print("tour", (OUT / "program-tour.gif").stat().st_size // 1024, "KB")
+
+
+shots()

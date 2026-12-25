@@ -11,7 +11,7 @@ from .slim import slim
 ROOT = Path(__file__).resolve().parent.parent
 PROGRAMS = ("fms.lua", "mcdu.lua", "setup.lua", "startup.lua")
 # the add-ons (radio link, timetable, voice, head-up display): installed with the rest when the download has them
-ADDONS = ("pp_radio.lua", "pp_link.lua", "pp_airline.lua", "pp_voice.lua", "pp_voice.dat", "pp_hud.lua")
+ADDONS = ("pp_radio.lua", "pp_link.lua", "pp_airline.lua", "pp_voice.lua", "pp_voice.dat", "pp_hud.lua", "clone.lua")
 PARTS_DIR = "for the computer in the plane"
 UPLOAD_MAX = 512 * 1024      # CC: Tweaked takes no more than this in one go, all files together (its setting upload_max_size)
 DISK = 1000000               # and a computer holds this much (computer_space_limit)

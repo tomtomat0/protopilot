@@ -39,8 +39,9 @@ def program():
     skip = re.compile(r"^(sim|test|uitest|run|dbg|mk|mock|bench|scen)")
     F = {p.name: p for p in sorted(d.glob("*.lua")) if not skip.match(p.stem)}
     radio = d.parent.parent / "src" / "pp_radio.lua"      # in the project folder the radio lies with the plane's programs; the finished download has it in hover/
-    if "pp_radio.lua" not in F and radio.is_file():
-        F["pp_radio.lua"] = radio
+    for q in (radio, radio.with_name("clone.lua")):      # (clone: the settings for a second one that is built the same)
+        if q.name not in F and q.is_file():
+            F[q.name] = q
     return F if {"hover.lua", "startup.lua"} <= set(F) else None
 
 

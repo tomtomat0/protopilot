@@ -75,7 +75,7 @@ def findings(A, d):
     comps = room["lists"]["comp"]
     c = tuple(room["computer"]["pos"]) if room["computer"] else None
     if not c:
-        say("error", "There is no computer on the aircraft, so the autopilot has nothing to run on.", "Put an Advanced Computer in the cockpit, with a peripheral router and a redstone router (both from CC: Relative Routing) touching it or joined to it by wired modem.")
+        say("error", "There is no computer on the aircraft, so the autopilot has nothing to run on.", "Put an Advanced Computer anywhere on the aircraft, with a peripheral router and a redstone router (both from CC: Relative Routing) touching it or joined to it by wired modem.")
     elif not room["computer"]["advanced"]:
         say("warn", "The computer at %s is a normal one: the autopilot has no colours there and cannot be clicked." % at(c), "Replace it by an Advanced Computer (golden).")
     if c and len(comps) > 1 and not (d["PR"] and d["RR"]):
@@ -98,7 +98,7 @@ def findings(A, d):
     farp = [p["pos"] for p in A["engines"] + A["props"] if p["used"]] + [w["pos"] for w in A["wheels"]] + [s["pos"] for s in A["surfaces"] if s["usable"]]
     out = [p for p in farp if max(abs(p[i] - base[i]) for i in range(3)) > 128]
     if PR and out:
-        say("error", "%.0f part(s) are more than 128 blocks from the router, which is as far as it reaches: %s." % (len(out), some(out)), "Put the computer and its routers nearer to the middle, or raise maxRange in config/ccrelativerouting-common.toml.")
+        say("error", "%.0f part(s) are more than 128 blocks from the router, which is as far as it reaches: %s." % (len(out), some(out)), "Put the computer and its routers closer to them, or raise maxRange and peripheralMaxRange in config/ccrelativerouting-common.toml.")
     if c and not room["lists"]["keys"]:
         say("info", "There is no linked typewriter: the autopilot can fly, but nobody can steer by hand through it.", "Put a Linked Typewriter (Create: Simulated) near the computer if you want to fly by hand.")
     if c and room["lists"]["lever"] and not room.get("lever"):

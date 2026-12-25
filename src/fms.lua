@@ -151,7 +151,7 @@ local G = CFG.gains
 local PR = peripheral.wrap(CFG.router) or (peripheral.find and peripheral.find("peripheral_router"))
 local RR = peripheral.wrap(CFG.rsrouter) or (peripheral.find and peripheral.find("redstone_router"))
 if not PR or not RR then error("no " .. (PR and "redstone" or "peripheral") .. " router attached to the flight computer", 0) end
-assert(PR and RR and sublevel, "routers / cc_sable missing")
+if not sublevel then error("the mod CC: Sable is missing (it tells height and position)", 0) end
 local function W(o) return PR.wrap(o[1], o[2], o[3]) end
 local FR = { nfL = {}, nfA = {}, nfSkip = {} }      -- one table for late additions: the game allows 200 top-level local variables
 FR.can = { pairs2 = true }      -- setup.lua looks for this word: a flap may name both pairs of sides (a comment would not do: comments are cut away when it is installed)
@@ -1039,7 +1039,7 @@ local function learn(k, v)
     for i = #LPERF.floatS, 1, -1 do if LPERF.floatS[i] > v * 1.15 then table.remove(LPERF.floatS, i) end end
     if #LPERF.floatS == 0 then LPERF.floatS[1] = min(LDEF.floatS, round(v)) end
   end
-  if k == "toQ" then if LPERF.toQm and abs(S.mass / LPERF.toQm - 1) > 0.01 then LPERF.toQ = {} end; LPERF.toQm = S.mass end
+  if k == "toQ" then if LPERF.toQm and abs(S.mass / LPERF.toQm - 1) > 0.01 or abs((LPERF.toQx or 3) / CFG.thrScale - 1) > 0.1 then LPERF.toQ = {} end; LPERF.toQm = S.mass; LPERF.toQx = CFG.thrScale end
   local t = LPERF[k]; t[#t + 1] = round(v); while #t > 5 do table.remove(t, 1) end
   saveT("/lperf.txt", LPERF)
 end
@@ -1118,6 +1118,7 @@ function FR.toLevels()
     return L
   end
   for _, x in ipairs({ 1.5, 2, 3 }) do if x <= 1 / CFG.thrK + 0.01 and x <= (CFG.toMaxX or 3) then L[#L + 1] = x end end
+  local f = min(1 / CFG.thrK, CFG.toMaxX or 3); if f > L[#L] * 1.02 then L[#L + 1] = f end      -- everything they have: at x1.1 it took off with 91 % (real, 2026-12-25)
   return L
 end
 -- (another aircraft always takes off with the most thrust it has. Its distances stood under the thrust ratio of that day, and the ratio changes when it has been
@@ -1142,7 +1143,8 @@ local function toNeed(x, y)      -- y: height of the runway (default: where the 
   local n; if CFG.profile then d, n = FR.toRun(x) end
   -- with the elevator up at once (FR.isShortTO) it needs far less: 385 m in the first real one, instead of 600 to 680. Known only after one
   -- (and only for the weight it was flown with: 3 % heavier it needs 120 m more, 10 % heavier the nose does not come up at all)
-  if not CFG.profile and x > 1 and type(LPERF.toQ) == "table" and #LPERF.toQ > 0 then
+  -- (and with engines as strong as then: 385 m at x3 are 900 at x1.1)
+  if not CFG.profile and x > 1 and type(LPERF.toQ) == "table" and #LPERF.toQ > 0 and CFG.thrScale > 0.9 * (LPERF.toQx or 3) then
     if not LPERF.toQm and (S.mass or 0) > 0 then LPERF.toQm = S.mass end
     if (S.mass or 0) <= (LPERF.toQm or 0) * 1.01 then d = min(d, pmax(LPERF.toQ) * 1.1) end
   end
@@ -1904,7 +1906,7 @@ FR.WORDS = {
   { "^CONTROL POWER REST", 1, "THE CONTROLS HAVE POWER AGAIN" }, { "^NO CONTROL POWER", 2, "THE CONTROLS HAVE NO POWER: CANNOT GO" },
   { "^ALPHA PROT", 2, "STALL PROTECTION: LOWERING THE NOSE" }, { "^SPEED LOW", 2, "TOO SLOW: SPEED IS AUTOMATIC AGAIN" }, { "^TOO FAST", 2, "OVERSPEED: THRUST REDUCED" },
   { "^(%a+) CLOSE TO GROUND", 1, "THE %1 IS CLOSE TO THE GROUND", nil, "warn" },
-  { "^RTO: RESTART", 2, "TAKEOFF REJECTED: THE COMPUTER RESTARTED" }, { "^RTO: ENGINE (%d+)", 2, "TAKEOFF REJECTED: ENGINE %1 GIVES NO THRUST" }, { "^RTO: RUNWAY END.*THIN", 2, "THIN AIR: NEEDS A LONGER OR A LOWER RUNWAY" }, { "^RTO: RUNWAY END", 2, "THE RUNWAY WAS ENDING: NEEDS A LONGER ONE" },
+  { "^RTO: ENGINES WEAKER, RUNWAY (%d+)<(%d+)", 2, "ENGINES WEAKER THAN BEFORE: RUNWAY %1 M, NEEDS %2" }, { "^RTO: RESTART", 2, "TAKEOFF REJECTED: THE COMPUTER RESTARTED" }, { "^RTO: ENGINE (%d+)", 2, "TAKEOFF REJECTED: ENGINE %1 GIVES NO THRUST" }, { "^RTO: RUNWAY END.*THIN", 2, "THIN AIR: NEEDS A LONGER OR A LOWER RUNWAY" }, { "^RTO: RUNWAY END", 2, "THE RUNWAY WAS ENDING: NEEDS A LONGER ONE" },
   { "^ONCE MORE AT FULL", 1, "TAIL CAME UP: ONCE MORE, AT FULL POWER" }, { "^RTO: TAIL.*ONCE MORE", 2, "TAIL CAME UP: TAXI BACK AND TAKE OFF AGAIN" },
   { "^RTO: TAIL.*THIN", 2, "TAIL COMES UP: LOWER RUNWAY OR BIGGER ELEVATOR" }, { "^RTO: .*THIN AIR", 2, "AIR TOO THIN UP HERE: TRY FROM A LOWER RUNWAY" }, { "^RTO: TOO LITTLE", 2, "TOO WEAK TO FLY: MORE ENGINES, OR LESS WEIGHT" }, { "^RTO: ELEV", 2, "TAIL CAME UP: ELEVATOR REVERSED, TAKE OFF AGAIN" },
   -- (more elevator is what helps: 30 made-up aircraft with a tail wheel fly or not by that; the wheels would have to go 4 to 30 blocks forward)
@@ -1916,7 +1918,7 @@ FR.WORDS = {
   { "^LANDED IN THE FIELD: CHECK", 2, "LANDED IN THE FIELD: THE ENGINES GOT WEAKER, FIND OUT WHY" }, { "^LANDED IN THE FIELD", 2, "LANDED IN THE FIELD: FILL THE TANKS FIRST" },
   { "^NO FUEL FOR A RUNWAY", 3, "TOO LITTLE FUEL: LANDING IN THE FIELD AHEAD", function() return PLAN.dest == "FIELD" end },
   { "^FUEL LOW: (%d+)", 3, "FUEL FOR ONLY %1 MINUTES: LAND SOON", function() return FR.fuel.low end },
-  { "^FUEL MAY NOT REACH (.+)", 2, "THE FUEL MAY NOT REACH %1" },
+  { "^FUEL MAY NOT REACH (.+)", 2, "THE FUEL MAY NOT REACH %1", function() return FR.fuel.said end }, { "^THE TANKS FILL UP AGAIN", 1 },
   { "^NO ROOM TO CIRCLE", 2, "NO ROOM TO CIRCLE BETWEEN THESE PEAKS: STAYING ON THE WAY" }, { "^NO ROOM ON THE DISK", 2, "NO STORAGE LEFT FOR THE TERRAIN MAP" },
   { "^NO ROOM", 1, "TOO CLOSE TO INTERCEPT FINAL: FLYING A PATTERN", 15 },
   { "^TRAFFIC .+: %u+ %u* ?%d+$", 2 }, { "^TRAFFIC .+ CLOSE, ", 2 },
@@ -2679,7 +2681,7 @@ local function pitchLaw(pitchT, alphaCmd)
     -- still swinging when the limit is reached, so count where it will be in 0.7 s (the real plane swung to 0.6 m with 0.3 s)
     local arm = CFG.geom.tail + CFG.tailSensBack
     local room = S.dtail - CFG.tailSensBack * sin(rad(max(S.pitch, 0)))
-      - (M.noseUp and S.onGround and 0.6 or CFG.tailMargin or 1.2)      -- stuck on its wheels at the lift-off speed: a little more nose frees it
+      - (M.soft and (M.phase == "TAKEOFF" or M.liftT and S.ra < 4) and 1.05 or M.noseUp and S.onGround and 0.6 or CFG.tailMargin or 1.2)      -- stuck on its wheels at the lift-off speed: a little more nose frees it
     pmax = min(pmax, S.pitch + deg(room / arm)) - clamp(S.q * 0.7, 0, 5)
     if pitchT > pmax then PROT.tail = now() end
   end
@@ -2735,7 +2737,7 @@ local function pitchLaw(pitchT, alphaCmd)
   -- landing ahead on one engine: hard and exact. With the usual gain the nose follows a big change late and swings 8 degrees too far
   local kq = FR.em and FR.em.th and FR.emP.kq or FR.syOn and not FR.syLv and FR.syT.kq or G.Kq
   local u = ff + kq * e * sched + I.q.i
-  if abs(u) < 1 or u * e < 0 then I.q.i = clamp(I.q.i + e * S.dt * G.Kqi * sched, -0.6, ((FR.prop or M.hard) and M.phase == "TAKEOFF" and S.onGround) and 0.95 or 0.6) end
+  if abs(u) < 1 or u * e < 0 then I.q.i = clamp(I.q.i + e * S.dt * G.Kqi * sched, -0.6, ((FR.prop or M.hard or M.soft) and M.phase == "TAKEOFF" and S.onGround) and 0.95 or M.soft and max(0.6, I.q.i - 0.3 * S.dt) or 0.6) end
   local el = ff + kq * e * sched + I.q.i
   -- the last metre and the first second on the wheels: the elevator never pushes the nose down. It stays where it was when the computer stops
   -- (restart: 1.6 s), and a nose left on its way down hit the runway at 80 m/s; left at zero or above, the plane sits down by itself
@@ -4159,7 +4161,7 @@ local function startTakeoff(force, dry)      -- dry: only look, change nothing: 
   FR.mainSteer(0, true); M.phase = "TAKEOFF"; M.lat = "RWY"; M.vert = "TO"; M.athr = "TOGA"; M.ap = true; FR.nearNo = nil; FR.hotD, FR.hotNo = nil, nil; FR.missN = FR.missN and 1      -- (what one trip missed makes the next final a little longer, not more and more)
   FR.drv = nil; FR.st.went = {}; for _, p in ipairs(FR.st.bad) do FR.st.went[p.id] = true end
   M.sgOk = FR.st.rec and not FR.st.chg and not FR.noRot      -- it has landed by itself with the controls as they are
-  M.toT = now(); M.full = nil; M.try1 = nil; M.try0 = nil; M.askN = nil; FR.nwR = nil; M.noNose = nil; M.rotate = false; M.verify = {}; M.lineUp = nil; M.rotT = nil; M.vT = nil; M.noseUp = nil; M.quick = nil; M.desCap = nil; M.fpaS = nil; M.spdSelMode = false; M.hold = nil
+  M.toT = now(); M.full = nil; M.try1 = nil; M.try0 = nil; M.askN = nil; FR.nwR = nil; M.noNose = nil; M.rotate = false; M.verify = {}; M.lineUp = nil; M.rotT = nil; M.vT = nil; M.noseUp = nil; M.soft = nil; M.quick = nil; M.desCap = nil; M.fpaS = nil; M.spdSelMode = false; M.hold = nil
   buildRoute(S.x + sin(rad(S.hdg)) * 300, S.z - cos(rad(S.hdg)) * 300)
   if #ROUTE >= 2 then table.insert(ROUTE, 1, { x = S.x, z = S.z, name = "RWY", kind = "dep" }) end
   legIdx = 2
@@ -5833,7 +5835,20 @@ local function control()
         end
       end
     end
+    -- weak engines (default thrusters, 2026-12-25): on its wheels this aircraft gets no faster than 50 to 57 m/s and never reaches the speed to rotate. As on a soft field the
+    -- elevator then comes early: with the nose up the wings carry, the wheels drag less, and it flies off at about 60
+    -- (weak engines known from before: the elevator goes up while it is still slow. Begun at 43 m/s the nose came up 100 m later; real flight 2026-12-25)
+    if not CFG.profile and S.onGround and not M.lineUp and not M.soft and S.V > 28 and FR.thrKnown and CFG.thrScale < 1.6 then M.rotate, M.soft, M.noseUp, M.softP = true, true, true, S.pitch end
+    if not CFG.profile and S.onGround and not M.lineUp and not M.soft and S.V > 38 then
+      local A = FR.sft
+      if not A or A.id ~= M.toT then FR.sft = { id = M.toT, v = S.V, t = S.clk }
+      elseif S.clk - A.t >= 1 then
+        local a = (S.V - A.v) / (S.clk - A.t); A.v, A.t = S.V, S.clk
+        if a < 4.5 and S.V + 4 * a < 0.95 * CFG.V2 * FR.vk() then M.rotate, M.soft, M.noseUp, M.softP = true, true, true, S.pitch end
+      end
+    end
     if S.onGround and not M.lineUp and thrCmd > 0.7 * (FR.first and 1 or min(1, xNow * CFG.thrK)) then
+      if M.soft and S.pitch > M.softP + 0.25 then M.softP = S.pitch; M.vT = S.clk; M.vV = S.V end      -- (the nose is still coming up: that is progress too)
       if not M.vT or S.V > M.vV + 0.8 then M.vT = S.clk; M.vV = S.V end
       if (FR.first or M.rotate) and S.clk - M.vT > 4 and not M.noseUp then M.noseUp = true; M.vT = S.clk; M.vV = S.V end      -- more nose, more lift: try that first
       if S.clk - M.vT > 6 and (FR.first or S.V < 0.98 * CFG.Vr * 1.4) then
@@ -5862,6 +5877,7 @@ local function control()
       end
       -- (propellers pull less the faster it rolls: waiting for the speed at which it comes up by itself may be waiting for ever)
       if (M.quick or FR.prop and not FR.tw and S.clk - M.rotT > 1) and S.onGround and S.pitch < FR.rotP[1] + 0.5 and S.q < 0.5 then I.q.i = min(I.q.i + dt * (FR.prop and 0.3 or 0.4), FR.prop and 0.95 or 0.6) end
+      if M.soft and S.onGround and S.pitch < min(th - 1, 4.5) and S.q < 0.6 and I.q.i < 0.95 then I.q.i = min(I.q.i + dt * (S.pitch < FR.rotP[1] + 0.3 and 0.8 or 0.12), 0.95) end      -- (it holds the nose at 2 to 3 degrees with 0.78 of the elevator otherwise)
       M.hard = CFG.liftA < 0.44 and S.V > 0.6 * CFG.V2 * FR.vk() or FR.first and M.noseUp      -- (never flown, gets no faster and is still down: it may be such a wing)
       if M.hard and not FR.tw and S.onGround and S.pitch < FR.rotP[1] + 0.5 and S.q < 0.5 then I.q.i = min(I.q.i + dt * 0.25, 0.95) end
       if tf and S.onGround and S.pitch < (FR.twB or CFG.parkPitch) + 1 then setSurface("pitch", 1) else pitchLaw(th) end
@@ -5872,7 +5888,7 @@ local function control()
       -- (not before the elevator had a second at its stop, or while the nose is coming up: on the first aircraft it takes 5 to 5.5 s with 0.85
       -- of the elevator, and with 2 % more weight every takeoff was called off. Longer than 6 s only while there is runway to stop on)
       local age = S.clk - M.rotT; FR.upT = (surfCmd.pitch * (CFG.sign.pitch or 1) > 0.95 and S.q < 0.15) and (FR.upT or 0) + dt or 0
-      if not FR.first and not FR.tw and age > 6 and S.onGround and S.ra < 0.3 and S.pitch < 1.0
+      if not FR.first and not FR.tw and age > (M.soft and 12 or 6) and S.onGround and S.ra < 0.3 and S.pitch < 1.0 and not (M.soft and S.q > 0.08 and age < 20)
         and not (CFG.profile and LEARN.vlo and S.V < 1.1 * LEARN.vlo * FR.vk() and M.vT and S.clk - M.vT < 4)      -- (still gaining towards the speed it came up at before)
         and (FR.upT > 1 or age > (rwyDep.len and 12 or 9) or rwyDep.len and not FR.canStop()) then
         if M.flex and rwyDep.len and not FR.canStop() then msg(FR.toga("NOSE STAYS DOWN")); M.rotT = S.clk; return end      -- too late to stop: everything there is
@@ -5920,6 +5936,9 @@ local function control()
         M.try1 = M.try0 ~= 1 and -1 or nil; M.noNose = nil      -- (tried early: once more when it is stuck near the flying speed. Then a nose let down and pulled up again has also freed good ones)
       end
     end
+    -- (weak engines: it hops off at 58 m/s, in the wake of the ground. The climb let the nose down there from 5.7 to 1.6 degrees and it sank back to the runway;
+    -- real flight 2026-12-25. The nose stays where it is until there is speed to climb with)
+    if M.soft and S.V < CFG.V2 * FR.vk() and S.ra < 6 then return end
     if S.ra > 3 or (S.ra > 1.5 and S.vs > 0.4) then
       if FR.first then
         FR.first = nil; FR.vLO = S.V
@@ -6577,10 +6596,18 @@ function FR.thrProbe()
   for i = 2, #ENG do if thrOut[i] ~= thrOut[1] then FR.tp.n = 0; return end end
   -- at part power the shown thrust is not in proportion to the power step (x3 engines read x2.65 to x3.35 there,
   -- flight of 2026-12-21): only full power, as in every takeoff roll, tells what the engines really give
-  if thrOut[1] < 15 then FR.tp.n = 0; return end
+  -- (part power tells only roughly, 0.8 to 1.15 of the truth. That is enough to see that another fuel is in the tanks, which nobody tells the program: with one three times as
+  -- strong it floated 1000 m past its aim point. Only a change of more than 40 %, in seven readings one after the other in the air, whatever the power (near idle the two engines
+  -- swap their steps all the time, five at the same power never came); the exact number follows at the next full power)
+  local part = thrOut[1] < 15; if part and (M.phase ~= "AIR" or thrOut[1] < 2) then FR.tp.n = 0; return end
   local ok, kn = pcall(e.getDisplayedThrustKN); local ok2, pw = pcall(e.getPower)
   if not ok or not ok2 or type(kn) ~= "number" or type(pw) ~= "number" or pw < 0.05 or kn <= 0 then FR.tp.n = 0; return end
   local sc = kn / pw / CFG.thrRef
+  if part then
+    local h = FR.tp.h or {}; FR.tp.h = h; h[#h + 1] = math.log(sc / CFG.thrScale); if #h > 7 then table.remove(h, 1) end
+    if #h < 7 then return end; local q = { table.unpack(h) }; table.sort(q); if q[1] < 0.34 and q[7] > -0.34 then return end
+    sc = CFG.thrScale * math.exp(q[4]); FR.tp.h = nil; FR.tp.pw, FR.tp.sc, FR.tp.n = pw, sc, 2
+  end
   -- the shown thrust lags the power setting: count only readings taken at an unchanged power that agree with
   -- each other three times in a row (one a second), and never rescale in the middle of a takeoff or landing
   if FR.tp.pw ~= pw or not FR.tp.sc or abs(sc - FR.tp.sc) > 0.03 * sc then FR.tp.pw = pw; FR.tp.sc = sc; FR.tp.n = 1; return end
@@ -6591,7 +6618,12 @@ function FR.thrProbe()
   -- during the takeoff roll (read four times a second there) only a gross difference counts: engines that were
   -- changed since the last run. Small differences wait for steady flight.
   if sc >= (CFG.profile and 0.002 or 0.3) and sc <= (CFG.profile and 100 or 10) and abs(sc - CFG.thrScale) > ((M.phase == "TAKEOFF") and 0.25 or 0.08) * CFG.thrScale then
-    thrApply(sc); saveT("/thrust.txt", { scale = CFG.thrScale, known = true })
+    FR.tp.h = nil; local was = CFG.thrScale; thrApply(sc); saveT("/thrust.txt", { scale = CFG.thrScale, known = true })
+    -- weaker than it thought when it said the runway is long enough: look again while it is still slow
+    if M.phase == "TAKEOFF" and sc < 0.75 * was and S.onGround and rwyDep and rwyDep.len and not M.toForce and not FR.first and FR.canStop() then
+      local need, rem = toNeedMin(), FR.rwyRem() + (M.toPos and sqrt((S.x - M.toPos.x) ^ 2 + (S.z - M.toPos.z) ^ 2) or 0)
+      if rem < need then M.phase = "ROLLOUT"; M.tdT = now() - 2; M.td = nil; M.auto = false; setThrust(0); msg(("RTO: ENGINES WEAKER, RUNWAY %d<%d"):format(rem, need)); return end
+    end
     msg(("ENGINE THRUST IS x%.2f - ADJUSTED"):format(CFG.thrScale))
   end
 end
@@ -7855,8 +7887,25 @@ FR.fuel = {}
 function FR.fuelAll()
   if not FUEL.fuelN or FR.prop and not (FUEL.tanks and #FUEL.tanks > 0) then return nil end
   if FUEL.tanks and #FUEL.tanks > 0 and (FUEL.scanned or 0) < #FUEL.tanks then return nil end
-  local s = (FUEL.tanks and #FUEL.tanks > 0) and FUEL.total or 0; for i = 1, #ENG do s = s + (FUEL.e[i] or 0) end
-  return s
+  local s, any = (FUEL.tanks and #FUEL.tanks > 0) and FUEL.total or 0, FUEL.tanks and #FUEL.tanks > 0; for i = 1, #ENG do s = s + (FUEL.e[i] or 0); any = any or FUEL.e[i] end
+  return any and s or nil      -- (ion, creative and solid fuel thrusters cannot tell: that is not "empty")
+end
+-- Engines that get their fuel from outside (a pump, a hose, a tank nobody told the computer of) or tanks that fill up in flight: a level that dips and comes back is no fuel that runs out.
+-- hi = the level it came down from; fall = the deepest dip that was filled up again; fed = something flows in. -> true: nothing speaks for a shortage now
+function FR.fuelFed(U, tot)
+  local w = U.w; if not w then w = { hi = tot, lo = tot, t = S.clk }; U.w = w end
+  local own = FUEL.tanks and #FUEL.tanks > 0      -- (the computer pumps itself there, and reads tank after tank: the sum jumps. Only the long view counts)
+  if thrCmd < 0.1 then U.idle = S.clk end      -- (engines idle: a level that stays says nothing)
+  if not own then
+    local r = tot - w.lo
+    if r > max(0.002 * w.hi, 1) then U.fed = true end
+    if tot >= w.hi - 0.1 * (w.hi - w.lo) then if U.fed then U.fall = max(U.fall or 0, w.hi - w.lo) end; if tot >= w.hi or r > 0 then w.hi, w.lo, w.t = tot, tot, S.clk end
+    else w.lo = min(w.lo, tot) end
+  end
+  local o; for _, q in ipairs(U.s or {}) do if q[1] >= (U.idle or 0) then o = q; break end end
+  if o and S.clk - o[1] >= (own and 150 or 60) and (o[2] - tot) / (S.clk - o[1]) <= 0.001 then U.fed = true; return true end      -- it pushes, and the level stays
+  if own or not (U.fed or LEARN.fed) then return false end
+  return tot - w.lo > max(0.002 * w.hi, 1) or w.hi - tot <= min(1.5 * max(U.fall or 0, LEARN.fed or 0, 0.1 * w.hi), 0.6 * w.hi)      -- it is coming back, or no deeper than it was filled up before (LEARN.fed: on earlier flights)
 end
 -- the trip as it is flown: distance, time, fuel; after the landing it becomes the card on the screen and a line in the logbook
 function FR.tripTick()
@@ -7880,7 +7929,7 @@ function FR.tripEnd()
   local T = FR.trip; FR.trip = nil
   if not T or not T.sink or not T.dest or not T.t1 then return end
   local dt = T.t1 - T.t0; local f1 = FR.fuelAll()
-  FR.last = { from = T.from, dest = T.dest, sink = T.sink, side = T.side, d = T.d, t = dt, fuel = T.fuel and f1 and max(0, T.fuel - f1) or nil }
+  FR.last = { from = T.from, dest = T.dest, sink = T.sink, side = T.side, d = T.d, t = dt, fuel = T.fuel and f1 and not (FR.fuel.fed or LEARN.fed) and max(0, T.fuel - f1) or nil }
   if T.d > 8000 and dt > 30 then LEARN.vavg = round((LEARN.vavg and (0.6 * LEARN.vavg + 0.4 * T.d / dt) or T.d / dt) * 10) / 10; saveT("/fms_learn.txt", LEARN) end
   local L = loadT("/logbook.txt", {}); L[#L + 1] = FR.last; while #L > 30 do table.remove(L, 1) end; saveT("/logbook.txt", L)
 end
@@ -7970,19 +8019,34 @@ function FR.fuelTick()
   if not tot then return end
   U.tot = tot
   if M.phase == "PARKED" then
-    if U.burn and U.flew then LEARN.burn = round(U.burn * 100) / 100; saveT("/fms_learn.txt", LEARN) end
-    U.s, U.flew, U.burn, U.said, U.low, U.endur = nil, nil, nil, nil, nil, nil; FR.short = nil; AIRPORTS.FIELD = nil; return
+    if U.flew and U.fed and not U.burn then LEARN.burn, LEARN.fed = nil, round(U.fall or 0); saveT("/fms_learn.txt", LEARN)      -- (what it burns is not known then, and no reason to warn before the next flight)
+    elseif U.burn and U.flew then LEARN.burn, LEARN.fed = round(U.burn * 100) / 100, nil; saveT("/fms_learn.txt", LEARN) end
+    U.s, U.flew, U.burn, U.said, U.low, U.endur = nil, nil, nil, nil, nil, nil; U.w, U.fed, U.fall, U.idle, U.ok, U.z, U.t0 = nil, nil, nil, nil, nil, nil, nil; FR.short = nil; AIRPORTS.FIELD = nil; return
   end
   if M.phase ~= "AIR" and M.phase ~= "APPROACH" then return end
-  U.flew = true; U.s = U.s or {}
+  U.flew = true; U.s = U.s or {}; U.t0 = U.t0 or S.clk
+  if tot <= 0 then      -- everything reads empty: do the engines still push? Then the fuel goes straight through (a pump that brings just what they burn)
+    U.z = U.z or S.clk; if S.clk - U.z < 4 then return end
+    for i, e in ipairs(ENG) do if (thrOut[i] or 0) >= 2 and e.getDisplayedThrustKN then local ok, v = pcall(e.getDisplayedThrustKN); if ok and type(v) == "number" and abs(v) > 0.1 * ((FR.eng[i] or {}).best or 0) and abs(v) > 0 then U.fed, U.burn, U.endur = true, nil, nil; return end end end
+  else U.z = nil end
   local L = U.s; local n = L[#L]
   if not n or S.clk - n[1] >= 15 then L[#L + 1] = { S.clk, tot }; if #L > 13 then table.remove(L, 1) end end
   local o = L[1]
   if S.clk - o[1] >= 60 then local b = (o[2] - tot) / (S.clk - o[1]); U.burn = b > 0.001 and b or nil
     -- ten times what earlier flights burnt (full thrust is five) is no consumption but a wrong reading: never land in a field for that
     if LEARN.burn and b > 10 * LEARN.burn then U.burn = nil; U.s = { { S.clk, tot } } end end
-  U.endur = U.burn and tot / U.burn or (LEARN.burn and tot / LEARN.burn) or nil
+  if FR.fuelFed(U, tot) then      -- (a warning that was given goes when it holds for half a minute)
+    U.burn, U.endur = nil, nil; U.ok = U.ok or S.clk
+    if S.clk - U.ok > 30 and (U.low or U.said) then U.low, U.said = nil, nil; msg("THE TANKS FILL UP AGAIN: FUEL IS FINE") end
+    return
+  end
+  U.ok = nil
+  if U.fed and S.clk - U.w.t >= 45 and U.w.hi > tot then U.burn = (U.w.hi - tot) / (S.clk - U.w.t) end      -- the supply has ended: counted from the last time it was full
+  U.endur = U.burn and tot / U.burn or (LEARN.burn and not U.fed and tot / LEARN.burn) or nil
+  -- a first climb with small tanks on a pump looks like tanks that run dry in a minute. Nobody knows this aircraft yet: wait until half is gone, 3 minutes at most
+  if tot > 0.5 * U.w.hi and not LEARN.burn and not U.fed and S.clk - U.t0 < 180 then U.endur = nil end
   if tot <= 0 then U.endur = 0 end
+  if S.clk - U.t0 < 60 then return end      -- (not measured yet on this flight: what earlier flights burnt was warned of before the takeoff)
   if not U.endur or not M.ap or M.phase ~= "AIR" or M.gaT then return end
   if FR.fieldTick(U) then return end
   -- never circle until the tanks are empty: leave while there is still time for a landing, and one more try

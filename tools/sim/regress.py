@@ -128,6 +128,11 @@ AO = {"PPDIR": "tools/sim/pptest", "LEN": "1600", "MEMFS": "1"}      # the slot 
 J += [("aoslot", "scen_apt", dict(AO, PP="link,voice,hud"), ("AO note LIFTOFF", "AO loop runs", "voice.loop", "hud: ", "END phase=PARKED", "overrun=false"), "CTRL"),
       ("aoveto", "scen_apt", dict(AO, PP="link", AOVETO="1"), ("AO veto", "RUNWAY IN USE", "END phase=PARKED"), "LIFTOFF")]
 C = {"MEMFS": "1", "SETUP": "src/setup.lua"}      # a circuit fits the aircraft: a slow one does not fly 12 km out for it (before: 842, 1596 and 596 s for the first one)
+J += [("feed" + n, "scen_feed", dict({"MEMFS": "1"}, **{k: str(v) for k, v in e.items()}), "PASS FEED", "FAIL FEED") for n, e in (      # tanks that fill up in flight, engines that cannot tell their fuel: no false warning, and the right one when the supply ends
+      ("steady", dict(FUEL0=1000, BURN=60, FEED=60, LEARN=30)), ("gush", dict(FUEL0=1000, BURN=60, FEED=45, FEEDPER=9)), ("big", dict(FUEL0=6000, BURN=60, FEED=30, FEEDPER=35)), ("weak", dict(FUEL0=1000, BURN=60, FEED=16)),
+      ("noread", dict(NOFUELREAD=1)), ("ends", dict(FUEL0=6000, BURN=60, FEED=60, FEEDEND=120, WANT="low", DUR=900)), ("endsl", dict(FUEL0=6000, BURN=60, FEED=60, FEEDEND=100, WANT="low", DUR=900, LEARN=60)),
+      ("none", dict(FUEL0=6000, BURN=60, WANT="low", DUR=900, LEARN=60)))]
+J += [("setnosable", "scen_flap", dict(C, PLANE="tools/sim/planes60/14.lua", SETUPONLY="1", NOSABLE="1", SHOTS="1"), "SETUP: done", "NOT DONE")]      # the mod CC: Sable is missing at first: setup says so and goes on when it is there
 J += [("setmon", "scen_flap", dict(C, PLANE="tools/sim/planes60/14.lua", SETUPONLY="1", FARMON="3,1,0 3,2,0"), "SETUP MONITORS 1", "NOT DONE"),      # a monitor only the router reaches: two blocks of one screen = one entry
       ("setmon_n", "scen_flap", dict(C, PLANE="tools/sim/planes60/31.lua", SETUPONLY="1", FARMON="3,1,0 3,2,0", FARYES="n"), "SETUP MONITORS 0", "NOT DONE"), ("setmon_l", "scen_flap", dict(C, PLANE="tools/sim/planes60/14.lua", SETUPONLY="1", LATE="1"), "SETUP: done", "NOT DONE")]
 J += [("circlight", "scen_circ", dict(C, PLANE="tools/sim/planesprop/light1.lua", FASTER="380"), "END CIRC GOOD", None), ("circslow", "scen_circ", dict(C, PLANE="tools/sim/planesprop/light5.lua", FASTER="620"), "END CIRC GOOD", None),
@@ -165,6 +170,12 @@ J += [("pat" + n, "scen_pat", dict({"MEMFS": "1"}, **e), "PASS PAT", "FAIL PAT")
       ("zonea", {"KIND": "area", "ZONE": "GUN 6000 -14000 700", "DUR": "3800"}), ("light", {"KIND": "orb", "SETUP": "src/setup.lua", "RUDON": "1", "PLANE": "tools/sim/planesprop/light2.lua", "RAD": "800", "WX": "1500", "WZ": "-4000", "DUR": "2500", "GOAL": "500"}))]
 J += [("patrv" + k, "scen_patrv", {"MEMFS": "1", "RV": k}, "PASS PATRV", "FAIL PATRV") for k in ("two", "leg", "clear", "grow", "edge", "zone", "gone", "laps", "stop", "else", "beside", "up", "upturn", "down", "downturn", "again", "low")]
 J += [("prest" + k, "scen_patrest", {"MEMFS": "1", "KIND": k}, "PASS PATREST", "FAIL PATREST") for k in ("orb", "area", "plain")] + [("free", "scen_free", {"MEMFS": "1"}, "ALL PASS", "SOME FAIL")]
+# default thrusters (x1.1): the nose has to come up early, or it never leaves its wheels (real flights 2026-12-25); weaker than remembered on a short runway: it stops at once
+W = {"MEMFS": "1", "THRX": "1.1", "PP": "noseW=0.9", "GNDMU": "4", "Q": "0"}
+J += [("weakto", "scen_shortto", dict(W, LEN="1600"), "SHORTTO 1600: PASS", "lift at -"), ("weakto3", "scen_shortto", dict(W, LEN="1600", THRFILE="3"), "SHORTTO 1600: PASS", "lift at -"),
+      ("weakrwy", "scen_shortto", dict(W, LEN="600", THRFILE="3"), ("SHORTTO 600: PASS", "ENGINES WEAKER, RUNWAY"), "SHORTTO 600: FAIL"), ("weakno", "scen_shortto", dict(W, LEN="600"), "T/O RWY SHORT", "FAIL")]
+# another fuel in the tanks during the flight, nobody tells the program
+J += [(n, "scen_fuelkind", dict({"MEMFS": "1"}, **e), ("FUELKIND", "PASS", "crashed=false"), "noticed after never") for n, e in (("fuel04", {"K": "0.4"}), ("fuel16", {"K": "1.6"}), ("fuel3", {"K": "3", "THRX": "1.1", "GNDDRAG": "0.05"}), ("fuel25", {"K": "2.5", "THRX": "1.1", "GNDDRAG": "0.05", "AT": "250"}), ("fuel06", {"K": "0.6", "AT": "200"}), ("fuel2", {"K": "2", "THRX": "1.1", "GNDDRAG": "0.05", "AT": "300"}))]
 def run(j):
     n, sc, env, must, mustnot = j
     box = tempfile.mkdtemp(prefix="pp_%s_" % n)
