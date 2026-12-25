@@ -951,7 +951,7 @@ With the mod **HUD Glasses CC**: put its HUD modem next to the computer, hold th
 A program for your PC. Its six steps: choose the aircraft, look at it, will it fly, tune, install, after flying.
 - **Windows:** double-click `Protopilot.exe`. Nothing else is needed. Windows may warn about an unknown program: *More info*, *Run anyway*.
 - **Linux:** unpack `Protopilot-linux.tar.gz`, double-click `Protopilot-linux`.
-- **Mac, or if you prefer to use your own Python:** unpack `Protopilot-3.5.4.zip` and double-click the start file.
+- **Mac, or if you prefer to use your own Python:** unpack `Protopilot-3.5.5.zip` and double-click the start file.
 - It opens in its own window. Closing the window ends the program.
 - It works for planes, helicopters, multicopters, VTOLs and airships.
 - The one-file versions bring all they need. The zip runs on Python 3.9 or newer; if Windows has none, its start file offers to install it: press Y. Its test flights borrow the Java of your Minecraft launcher and the Lua inside CC: Tweaked.
@@ -963,7 +963,7 @@ A program for your PC. Its six steps: choose the aircraft, look at it, will it f
 - It only reads your worlds and schematics. It writes to an aircraft only when you press Install in a world that is closed, and keeps a copy of the old files.
 - Planes check themselves once in the game after that: are all parts there, where is the nose, do the flaps move the right way? Look closely at the flaps. `setup check` on the computer repeats it.
 - Four small aircraft to try are in the folder `example-aircraft` of the project page (schematics for the Create schematicannon; give the finished one an assembler).
-- **The same settings on a second aircraft:** the program `clone` on the aircraft's computer copies them with a floppy disk (disk drive beside the computer, or on a wired modem). Planes: speeds, PERF settings, learned lift, takeoff and landing distances, thrust setting, voice, HUD and screen choice. Helicopters, multicopters, VTOLs and airships: the learned tuning, limits and cruise speed. Runways or pads, waypoints and no-fly zones only if you say yes; what the second aircraft knows already stays. Never copied: where the nose is, which way the flaps move, HOME, the radio name, the timetable and the logbook. An engine may be up to 2 blocks off (a big thruster has several blocks), a flap 1 block. It warns if the weight differs by more than 5 %.
+- **The same settings on a second aircraft:** the program `clone` on the aircraft's computer copies them with a floppy disk (disk drive beside the computer, or on a wired modem), or as the file `protopilot_clone.txt` that you drag onto the other computer, for example from single player to a server. Stop Protopilot with Ctrl+T first. Planes: speeds, PERF settings, learned lift, takeoff and landing distances, thrust setting, voice, HUD and screen choice. Helicopters, multicopters, VTOLs and airships: the learned tuning, limits and cruise speed. Runways or pads, waypoints and no-fly zones only if you say yes; what the second aircraft knows already stays. Never copied: where the nose is, which way the flaps move, HOME, the radio name, the timetable and the logbook. An engine may be up to 2 blocks off (a big thruster has several blocks), a flap 1 block. It warns if the weight differs by more than 5 %.
 - After you rebuilt an aircraft, run it through the program again. The autopilot notices the change and repeats its test movements at the next takeoff.
 
 ## Every flight again: the replay (desktop program, step 6)

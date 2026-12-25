@@ -1,6 +1,6 @@
--- clone.lua : the settings of one aircraft for another one that is built the same, on a floppy disk. For planes (Protopilot) and hovering craft (Protopilot hover).
+-- clone.lua : the settings of one aircraft for another one that is built the same, on a floppy disk or as a file (from a single player world to a server). For planes (Protopilot) and hovering craft (Protopilot hover).
 -- On the tuned aircraft: disk drive with a floppy disk beside the computer, hold Ctrl+T, type  clone . Then the disk into the drive of the second aircraft, on which Protopilot is installed already,
--- and  clone  there. It compares both: engines and flaps must stand in the same places. What belongs to one aircraft only (its nose, its parts, its name on the radio, its logbook) stays there.
+-- and  clone  there. Without a disk it writes the file into the computer itself; on the other aircraft that file is dragged onto the computer's window. It compares both: engines and flaps must stand in the same places. What belongs to one aircraft only (its nose, its parts, its name on the radio, its logbook) stays there.
 local FILE = "protopilot_clone.txt"
 local HOVER = fs.exists("/craft.txt")
 local TUNE = { "/apset.txt", "/fms_perf.txt", "/fms_learn.txt", "/lperf.txt", "/thrust.txt", "/tail.txt", "/mcdu_cfg.txt", "/voice.txt", "/hud.txt" }      -- (not frame.txt and fms_cfg.txt: how it was assembled)
@@ -53,16 +53,20 @@ local function find()      -- the floppy disk
 end
 
 -- ===== onto the disk =====
-local function store(d, dir)
-  local A = shape(); local T = { v = 1, hover = HOVER, name = A.name or os.getComputerLabel() or "AIRCRAFT", E = A.E, F = A.F, kg = mass(), set = {}, places = {} }
+local function store(d, dir)      -- d = the drive; nil: into the computer itself
+  local A = shape(); local T = { v = 1, hover = HOVER, name = A.name or os.getComputerLabel() or "AIRCRAFT", day = os.date and os.date("%Y-%m-%d %H:%M") or nil, E = A.E, F = A.F, kg = mass(), set = {}, places = {} }
   if #A.E + #A.F == 0 then print("I do not know this aircraft yet. Fly it once, or run its setup."); return end
   if HOVER then T.set.tune = load("/hover_tune.txt"); local c = load("/hover_cfg.txt"); if c then T.places.pads = c.pads; if c.pads then c.pads.HOME = nil end; c.pads = nil; T.set.cfg = c end; T.places.zones = load("/zones.txt")
   else
     for _, p in ipairs(TUNE) do T.set[p] = load(p) end; for _, p in ipairs(PLACES) do T.places[p] = load(p) end
     for k, r in pairs(T.places["/airports.txt"] or {}) do if type(r) == "table" and r.tmp then T.places["/airports.txt"][k] = nil end end
   end
-  save(dir .. "/" .. FILE, copy(T)); pcall(d.setDiskLabel, "Protopilot: " .. tostring(T.name)); if term.isColor() then term.setTextColor(colors.lime) end
+  save(dir .. "/" .. FILE, copy(T)); if d then pcall(d.setDiskLabel, "Protopilot: " .. tostring(T.name)) end; if term.isColor() then term.setTextColor(colors.lime) end
   print("Saved: the settings of " .. tostring(T.name) .. "."); term.setTextColor(colors.white)
+  if not d then
+    print("Single player: the file is on your PC, in the folder of this world:"); print("computercraft/computer/" .. tostring(os.getComputerID()) .. "/" .. FILE)
+    print("In the other aircraft (Protopilot must be installed there): hold Ctrl+T, drag the file onto the window of its computer, type  clone ."); return
+  end
   print("Now put the disk into the drive of the other aircraft and type  clone  there. Protopilot must be installed on it already.")
 end
 
@@ -73,8 +77,8 @@ local function merge(old, new)      -- places: what this aircraft knows stays, t
   else for k, q in pairs(new) do if old[k] == nil then old[k] = q; n = n + 1 end end end
   return old, n
 end
-local function fetch(T)
-  local A = shape(); print("On the disk: " .. tostring(T.name))
+local function fetch(T, from)
+  local A = shape(); print(from .. ": " .. tostring(T.name))
   if T.hover ~= HOVER then print("That is " .. (T.hover and "a hovering craft" or "a plane") .. ", this is not. Its settings do not fit."); return end
   if #A.E + #A.F == 0 then print("Install Protopilot on this aircraft first."); return end
   local ok, v = pcall(function() return sublevel.getLinearVelocity() end)
@@ -100,11 +104,19 @@ local function fetch(T)
 end
 
 local d, dir = find()
-if not d then
-  print("Copies the settings of this aircraft to another one that is built the same."); print("Put a disk drive beside the computer, a floppy disk into it, and type  clone  again."); return
+local function look(p) if not fs.exists(p) then return nil end; local T = load(p); if T and T.v == 1 and type(T.E) == "table" and type(T.F) == "table" and type(T.set) == "table" and type(T.places) == "table" then return T end; print(p .. " is damaged or something else. I leave it alone.") end
+local here = "/" .. FILE; if not fs.exists(here) and shell and shell.resolve then here = "/" .. shell.resolve(FILE):gsub("^/+", "") end      -- (dragged onto the window it lands in the folder the shell is in)
+local TD, TC = d and look(dir .. "/" .. FILE), look(here)
+local function who(T) return tostring(T.name) .. (T.day and " (saved " .. tostring(T.day) .. ")" or "") end
+if not TD and not TC then
+  if d then if yes("Save the settings of this aircraft on the disk?") then store(d, dir) end; return end
+  print("Copies the settings of this aircraft to another one that is built the same."); print("In the same world a floppy disk is easier: put a disk drive beside the computer, a disk into it, and type  clone  again.")
+  if yes("Save them as a file in this computer instead, for example for a server?") then store(nil, "") end; return
 end
-local T = load(dir .. "/" .. FILE)
-if T and T.v == 1 then
-  print("On the disk are the settings of " .. tostring(T.name) .. "."); print("1  Load them into this aircraft"); print("2  Save this aircraft's settings on the disk instead"); write("1 or 2? ")
-  local a = tostring(read() or ""); if a == "1" then fetch(T) elseif a == "2" then store(d, dir) else print("Nothing changed.") end
-elseif yes("Save the settings of this aircraft on the disk?") then store(d, dir) end
+local O = {}
+if TD then O[#O + 1] = { "Load " .. who(TD) .. " from the disk", function() fetch(TD, "On the disk") end } end
+if TC then O[#O + 1] = { "Load " .. who(TC) .. " from the file in this computer", function() fetch(TC, "In the file") end } end
+if d then O[#O + 1] = { "Save this aircraft's settings on the disk", function() store(d, dir) end } end
+O[#O + 1] = { "Save this aircraft's settings as a file in this computer", function() store(nil, "") end }
+for i, o in ipairs(O) do print(i .. "  " .. o[1]) end; write("1 to " .. #O .. "? ")
+local o = O[tonumber(read() or "") or 0]; if o then o[2]() else print("Nothing changed.") end

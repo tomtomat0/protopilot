@@ -437,7 +437,7 @@ Most planes need none of these. In **PERF**, light blue means the computer decid
 
 ### Two aircraft that are built the same
 
-You have tuned one and want the same settings on the other? Copy them with a floppy disk:
+You have tuned one and want the same settings on the other? In the same world, copy them with a floppy disk:
 
 1. Install Protopilot on the second aircraft as in chapter 2. You can use the same `protopilot.lua`.
 2. In the **tuned** aircraft, put a **disk drive** beside the computer and a **floppy disk** into it. Park, hold Ctrl+T until Protopilot stops, and type `clone`. Answer `y`.
@@ -445,6 +445,15 @@ You have tuned one and want the same settings on the other? Copy them with a flo
 4. It compares both aircraft. If they are the same, it takes over the speeds, the settings and everything the first one learned. It also asks whether you want the runways, waypoints and no-fly zones.
 
 Then restart the first aircraft with Ctrl+R. The second one restarts by itself.
+
+**From single player to a server (no disk needed):**
+
+1. In the tuned aircraft: park, hold Ctrl+T until Protopilot stops, and type `clone`. Choose to save the settings as a file in this computer. It shows where the file is on your PC: in the folder of your world, `computercraft/computer/NUMBER/protopilot_clone.txt`.
+2. On the server, install Protopilot on the aircraft as in chapter 2. Park, open the computer itself (not a monitor) and hold Ctrl+T until Protopilot stops.
+3. Drag the file onto the game window, type `clone` and choose the file.
+4. Say no to the runways and waypoints, unless the server has the same map.
+
+From a server to somewhere else you need the server's files, because the file is saved there and not on your PC.
 
 "The same" means: engines and flaps in the same places, and the computer and both routers in the same places too. If something is different, `clone` says so and leaves the learned values out, because they would be wrong there. The second aircraft keeps its own name on the radio, its logbook and its timetable.
 

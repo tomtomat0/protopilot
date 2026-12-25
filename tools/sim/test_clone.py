@@ -8,7 +8,8 @@ local function real(p) p = "/" .. p:gsub("^/+", ""); if p:sub(1, 5) == "/disk" t
 unpack = table.unpack
 colors = setmetatable({}, { __index = function() return 1 end }); term = { isColor = function() return true end, setTextColor = function() end }
 function write(s) io.write(s) end; function read() local a = table.remove(answers, 1); assert(a, "asked more than expected"); print("> " .. a); return a end; sleep = function() end
-os.reboot = function() print("REBOOT"); os.exit(0) end; os.getComputerLabel = function() end
+os.reboot = function() print("REBOOT"); os.exit(0) end; os.getComputerLabel = function() end; os.getComputerID = function() return 7 end
+if os.getenv("DIR") then shell = { resolve = function(p) return os.getenv("DIR") .. "/" .. p end } end
 fs = {}; function fs.exists(p) return os.rename(real(p), real(p)) and true or false end; function fs.delete(p) os.remove(real(p)) end; function fs.move(a, b) assert(os.rename(real(a), real(b))) end
 function fs.combine(a, b) return a .. "/" .. b end; function fs.getDir(p) return p:match("(.*)/") or "" end
 function fs.open(p, m) local f = io.open(real(p), m); if not f then return nil end; return { readAll = function() return f:read("a") end, write = function(s) f:write(s) end, close = function() f:close() end } end
@@ -55,7 +56,19 @@ C = pc("c", aircraft=(PL % "OTHER").replace("{22,0,2}", "{25,0,6}")); o = run(C,
 E = pc("e", aircraft=(PL % "NEAR").replace("{22,0,2}", "{23,1,2}")); o = run(E, disk, "1", "y", "n", KG="130"); check("another block of the same engine, other weight: fits, says so", "REBOOT" in o and "weighs 130" in o and (E / "fms_learn.txt").exists() and not (E / "airports.txt").exists(), o)
 F = pc("f", parts='{p={["ENGINE 1"]={22,0,-2,"thruster"},["ENGINE 2"]={22,0,2,"thruster"},["WING FLAP 1"]={30,1,3,"b"},["WING FLAP 2"]={30,1,-7,"b"},RUDDER={44,3,0,"b"},["WHEEL 1"]={1,1,1,"w"}}}'); o = run(F, disk, "1", "y", "n"); check("the first aircraft, without a file of its own, fits by its parts", "REBOOT" in o, o)
 o = run(B, disk, "1", MOVE="20"); check("not while it moves", "park first" in o, o)
-o = run(B, disk, NODRIVE="1"); check("no drive: says what to build", "disk drive" in o, o); o = run(pc("n"), D / "disk", "2"); check("an unknown aircraft is not saved", "do not know" in o, o)
+o = run(B, disk, "n", NODRIVE="1"); check("no drive: says what to build", "disk drive" in o, o); (B / "protopilot_clone.txt").unlink(missing_ok=True); o = run(pc("n"), D / "disk", "2"); check("an unknown aircraft is not saved", "do not know" in o, o)
+# without a disk: a file, from one world to another
+o = run(A, disk, "y", NODRIVE="1"); f = A / "protopilot_clone.txt"; check("no drive: saved as a file, says where it is", "computercraft/computer/7/protopilot_clone.txt" in o and f.exists() and "LABEL" not in o, o)
+o = run(A, disk, "n", NODRIVE="1") if f.unlink() is None else ""; check("no drive, no: nothing is written", not f.exists(), o); run(A, disk, "y", NODRIVE="1")
+def drop(d, sub=""):
+    (d / sub).mkdir(exist_ok=True); (d / sub / f.name).write_text(f.read_text()); return d
+G = drop(pc("g", aircraft=PL % "SERVER", frame="{k=8}")); o = run(G, disk, "1", "y", "n", NODRIVE="1")
+check("file dropped on the other aircraft: loaded, places left out", "REBOOT" in o and "61" in (G / "fms_perf.txt").read_text() and "8" in (G / "frame.txt").read_text() and not (G / "airports.txt").exists(), o)
+G2 = drop(pc("g2", aircraft=PL % "SERVER"), "air"); o = run(G2, disk, "1", "y", "n", NODRIVE="1", DIR="air"); check("file dropped into another folder: found", "REBOOT" in o and (G2 / "fms_perf.txt").exists(), o)
+G3 = drop(pc("g3", aircraft=PL % "BOTH")); o = run(G3, disk, "2", "y", "n"); check("disk and file: both offered, the file chosen", "from the disk" in o and "In the file: JET" in o and "REBOOT" in o, o)
+G4 = drop(pc("g4", aircraft=(PL % "OTHER").replace("{22,0,2}", "{25,0,6}"))); o = run(G4, disk, "1", "n", NODRIVE="1"); check("file of another build: nothing learned is copied", "built differently" in o and not (G4 / "fms_learn.txt").exists(), o)
+G5 = pc("g5", aircraft=PL % "BAD"); (G5 / f.name).write_text("{v=1,set={"); o = run(G5, disk, "n", NODRIVE="1"); check("a damaged file is left alone", "damaged" in o and (G5 / f.name).read_text() == "{v=1,set={", o)
+o = run(G3, disk, "9"); check("a wrong number changes nothing", "Nothing changed" in o, o)
 # hovering craft, real ones
 def craft(n):
     return (ROOT / "suite/hover/craft" / (n + ".txt")).read_text()
