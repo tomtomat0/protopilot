@@ -1,5 +1,12 @@
 # Protopilot
 
+[![Release: v3.5.7](https://img.shields.io/badge/Release-v3.5.7-22d3ee?style=flat)](../../releases/latest)
+[![Minecraft: 1.21.1](https://img.shields.io/badge/Minecraft-1.21.1-34d399?style=flat)](#requirements)
+[![Loader: NeoForge](https://img.shields.io/badge/Loader-NeoForge-f97316?style=flat)](#requirements)
+[![Platform: Windows | Linux | Mac](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20Mac-3b82f6?style=flat)](#start)
+[![Python: 3.9+, only for the zip](https://img.shields.io/badge/Python-3.9%2B%20for%20the%20zip-3776ab?style=flat&logo=python&logoColor=white)](#start)
+[![License: MIT](https://img.shields.io/badge/License-MIT-a78bfa?style=flat)](LICENSE)
+
 An autopilot for your own aircraft in Minecraft with Create Aeronautics. For planes, helicopters, multicopters, VTOLs and airships of any size.
 
 ![The desktop program: an aircraft, and a flight played back](docs/program.jpg)

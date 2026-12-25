@@ -399,23 +399,23 @@ end
 
 -- ---------------------------------------------------------------- airports to share ---
 local function list() local L = {}
-  for id, r in pairs(APT) do if r.ex and r.apt and not r.tmp and #r.apt <= 6 then local o = FR.oppRwy(id); if not o or id < o then L[#L + 1] = { n = r.apt, x1 = r.x, z1 = r.z, x2 = r.ex, z2 = r.ez, y = r.elev, y2 = r.elev2 } end end end
+  for id, r in pairs(APT) do if r.ex and r.apt and not r.tmp and #r.apt <= 6 then local o = FR.oppRwy(id); if not o or id < o then L[#L + 1] = { i = id:match("/(.+)$"), j = o and o:match("/(.+)$"), n = r.apt, x1 = r.x, z1 = r.z, x2 = r.ex, z2 = r.ez, y = r.elev, y2 = r.elev2 } end end end
   table.sort(L, function(a, b) return a.n < b.n end); return L end
 local function share(to) local L, n = list(), 0; if not R.on then return R.why end; for i = 1, #L, 12 do local q = {}; for k = i, min(i + 11, #L) do q[#q + 1] = L[k] end; if R:send("apt", { list = q, to = to }) then n = n + #q end end; return n > 0 and n .. " RUNWAYS SENT" or "NO RUNWAY TO SEND" end
-local function known(o) for _, r in pairs(APT) do if r.ex and ((r.x - o.x1) ^ 2 + (r.z - o.z1) ^ 2 < 3600 and (r.ex - o.x2) ^ 2 + (r.ez - o.z2) ^ 2 < 3600 or (r.x - o.x2) ^ 2 + (r.z - o.z2) ^ 2 < 3600 and (r.ex - o.x1) ^ 2 + (r.ez - o.z1) ^ 2 < 3600) then return true end end end
+local function known(o) for _, r in pairs(APT) do if r.ex and FR.sameRwy(r, o.x1, o.z1, o.x2, o.z2) and ((r.x - o.x1) ^ 2 + (r.z - o.z1) ^ 2 < 3600 and (r.ex - o.x2) ^ 2 + (r.ez - o.z2) ^ 2 < 3600 or (r.x - o.x2) ^ 2 + (r.z - o.z2) ^ 2 < 3600 and (r.ex - o.x1) ^ 2 + (r.ez - o.z1) ^ 2 < 3600) then return true end end end
 local function offers(who, d)
   if type(d.list) ~= "table" then return end; local n = 0
   for i = 1, min(#d.list, 12) do local a = d.list[i]
     local o = type(a) == "table" and { from = who, n = word(a.n, 6):gsub("[^A-Z0-9]", ""), x1 = num(a.x1), z1 = num(a.z1), x2 = num(a.x2), z2 = num(a.z2), y = num(a.y, 2000), y2 = num(a.y2, 2000) }
     if o and o.n ~= "" and o.x1 and o.z1 and o.x2 and o.z2 and o.y then local l = sqrt((o.x1 - o.x2) ^ 2 + (o.z1 - o.z2) ^ 2); o.len = round(l)
-      local dup = known(o); for _, q in ipairs(O) do if abs(q.x1 - o.x1) + abs(q.z1 - o.z1) < 60 then dup = true end end
+      local dup = known(o); for _, q in ipairs(O) do if abs(q.x1 - o.x1) + abs(q.z1 - o.z1) < 60 and FR.sameRwy({ x = q.x1, z = q.z1, ex = q.x2, ez = q.z2, crs = deg(math.atan2(q.x2 - q.x1, q.z1 - q.z2)) }, o.x1, o.z1, o.x2, o.z2) then dup = true end end
       if l >= 100 and l <= 20000 and not dup and #O < 60 then O[#O + 1] = o; n = n + 1 end end end
   if n > 0 then say(who .. " OFFERS " .. n .. " RUNWAYS: LINK > AIRPORTS") end
 end
 local function take(o)      -- after a tap. A name that is used elsewhere gets a number
   if known(o) then return o.n .. " IS SAVED ALREADY" end
-  local n, i = o.n, 1; local c = floor((deg(math.atan2(o.x2 - o.x1, o.z1 - o.z2)) % 360) / 10 + 0.5)
-  local function used(s) for id, r in pairs(APT) do if (r.apt or id:match("^[^/]+")) == s then if (r.x - o.x1) ^ 2 + (r.z - o.z1) ^ 2 > 9e6 then return true end; local k = tonumber(id:match("/(%d+)")); if k and (k - c) % 18 == 0 then return true end end end end
+  local n, i = o.n, 1;
+  local function used(s) for id, r in pairs(APT) do if (r.apt or id:match("^[^/]+")) == s then if (r.x - o.x1) ^ 2 + (r.z - o.z1) ^ 2 > 9e6 then return true end; if FR.sameRwy(r, o.x1, o.z1, o.x2, o.z2) then return true end end end end
   while used(n) and i < 99 do i = i + 1; n = o.n:sub(1, 6 - #tostring(i)) .. i end
   local ok, e = A.saveRwyEnds(n, o.x1, o.z1, o.x2, o.z2, o.y, nil, o.y2); return ok and "RUNWAY " .. ok .. " SAVED" or tostring(e)
 end

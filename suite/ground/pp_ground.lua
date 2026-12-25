@@ -281,9 +281,12 @@ function Fl:addApt(nm, x, z, src, y)
   a = { key = key, nm = nm, x = x, z = z, y = y, src = src, rw = {} }; self.apts[key] = a; self.rev = self.rev + 1; return a
 end
 function Fl:addRwy(a, id, x, z, crs, len)
-  if not a then return end; id = id:upper():gsub("[^A-Z0-9]", ""):sub(1, 3); if id == "" then local n = round((crs or 0) / 10) % 36; id = fmt("%02d", n == 0 and 36 or n) end
+  if not a then return end; id = id:upper():gsub("[^A-Z0-9]", ""):sub(1, 3); if id == "" then local n = round((crs or 0) / 10) % 36; id = fmt("%02d", n == 0 and 36 or n)
+    local b, i = id, 0; while a.rw[id] and i < 8 and d2(x, z, a.rw[id].x, a.rw[id].z) > 60 ^ 2 do i = i + 1; id = b .. ("BDEFGHJK"):sub(i, i) end end      -- (one beside it, and nobody said a name)
+  for k, q in pairs(a.rw) do if k ~= id and crs and q.crs and d2(x, z, q.x, q.z) < 9 and abs((q.crs - crs + 180) % 360 - 180) < 3 then      -- the same runway under another name: a second one was built beside it
+    if #k > #id then id = k else a.rw[k] = nil; self.rev = self.rev + 1 end; break end end
   local r = a.rw[id]; crs = crs and crs % 360
-  if not r then local n = 0; for _ in pairs(a.rw) do n = n + 1 end; if n >= 12 then return end; r = {}; a.rw[id] = r; self.rev = self.rev + 1 end
+  if not r then local n = 0; for _ in pairs(a.rw) do n = n + 1 end; if n >= 36 then return end; r = {}; a.rw[id] = r; self.rev = self.rev + 1 end
   if r.x ~= x or r.z ~= z or (crs and r.crs ~= crs) or (len and r.len ~= len) then r.x, r.z, r.crs, r.len = x, z, crs or r.crs, len or r.len; self.rev = self.rev + 1 end
   return r
 end
@@ -312,7 +315,7 @@ function Fl:hear(from, ty, d, peer, now)      -- a message that passed the radio
   elseif ty == "apt" and type(d.list) == "table" then      -- { n = name, x1, z1, x2, z2 = the two ends of the runway, y = height }
     local n = 0; for i = 1, min(#d.list, 40) do local v = d.list[i]; if type(v) == "table" then
       local a, b, c, e = num(v.x1, -BIGN, BIGN), num(v.z1, -BIGN, BIGN), num(v.x2, -BIGN, BIGN), num(v.z2, -BIGN, BIGN)
-      if a and b then local ok; if c and e and (a ~= c or b ~= e) then ok = self:learn(nil, v.n, a, b, G.bearing(a, b, c, e), G.dist(a, b, c, e), v.y) else ok = self:learn(nil, v.n, a, b, nil, nil, v.y) end
+      if a and b then local ok; if c and e and (a ~= c or b ~= e) then local i, j = word(v.i, 3), word(v.j, 3); local nm = word(v.n, 12) or ""; ok = self:learn(i and nm .. "/" .. i, v.n, a, b, G.bearing(a, b, c, e), G.dist(a, b, c, e), v.y); if ok and j then self:learn(nm .. "/" .. j, v.n, c, e, G.bearing(c, e, a, b), G.dist(a, b, c, e), v.y) end else ok = self:learn(nil, v.n, a, b, nil, nil, v.y) end
         if ok then n = n + 1 end end end end
     return "apt", n
   end
@@ -449,7 +452,7 @@ function Fl:offer()      -- the known runways as a list for the aircraft: only t
   local L = {}
   for _, a in ipairs(self:aptList()) do local had = {}
     for _, r in pairs(a.rw) do if a.y and r.len and r.len > 30 then
-      local u, v = farEnd(r); local mx, mz = round((r.x + u) / 2), round((r.z + v) / 2); local dup; for _, q in ipairs(had) do if d2(mx, mz, q[1], q[2]) < 100 ^ 2 then dup = true end end
+      local u, v = farEnd(r); local mx, mz = round((r.x + u) / 2), round((r.z + v) / 2); local dup; for _, q in ipairs(had) do if d2(mx, mz, q[1], q[2]) < 15 ^ 2 then dup = true end end
       if not dup then had[#had + 1] = { mx, mz }; L[#L + 1] = { n = a.nm, x1 = round(r.x), z1 = round(r.z), x2 = round(u), z2 = round(v), y = a.y } end end end end
   return L
 end

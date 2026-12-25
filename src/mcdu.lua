@@ -808,7 +808,7 @@ function P.RWYS()
         if s == "" then sp = k; spMsg = nil; return end
         if s == "CLR" then
           if PLAN.dest == k or (TMPY and TMPY.dest == k) then return "DEST RWY - NOT ALLOWED" end
-          APTS[k] = nil; A.saveApts(); return true
+          APTS[k] = nil; A.saveApts(); A.FR.rwyNames(aptOf(k)); return true
         end
         return "NOT ALLOWED"
       end,
@@ -1245,14 +1245,14 @@ local function aptBad(apt)
   end
   return why or "no runway"
 end
-local function ezGo(apt, near)      -- near: LAND NEAREST keeps the further landings, but asks before it flies on
-  local id = bestRwy(apt)
+local function ezGo(apt, near, rw)      -- near: LAND NEAREST keeps the further landings, but asks before it flies on
+  local id = rw or bestRwy(apt)      -- rw: this runway and no other
   if not id then return end
   local r = APTS[id]
   local Ap = A.APP(r)
   if Ap.tooShort then ezToast(fmt("%s RUNWAY TOO SHORT: %d m, NEEDS %d m", apt, r.len, Ap.needS)); return end
-  local bad = aptBad(apt)
-  if bad == "no landing" then ezToast("NO LANDING ALLOWED AT " .. apt .. " (EDIT > RULES)"); return end
+  local bad = not rw and aptBad(apt) or nil; if rw and A.FR.noUse(rw) then ezToast(A.FR.noUse(rw)); return end
+  if bad == "no landing" then ezToast("NO LANDING ALLOWED AT " .. apt .. " (OPEN > EDIT > RULES)"); return end
   if bad == "thin air" then ezToast("THE AIR IS TOO THIN FOR THIS PLANE AT " .. apt); return end
   if bad == "no-fly zone" then ezToast((A.FR.noUse(id) or "NO-FLY ZONE BEFORE " .. apt) .. ". CHANGE IT: MAP > ZONES"); return end
   if bad == "hill" then ezToast("THE HILL BEFORE " .. apt .. " IS TOO HIGH TO LAND"); return end
@@ -1975,11 +1975,12 @@ function EZ.scrSaveAs(t)
 end
 
 -- runway form: name + both ends (typed, or HERE while standing on it); verdict shown before saving
-local function openRwyForm(apt)
+local function openRwyForm(apt, id)      -- id: change this runway; only apt: one more runway at this airport
   -- a new runway that was started and not saved yet (the pilot looked at another page while driving to the other end)
-  if not apt and EZ.draft then EZ.form = EZ.draft; EZ.scr = "rwy"; ezToast("GOING ON WITH THE RUNWAY YOU STARTED"); return end
-  local f = { name = apt or "", x1 = "", z1 = "", x2 = "", z2 = "", y = "", focus = apt and "x2" or "name", apt = apt }
-  local id = apt and bestRwy(apt); local r = id and APTS[id]
+  local back = EZ.scr == "apt" and "apt" or nil
+  if not id and EZ.draft then EZ.form = EZ.draft; EZ.scr = "rwy"; EZ.form.back = back; if apt then EZ.form.name, EZ.form.into = apt, apt end; ezToast("GOING ON WITH THE RUNWAY YOU STARTED"); return end
+  local f = { name = apt or "", x1 = "", z1 = "", x2 = "", z2 = "", y = "", focus = apt and "x2" or "name", apt = id and apt, into = not id and apt or nil, back = back }
+  local r = id and APTS[id]
   if r then
     f.id = id; f.fresh = "x2"
     f.x1, f.z1, f.y = tostring(round(r.x)), tostring(round(r.z)), r.elev and tostring(round(r.elev)) or ""
@@ -1988,7 +1989,7 @@ local function openRwyForm(apt)
   elseif S.onGround then f.x1, f.z1, f.y = tostring(round(S.x)), tostring(round(S.z)), tostring(round(S.y - CFG.gearOffset)); f.at = f.x1 .. "," .. f.z1 end
   -- a name that is still free stands there already (the first key replaces it): with taps alone the form could not be saved before
   if not apt then local n, i = "HOME", 1; while bestRwy(n) or WPDB[n] do i = i + 1; n = "RWY" .. i end; f.name = n; f.fresh = "name" end
-  EZ.form = f; EZ.scr = "rwy"; if not apt then EZ.draft = f end
+  EZ.form = f; EZ.scr = "rwy"; if not id then EZ.draft = f end
 end
 function EZ.fld(t, f, k, x, y, w)
   local on = f.focus == k
@@ -2098,7 +2099,7 @@ function EZ.scrHill(t)
     else tx(t, 2, 14, fmt("ok: comes in at %.1f\176", Ap.gs), colors.lime, colors.black) end
     tx(t, 2, 15, "Low ones near it, too!", colors.lightGray, colors.black)
   else btn(t, 2, 14, 25, 14, "I DON'T KNOW", colors.gray, colors.white, function() A.FR.unkOk = id; return back("COMES IN STEEP. WATCH IT, GO AROUND IF NEEDED") end) end
-  local other; for k, q in pairs(APTS) do if k ~= id and aptOf(k) == aptOf(id) then other = k end end
+  local other = A.FR.oppRwy(id)
   bottom(t, { { ((a.obsH or 0) > 0 or r.tops and #r.tops > 0) and "DONE" or "BACK", colors.gray, nil, function() return back() end },
     other and { "OTHER SIDE", Ap.obsBad and colors.green or colors.blue, nil, function()
       if PLAN.dest == id and h.trip then local e = easyEdit(function(P2) P2.dest = other end); if type(e) == "string" then return e end end
@@ -2107,7 +2108,7 @@ function EZ.scrHill(t)
 end
 local function scrRwy(t)
   local f = EZ.form
-  tx(t, 2, 3, f.apt and ("RUNWAY AT " .. f.apt) or "NEW RUNWAY", colors.cyan, colors.black)
+  tx(t, 2, 3, f.apt and ("RUNWAY " .. f.apt .. " " .. rwyNm(f.id)) or "NEW RUNWAY" .. (f.into and " AT " .. f.into or ""), colors.cyan, colors.black)
   local function fld(k, x, y, w) EZ.fld(t, f, k, x, y, w) end
   tx(t, 2, 4, "Name", colors.lightGray, colors.black); fld("name", 8, 4, 8)
   tx(t, 2, 6, "START", colors.lightGray, colors.black)
@@ -2153,18 +2154,16 @@ local function scrRwy(t)
   end
   local del = f.apt and { ezArmed("del") and "TAP AGAIN" or "DELETE", ezArmed("del") and colors.orange or colors.red, nil, function()
     if M.phase == "TAKEOFF" or M.phase == "ROLLOUT" or M.phase == "FLARE" or M.phase == "APPROACH" then return "NOT NOW - WAIT UNTIL PARKED" end
-    if PLAN.dest and aptOf(PLAN.dest) == f.apt then
-      if M.phase ~= "PARKED" then return "YOU ARE FLYING THERE - PICK ANOTHER AIRPORT FIRST" end
-    end
+    local o = A.FR.oppRwy(f.id)
+    if PLAN.dest and (PLAN.dest == f.id or PLAN.dest == o) and M.phase ~= "PARKED" then return "YOU ARE FLYING THERE - PICK ANOTHER RUNWAY FIRST" end
     if not ezArm("del") then return end
-    if PLAN.dest and aptOf(PLAN.dest) == f.apt then PLAN.dest = nil; A.savePlan() end
-    for k, r in pairs(APTS) do if (r.apt or k:match("^[^/]+")) == f.apt then APTS[k] = nil end end
-    A.saveApts(); EZ.scr = nil; A.FR.legRename(f.apt)
-    return "AIRPORT " .. f.apt .. " DELETED"
+    local n = rwyNm(f.id) .. (o and "/" .. rwyNm(o) or ""); A.FR.rwyDel(f.id); EZ.scr = f.back
+    if not bestRwy(f.apt) then EZ.scr = nil; A.FR.legRename(f.apt); return "AIRPORT " .. f.apt .. " DELETED" end
+    return "RUNWAY " .. n .. " DELETED"
   end } or nil
-  local bl = { { "BACK", colors.gray, nil, function() EZ.scr = nil; if not f.apt then EZ.draft = nil end end } }
+  local bl = { { "BACK", colors.gray, nil, function() EZ.scr = f.back; if not f.apt then EZ.draft = nil end end } }
   if del then bl[#bl + 1] = del end
-  if f.apt then bl[#bl + 1] = { "RULES", colors.blue, nil, function() EZ.rid = bestRwy(f.apt); EZ.scr = "rules" end } end
+  if f.apt then bl[#bl + 1] = { "RULES", colors.blue, nil, function() EZ.rid = f.id; EZ.scr = "rules" end } end
   bl[#bl + 1] = { "SAVE", colors.green, nil, function()
       if not f.name:match("^%w+$") or #f.name > 6 then return "GIVE IT A NAME (UP TO 6 LETTERS)" end
       if not len then return S.onGround and "SET THE LENGTH, OR BOTH ENDS OF THE RUNWAY" or "TYPE BOTH ENDS OF THE RUNWAY" end
@@ -2173,25 +2172,60 @@ local function scrRwy(t)
       if not gy then f.focus = "y"; return "TYPE THE GROUND Y THERE (F3)" end
       if len < 100 then return "ENDS ARE TOO CLOSE TOGETHER" end
       local new = f.name ~= f.apt
-      if new and bestRwy(f.name) and not ezArm("ow" .. f.name) then return f.name .. " IS SAVED ALREADY - SAVE AGAIN REPLACES IT" end
+      local same, gap, far = A.FR.rwyAt(f.name, x1, z1, x2, z2); local q
+      if new and f.apt and far then q = f.name .. " EXISTS: SAVE AGAIN MOVES THIS RUNWAY THERE"
+      elseif new and same then q = "RUNWAY " .. rwyNm(same) .. " IS THERE ALREADY - SAVE AGAIN REPLACES IT"
+      elseif new and far and far > 6000 then q = f.name .. " IS " .. kmTxt(far) .. " AWAY - SAVE AGAIN ADDS IT THERE"
+      elseif new and gap and gap < 40 then q = fmt("ONLY %d m BESIDE ANOTHER - SAVE AGAIN ADDS IT", round(gap))
+      elseif new and far and f.into ~= f.name then q = f.name .. " EXISTS: SAVE AGAIN ADDS A RUNWAY TO IT" end
+      if q and not ezArm("ow" .. q) then return q end
       local going = PLAN.dest and f.apt and aptOf(PLAN.dest) == f.apt
       if new and going and M.phase ~= "PARKED" then return "YOU ARE FLYING THERE - PICK ANOTHER AIRPORT FIRST" end
-      local opp = f.id and A.FR.oppRwy(f.id)
-      local ok, id, id2 = A.saveRwyEnds(f.name, x1, z1, x2, z2, gy, nil, (f.y == f.y0) and f.elev2 or nil)
+      local o = f.apt
+      if new and o and not far then local map = A.FR.aptName(o, f.name); f.id = map[f.id] or f.id; f.apt = f.name; A.FR.legRename(o, f.name) end      -- the whole airport gets the new name
+      local ok, id, id2, oth = A.saveRwyEnds(f.name, x1, z1, x2, z2, gy, nil, (f.y == f.y0) and f.elev2 or nil, f.id)
       if not ok then return (id == "ENDS TOO CLOSE") and "ENDS ARE TOO CLOSE TOGETHER" or tostring(id) end
-      -- renamed or turned: the runway as it was before must not stay in the list next to the new one
-      for old, now in pairs({ [f.id or 0] = id, [opp or 0] = id2 }) do
-        if APTS[old] and old ~= id and old ~= id2 then
-          APTS[now].app = APTS[now].app or APTS[old].app; APTS[old] = nil
-          if PLAN.dest == old then PLAN.dest = now; A.savePlan() end
-          A.saveApts()
-        end
-      end
-      if new and f.apt then A.FR.legRename(f.apt, f.name) end
-      EZ.scr = nil; if not f.apt then EZ.draft = nil end
+      if new and o and far and not bestRwy(o) then A.FR.legRename(o, f.name) end
+      EZ.scr = f.back; EZ.aptN = f.name; if not f.id then EZ.draft = nil end
+      if oth then ok = ok:gsub(" %d+M$", "") .. ". " .. oth end
       return "SAVED " .. ok .. (A.APP(APTS[id]).tooShort and " - TOO SHORT TO LAND" or "")
     end }
   bottom(t, bl)
+end
+-- one airport: all its runways. A tap flies to this one, EDIT changes it
+function EZ.scrApt(t)
+  local apt = EZ.aptN; local l = apt and A.FR.strips(apt) or {}; if #l == 0 then EZ.scr = nil; return end
+  local per = 4; tx(t, 2, 3, apt, colors.cyan, colors.black); pager(t, #l, per); local here = hereApt()
+  local on = here == apt and A.rwyUnder(40, 400)
+  tx(t, 2, 4, #l == 1 and "1 runway" or #l .. " runways", colors.lightGray, colors.black)
+  for i = 1, per do local q = l[EZ.pg * per + i]; local y = 2 + i * 3
+    if q then
+      local r = APTS[q[1]]; local b1, b2 = A.FR.noUse(q[1]), not q[2] or A.FR.noUse(q[2]); local at = on and (on == q[1] or on == q[2])
+      local arm = ezArmed("rw" .. q[1]); local dst = PLAN.dest and (PLAN.dest == q[1] or PLAN.dest == q[2])
+      local bg, fg = arm and colors.orange or dst and colors.green or colors.gray, arm and colors.black or colors.white
+      btn(t, 2, y, 19, y + 1, "", bg, fg, function()
+        if apt == here then return "YOU ARE AT " .. apt end
+        if b1 and b2 then return b1 end
+        if not S.onGround and not ezArm("rw" .. q[1]) then return ((M.phase == "APPROACH" or M.phase == "FLARE") and "GO AROUND, LAND ON " or "FLY TO RUNWAY ") .. rwyNm(q[1]) .. " NOW? TAP AGAIN" end
+        local id = A.FR.bestRwy(apt, q); ezGo(apt, nil, id); if PLAN.dest == id then EZ.tab = "fly" end end)
+      EZ.hits[#EZ.hits][6] = "RUNWAY " .. rwyNm(q[1])
+      tx(t, 3, y, rwyNm(q[1]) .. (q[2] and "/" .. rwyNm(q[2]) or ""), fg, bg)
+      local info = r.len and r.len .. "m" or "?m"; tx(t, 19 - #info, y, info, fg, bg)
+      local d1, d2 = EZDIR[floor(((r.crs or 0) % 360 + 22.5) / 45) % 8 + 1], EZDIR[floor(((r.crs or 0) % 360 + 202.5) / 45) % 8 + 1]
+      local bad = b1 and b2; local s = arm and "TAP AGAIN" or at and "you are here" or bad and "cannot land" or b1 and "only " .. rwyNm(q[2]) or q[2] and b2 and "only " .. rwyNm(q[1]) or q[2] and "flying " .. d1 .. " or " .. d2 or "flying " .. d1
+      tx(t, 3, y + 1, s:sub(1, 16), arm and colors.black or bad and colors.red or dst and colors.white or colors.lightGray, bg)
+      btn(t, 21, y, 25, y + 1, "EDIT", colors.blue, colors.white, function() openRwyForm(apt, A.FR.bestRwy(apt, q)) end)
+    end
+  end
+  bottom(t, { { "BACK", colors.gray, nil, function() EZ.scr = nil; EZ.pg = 0 end },
+    { ezArmed("dela") and "TAP AGAIN" or "DELETE ALL", ezArmed("dela") and colors.orange or colors.red, nil, function()
+      if M.phase == "TAKEOFF" or M.phase == "ROLLOUT" or M.phase == "FLARE" or M.phase == "APPROACH" then return "NOT NOW - WAIT UNTIL PARKED" end
+      local d = PLAN.dest and aptOf(PLAN.dest) == apt; if d and M.phase ~= "PARKED" then return "YOU ARE FLYING THERE - PICK ANOTHER AIRPORT FIRST" end
+      if not ezArm("dela") then return "THE AIRPORT AND ALL ITS RUNWAYS? TAP AGAIN" end
+      if d then PLAN.dest = nil; A.savePlan() end
+      for k, r in pairs(APTS) do if (r.apt or k:match("^[^/]+")) == apt then APTS[k] = nil end end
+      A.saveApts(); EZ.scr = nil; EZ.pg = 0; A.FR.legRename(apt); return "AIRPORT " .. apt .. " DELETED" end },
+    { "+ RUNWAY", colors.green, nil, function() openRwyForm(apt) end } })
 end
 local function scrPlaces(t)
   tx(t, 2, 3, "AIRPORTS", colors.cyan, colors.black)
@@ -2215,7 +2249,7 @@ local function scrPlaces(t)
       if bad and a.apt ~= here then tx(t, 19 - #bad, y + 1, bad, colors.red) end
       local info = r.len and (r.len .. "m") or "?m"
       tx(t, 19 - #info, y, info, fg or bad and colors.red or (Ap.short and colors.yellow or colors.lime))
-      btn(t, 21, y, 25, y + 1, "EDIT", colors.blue, colors.white, function() openRwyForm(a.apt) end)
+      btn(t, 21, y, 25, y + 1, "OPEN", colors.blue, colors.white, function() EZ.scr = "apt"; EZ.aptN = a.apt; EZ.pg = 0 end)
     end
   end
   if all == 1 then tx(t, 2, 4, "Tap it to fly there", colors.lightGray, colors.black) end
@@ -2553,7 +2587,7 @@ local function scrRules(t)
   local apt = r.apt or id:match("^[^/]+")
   local a = r.app or {}
   tx(t, 2, 3, "RULES " .. apt .. " " .. rwyNm(id), colors.cyan, colors.black)
-  local other; for k, q in pairs(APTS) do if k ~= id and (q.apt or k:match("^[^/]+")) == apt then other = k end end
+  local other = A.FR.oppRwy(id)
   if other then btn(t, 18, 3, 25, 3, "TO " .. rwyNm(other), colors.blue, colors.white, function() EZ.rid = other end) end
   local function put(k, v)
     r.app = r.app or {}; r.app[k] = v; if k == "obsD" or k == "obsH" then r.tops = nil end; A.saveApts()
@@ -2694,8 +2728,8 @@ local function scrPick(t, title, back, hello)
   -- a circuit: take off, fly round and land on the same runway (the first flight of a new aircraft, or for practice)
   local own
   if S.onGround and here then
-    local bd = 40
-    for k, r in pairs(APTS) do local d = abs((r.crs - S.hdg + 180) % 360 - 180); if aptOf(k) == here and d < bd then own, bd = k, d end end
+    local bd = 40; own = A.rwyUnder(40, 40); if own and aptOf(own) ~= here then own = nil end      -- (of several: the one it stands on)
+    if not own then for k, r in pairs(APTS) do local d = abs((r.crs - S.hdg + 180) % 360 - 180); if aptOf(k) == here and d < bd then own, bd = k, d end end end
   end
   if all == 0 then
     if here then
@@ -3680,6 +3714,7 @@ local function renderEasy(t)
     end
   end
   if scr == "rwy" and EZ.form then scrRwy(t)
+  elseif scr == "apt" then EZ.scrApt(t)
   elseif scr == "auto" then scrAuto(t)
   elseif scr == "rules" then scrRules(t)
   elseif scr == "air" then scrAir(t)
@@ -3816,6 +3851,10 @@ function MC.dump(full)
 end
 
 -- ------------------------------------------------------------- input ---
+-- a runway got another name (one was built beside it): everything here that means it goes along
+function MC.renHook() A.FR.rwyRen = function(map)
+  for _, q in ipairs({ { TMPY or {}, "dest" }, { EZ, "round" }, { EZ, "rid" }, { ctx or {}, "rwy" }, { EZ.hq or {}, "id" }, { EZ.form or {}, "id" } }) do local v = map[q[1][q[2]] or ""]; if v then q[1][q[2]] = v end end
+end end
 function EZ.typing() return (EZ.scr == "rwy" and EZ.form) or (EZ.scr == "hill" and EZ.hq) or (EZ.scr == "spot" and EZ.spot) or (EZ.scr == "zones" and EZ.zf) or (EZ.scr == "saveas" and EZ.sv) or ((EZ.scr == "dial" or EZ.scr == "tline") and EZ.dl and EZ.dl.focus and EZ.dl) or (EZ.extF and EZ.extF.scr == EZ.scr and EZ.extF) or (EZ.fndS and EZ.fnd and EZ.fnd.on and EZ.fnd) or nil end      -- the form that takes the keys
 local PAGEKEY = { DIR = "DIR", PROG = "PROG", PERF = "PERF", INIT = "INIT", DATA = "DATA", FPLN = "FPLN", FCU = "FCU" }
 function MC.key(k)
@@ -3949,6 +3988,7 @@ end
 
 function MC.init(fms, parent)
   F = fms; S, M, NAV, CFG, PLAN, APTS, WPDB, ROUTES, A = F.S, F.M, F.NAV, F.CFG, F.PLAN, F.AIRPORTS, F.WPDB, F.ROUTES, F.api
+  MC.renHook()
   if parent then win = window.create(parent, 1, 1, 51, 19, true) end
   local ok, cfg = pcall(function() local f = fs.open("/mcdu_cfg.txt", "r"); local t = textutils.unserialize(f.readAll()); f.close(); return t end)
   if ok and type(cfg) == "table" then EASY = cfg.easy or false; for _, n in ipairs(EZ.ICONS) do if cfg.icon == n then EZ.icon = n end end

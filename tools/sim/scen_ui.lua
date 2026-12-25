@@ -37,9 +37,9 @@ S.events[#S.events + 1] = { t = 0.5, fn = function(F)
   local found
   for pg = 1, 3 do
     for _, y in ipairs({ 5, 8, 11, 14 }) do
-      click(22, y); local f = mc().easyForm()
+      click(22, y); if mc().easyState().scr == "apt" then click(22, 5) end; local f = mc().easyForm()      -- OPEN the airport, EDIT its first runway
       if mc().easyState().scr == "rwy" and f and f.apt == "OLD" then found = true; break end
-      if mc().easyState().scr == "rwy" then tap("BACK") end
+      if mc().easyState().scr == "rwy" then tap("BACK"); tap("BACK") end
     end
     if found then break end
     mc().key("DOWN")

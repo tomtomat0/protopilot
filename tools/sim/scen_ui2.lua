@@ -17,7 +17,7 @@ S.events[1] = { t = 0.5, fn = function(F)
   click(15, 12); chk("top speed -5", F.CFG.Vmo == 125, F.CFG.Vmo)
   tap("MAX CRUISE"); chk("fast cruise off", F.api.FR.set.fast == false); shot()
   tap("AIRPORTS"); local hit
-  for _, y in ipairs({ 5, 8, 11, 14 }) do click(22, y); local f = mc().easyForm(); if f and f.apt == "HILL" and mc().easyState().scr == "rwy" then hit = true; break end; if mc().easyState().scr == "rwy" then tap("BACK") end end
+  for _, y in ipairs({ 5, 8, 11, 14 }) do click(22, y); if mc().easyState().scr == "apt" then click(22, 5) end; local f = mc().easyForm(); if f and f.apt == "HILL" and mc().easyState().scr == "rwy" then hit = true; break end; if mc().easyState().scr == "rwy" then tap("BACK"); tap("BACK") end end
   chk("runway form found", hit); tap("RULES")
   for _ = 1, 8 do click(24, 7) end; for _ = 1, 4 do click(24, 9) end
   local id = mc().easyState().rid; local r = F.AIRPORTS[id]

@@ -4,7 +4,7 @@ Every screen, message, setting and number. To learn how to fly, read the [manual
 
 **Screens and messages:** [Words used on the screen](#words-used-on-the-screen) · [The mode line](#the-mode-line) · [Easy mode](#easy-mode-no-flying-experience-needed) · [Flying without choosing a runway: circle a place, sweep an area](#flying-without-choosing-a-runway-circle-a-place-sweep-an-area) · [The big map](#the-big-map-map-tab) · [The screen on a monitor](#the-screen-on-a-monitor-touch-display) · [What the message row says](#what-the-message-row-says) · [Main screen](#main-screen-easy-mode) · [More about these screens](#more-about-these-screens) · [New buttons and pages](#new-buttons-and-pages) · [HOLD HERE](#hold-here) · [Several landings in one trip](#several-landings-in-one-trip)
 
-**Takeoff, speeds and landing:** [The check before takeoff](#the-check-before-takeoff-all-systems-ok) · [Taking off from a runway](#taking-off-from-a-runway) · [Takeoff thrust](#takeoff-thrust) · [Messages when a takeoff is stopped](#messages-when-a-takeoff-is-stopped) · [Speeds, angles and approaches](#speeds-angles-and-approaches-perf-tab) · [Fastest cruise altitude](#fastest-cruise-altitude-perf--vertical--fastest-at) · [Runways with two ends](#runways-with-two-ends-length-aware-landings-and-takeoffs) · [Runway rules](#runway-rules-airports--edit--rules) · [No wheel brakes](#no-wheel-brakes) · [Thrust lever](#thrust-lever)
+**Takeoff, speeds and landing:** [The check before takeoff](#the-check-before-takeoff-all-systems-ok) · [Taking off from a runway](#taking-off-from-a-runway) · [Takeoff thrust](#takeoff-thrust) · [Messages when a takeoff is stopped](#messages-when-a-takeoff-is-stopped) · [Speeds, angles and approaches](#speeds-angles-and-approaches-perf-tab) · [Fastest cruise altitude](#fastest-cruise-altitude-perf--vertical--fastest-at) · [Runways with two ends](#runways-with-two-ends-length-aware-landings-and-takeoffs) · [Runway rules](#runway-rules-airports--open--edit--rules) · [No wheel brakes](#no-wheel-brakes) · [Thrust lever](#thrust-lever)
 
 **Hills and no-fly zones:** [High land](#high-land-hills-and-mountains) · [Terrain map: let it know every hill](#terrain-map-let-it-know-every-hill) · [No-fly zones](#no-fly-zones) · [Extended limits](#extended-limits-perf--vertical--limits)
 
@@ -215,8 +215,10 @@ Row 2 has tabs: **FLY**, **MAP**, **FPLN** (flight plan), **AIRPORTS**, **PERF**
   name of its destination, for example `FAR 1`; load it with MORE > SAVED F-PLANS (X there
   deletes a trip, two taps). Changes apply at once, also in flight.
 - **AIRPORTS** lists the airports with runway length: green is fine, yellow is short (firm landing), red cannot be used and
-  says why. Tap one to fly there (in flight: tap twice), EDIT to change its runway.
+  says why. Tap one to fly there (in flight: tap twice): the plane takes the runway it can be on soonest.
+  OPEN shows all runways of the airport, each with both directions, for example 18L/36R. Tap one to fly to exactly that one, EDIT to change it, + RUNWAY to add one, DELETE ALL (two taps) to remove the airport. "only 36L" means that this plane can land there in that direction only.
   + NEW RUNWAY opens the form: name, START X/Z, END X/Z, Ground Y (HERE fills in the plane's position when on the ground).
+  The name of an airport that exists adds the runway to it (SAVE twice). In the form of a saved runway, a new name renames the whole airport; the name of another airport moves this runway there.
   A name has up to 6 letters and digits. Tap a field and type; the first key replaces the old number. Standing on the runway you need only the Length: tap the number to type it. It shows the length and whether this plane can land and
   take off there before you save. You may look at other tabs meanwhile; BACK throws a new runway away.
 - **PLANE** shows what this plane needs (landing, short-field landing and takeoff distance, learned from its own
@@ -227,7 +229,7 @@ Row 2 has tabs: **FLY**, **MAP**, **FPLN** (flight plan), **AIRPORTS**, **PERF**
 
 ### More about these screens
 - **MAP: tap a place** to add a stop there. Zoom in first for a precise spot.
-- **AIRPORTS > EDIT > DELETE** (two taps) removes an airport with both runway directions. Not possible while flying there or during
+- **AIRPORTS > OPEN > EDIT > DELETE** (two taps) removes one runway with both its directions; **DELETE ALL** on the page before removes the airport. Not possible while flying there or during
   takeoff or landing.
 - **Circle on the way down the final:** the circle is now placed on the runway's centreline, at least 2.5 km before the
   final approach fix, flown along the runway course. Leaving it means the plane is already lined up.
@@ -302,7 +304,7 @@ The plane can land somewhere, wait half a minute and fly on to the next place by
 | It says | Why |
 |---|---|
 | HARD LANDING · LANDED FAR FROM THE MIDDLE · IT NEEDED MORE THAN ONE TRY · AN ENGINE STOPPED IN FLIGHT · THE TAKEOFF WAS STOPPED | Something was not normal. Look at the plane first. |
-| RUNWAY AHEAD TOO SHORT · RUNWAY AHEAD IS NOT KNOWN | It cannot turn round by itself. Turn the plane, or save the runway with both ends (AIRPORTS > EDIT). |
+| RUNWAY AHEAD TOO SHORT · RUNWAY AHEAD IS NOT KNOWN | It cannot turn round by itself. Turn the plane, or save the runway with both ends (AIRPORTS > OPEN > EDIT). |
 | THE HILL AHEAD IS TOO HIGH · NO TAKEOFF ALLOWED THIS WAY · MOUNTAINS TOO HIGH · CANNOT LAND AT ... | The way is not safe, or the next runway does not suit this plane. |
 | FUEL IS LOW · FUEL MAY NOT REACH ... · ENGINE 1 HAS NO FUEL · THE CONTROLS HAVE NO POWER | Fill up, or wait for steam. |
 | ... IS MISSING · PLANE WAS CHANGED | A part is gone. See the check line. |
@@ -474,6 +476,8 @@ Thin air makes this plane faster: at Y 150 it can do about 104 m/s, at Y 340 130
 
 Save a runway from its two end points and the computer knows its length in both directions.
 
+**Several runways at one airport.** Any number, side by side or crossing. Runways with the same number get letters from left to right as the pilot sees them: 36L 36R, or 36L 36C 36R. From four on, some take the number next to it that is still free: 35L 35R 36L 36R. The letters are worked out anew whenever a runway is added or deleted; the destination, saved routes and rules go along, also in flight. Saved again at the same place (less than 20 m beside it, nearly the same direction), a runway is replaced; further to the side it is a second one. For the radio link two runways less than 60 m apart count as one: nobody takes off or lands there while the other is in use.
+
 - **PRO:** DATA > RUNWAYS, type `APT/X1/Z1/X2/Z2` (optionally `/ELEV`) and press the left key of the bottom row.
   The list shows each runway's length. Typing only `APT` still saves a one-point runway at the plane's position (no length).
 - **Raw commands:** `/RWY START APT` at one end and `/RWY END` at the other, or
@@ -489,7 +493,7 @@ Save a runway from its two end points and the computer knows its length in both 
 - **Stop or go:** like an airliner's V1. If something is wrong early in the takeoff roll it stops. Once it is too fast to stop
   before the end, it goes on, but only if the way it gains speed says that it lifts off in time (other aircraft than the first one).
 
-## Runway rules (AIRPORTS > EDIT > RULES)
+## Runway rules (AIRPORTS > OPEN > EDIT > RULES)
 
 Rules count for one landing direction. The button at the top switches to the other one.
 
@@ -954,7 +958,7 @@ With the mod **HUD Glasses CC**: put its HUD modem next to the computer, hold th
 A program for your PC. Its six steps: choose the aircraft, look at it, will it fly, tune, install, after flying.
 - **Windows:** double-click `Protopilot.exe`. Nothing else is needed. Windows may warn about an unknown program: *More info*, *Run anyway*.
 - **Linux:** unpack `Protopilot-linux.tar.gz`, double-click `Protopilot-linux`.
-- **Mac, or if you prefer to use your own Python:** unpack `Protopilot-3.5.6.zip` and double-click the start file.
+- **Mac, or if you prefer to use your own Python:** unpack `Protopilot-3.5.7.zip` and double-click the start file.
 - It opens in its own window. Closing the window ends the program.
 - It works for planes, helicopters, multicopters, VTOLs and airships.
 - The one-file versions bring all they need. The zip runs on Python 3.9 or newer; if Windows has none, its start file offers to install it: press Y. Its test flights borrow the Java of your Minecraft launcher and the Lua inside CC: Tweaked.

@@ -146,7 +146,32 @@ To do the setup again: park, hold Ctrl+T until Protopilot stops, then type `setu
 
 A flat strip of ground is enough. Before the first flight nobody knows how much runway your plane needs, so **use the longest one you have**.
 
-For a second runway, stand on it and tap **AIRPORTS → + NEW RUNWAY**. You can also type its coordinates there without going to it.
+For another **airport**, stand on its runway and tap **AIRPORTS → + NEW RUNWAY**. You can also type its coordinates there without going to it.
+
+### An airport with several runways
+
+An airport can have as many runways as you like, side by side or across each other.
+
+1. Tap **AIRPORTS**, then **OPEN** beside the airport.
+2. Tap **+ RUNWAY** and fill in the page as before. The name of the airport is already there.
+
+![The page of the airport CITY with four runways: 09/27, 18L/36R, 18C/36C and 18R/36L](docs/guide/airport.png)
+
+- **1** Tap a runway to fly to exactly that one. Or tap the airport on the page before, and the plane picks the best one itself.
+- **2** **EDIT** changes or deletes a single runway.
+- **3** **+ RUNWAY** adds one.
+- **4** **DELETE ALL** removes the whole airport (two taps).
+
+**The names come by themselves,** as at real airports. A runway is called after its direction: 36 is north, 09 east, 18 south, 27 west. Runways side by side get a letter, from left to right as you see them when you land:
+
+| Side by side | Names |
+|---|---|
+| 2 | 36L · 36R |
+| 3 | 36L · 36C · 36R |
+| 4 | 35L · 35R · 36L · 36R |
+| 5 or more | up to three for each number, for example 35L · 35C · 35R · 36L · 36R |
+
+If you add or delete one, the others may get a new letter. Your destination and saved routes follow.
 
 ## 4. Your first flight
 
@@ -439,7 +464,7 @@ Most planes need none of these. In **PERF**, light blue means the computer decid
 | set the cruise altitude | PERF → VERTICAL |
 | come in steeper at one airport | PERF → APPROACH |
 | allow very steep landings between mountains (first plane only) | PERF → VERTICAL → Limits |
-| set or forbid a landing direction | AIRPORTS → EDIT → RULES |
+| set or forbid a landing direction | AIRPORTS → OPEN → EDIT → RULES |
 | turn the warning tones off | PERF → SYSTEMS → Tones |
 | record flights | MORE → LOGBOOK |
 | remember ground heights after a restart | MORE → EXTRAS → SAVE OFF |

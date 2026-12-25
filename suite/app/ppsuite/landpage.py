@@ -276,9 +276,9 @@ def _work(task, emit, stop):
         ways, seen = [], set()
         way = [r for r in R if not r.get("pad")]      # (nobody flies an approach to a pad)
         for r in way + [t for t in map(strips.turned, way) if t]:
-            k = (round(r["x"] / 60), round(r["z"] / 60), round(r["crs"] / 10) % 36)
-            if any((a, b, k[2]) in seen for a in (k[0] - 1, k[0], k[0] + 1) for b in (k[1] - 1, k[1], k[1] + 1)):
-                continue      # (the other end is mostly in the list by itself)
+            k = (r["x"], r["z"], r["crs"], r.get("how") == "saved")
+            if any(math.hypot(k[0] - a, k[1] - b) < (10 if k[3] and s else 60) and abs((k[2] - c + 180) % 360 - 180) < 10 for a, b, c, s in seen):
+                continue      # (the other end is mostly in the list by itself. Two saved runways side by side are two)
             seen.add(k)
             if len(ways) >= 40:
                 break

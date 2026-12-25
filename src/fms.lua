@@ -675,11 +675,89 @@ function FR.oppRwy(id)      -- the same runway in the other direction
   local best, bd
   for k, r in pairs(AIRPORTS) do
     if k ~= id and (r.apt or k:match("^[^/]+")) == (rw.apt or id:match("^[^/]+")) and abs(wrap180(r.crs - rw.crs)) > 150 then
-      local d = rw.ex and ((r.x - rw.ex) ^ 2 + (r.z - rw.ez) ^ 2) or 0
-      if not bd or d < bd then best, bd = k, d end
+      -- (runways side by side: the one that begins where this one ends, never the neighbour)
+      local d = rw.ex and sqrt((r.x - rw.ex) ^ 2 + (r.z - rw.ez) ^ 2) or abs((r.x - rw.x) * cos(rad(rw.crs)) + (r.z - rw.z) * sin(rad(rw.crs)))
+      if d < (rw.ex and (r.ex and 30 or 300) or 60) and (not bd or d < bd) then best, bd = k, d end
     end
   end
   return best
+end
+function FR.sameRwy(r, x1, z1, x2, z2)      -- is r the runway between these two ends, only measured again? (not: one beside it, or one across it)
+  local dx, dz = x2 - x1, z2 - z1; local len = sqrt(dx * dx + dz * dz); if len < 1 then return false end; dx, dz = dx / len, dz / len
+  local dc = abs(wrap180(r.crs - deg(atan2(dx, -dz)))); if min(dc, 180 - dc) >= 20 then return false end
+  local function at(x, z) return (x - x1) * dx + (z - z1) * dz, abs((z - z1) * dx - (x - x1) * dz) end
+  local a, l = at(r.x, r.z); if not (r.ex and r.ez) then return l < 40 and a > -300 and a < len + 300 end
+  local b, m = at(r.ex, r.ez); return min(l, m) < 20 and max(l, m) < max(20, 0.08 * len) and max(a, b) > 0 and min(a, b) < len
+end
+-- Runways in the same direction at one airport get letters as real ones do, from left to right as the pilot sees them: 36L 36R, 36L 36C 36R; from four on
+-- some take the number next to it: 35L 35R 36L 36R. Worked out anew whenever one is added or taken away; everything that points at a runway goes along.
+function FR.rwyNames(apt)
+  local G, B, seen, fixed = {}, {}, {}, {}
+  for _, id in ipairs((function() local l = {}; for k, r in pairs(AIRPORTS) do if not r.tmp and (r.apt or k:match("^[^/]+")) == apt then l[#l + 1] = k end end; table.sort(l); return l end)()) do
+    if not seen[id] then
+      local o = FR.oppRwy(id); if o and (seen[o] or FR.oppRwy(o) ~= id) then o = nil end; seen[id] = true; if o then seen[o] = true end
+      local n, sf = id:match("/(%d%d)(.*)$"); local n2, s2 = (o or ""):match("/(%d%d)(.*)$"); n, n2 = tonumber(n), tonumber(n2)
+      if not n or o and not n2 or sf == "" and (n < 1 or n > 36) or sf == "" and s2 == "" and (n - n2) % 36 ~= 18 then fixed[id] = true; if o then fixed[o] = true end      -- a name of the pilot's own: stays
+      else
+        if sf ~= "" or o and s2 ~= "" then n = tonumber(rwyIdent(AIRPORTS[id].crs)) end
+        local lo, hi, g = id, o, n; if g > 18 then lo, hi, g = o, id, g - 18 end
+        local r = AIRPORTS[lo or hi]; local q = { lo = lo, hi = hi, crs = lo and r.crs or (r.crs + 180) % 360, x = r.ex and (r.x + r.ex) / 2 or r.x, z = r.ez and (r.z + r.ez) / 2 or r.z }
+        if not G[g] then G[g] = {}; B[#B + 1] = g end; G[g][#G[g] + 1] = q
+      end
+    end
+  end
+  local map, any = {}, false
+  local function two(n) return ("%s/%02d"):format(apt, (n - 1) % 36 + 1) end
+  table.sort(B); local taken = {}; for _, g in ipairs(B) do taken[g] = true end
+  for _, g in ipairs(B) do
+    local L = G[g]; local sx, sz = 0, 0
+    for _, q in ipairs(L) do sx, sz = sx + sin(rad(q.crs)), sz + cos(rad(q.crs)) end
+    local c = atan2(sx, sz); for _, q in ipairs(L) do q.s = q.x * cos(c) + q.z * sin(c) end      -- how far to the right, flying the lower number
+    table.sort(L, function(a, b) if abs(a.s - b.s) > 0.5 then return a.s < b.s end; return tostring(a.lo or a.hi) < tostring(b.lo or b.hi) end)
+    local N = { 0 }; for d = 1, 8 do for _, e in ipairs({ -d, d }) do local h = (g + e - 1) % 18 + 1; if #N < math.ceil(#L / 3) and not taken[h] then taken[h] = true; N[#N + 1] = e end end end
+    table.sort(N); local i = 0
+    for k, e in ipairs(N) do
+      local m = floor(#L / #N) + (k <= #L % #N and 1 or 0)
+      for j = 1, m do i = i + 1; local q = L[i]
+        local a = m == 1 and "" or j == 1 and "L" or j == m and "R" or m == 3 and "C" or "C" .. j - 1; local b = a == "L" and "R" or a == "R" and "L" or m > 3 and a ~= "" and "C" .. m - j or a
+        local function put(id, new) if id then while fixed[new] do new = new .. "X" end; map[id] = new; if id ~= new then any = true end end end
+        put(q.lo, two(g + e) .. a); put(q.hi, two(g + e + 18) .. b)
+      end
+    end
+  end
+  if not any then return {} end
+  local R = {}; for id in pairs(map) do R[id] = AIRPORTS[id]; AIRPORTS[id] = nil end; for id, new in pairs(map) do AIRPORTS[new] = R[id]; AIRPORTS[new].apt = apt; if id == new then map[id] = nil end end
+  local rs, ps; for _, q in pairs(ROUTES) do if type(q) == "table" then for _, k in ipairs({ "dest", "orig" }) do if map[q[k] or ""] then q[k] = map[q[k]]; rs = true end end end end; if rs then FR.saveRoutes() end
+  for _, k in ipairs({ "dest", "orig" }) do if map[PLAN[k] or ""] then PLAN[k] = map[PLAN[k]]; ps = true end end; if ps then savePlan() end
+  local M = FR.M or {}; for _, q in ipairs({ M.rwyStart or {}, FR.try or {} }) do for _, k in ipairs({ "id", "dest" }) do if map[q[k] or ""] then q[k] = map[q[k]] end end end
+  if map[FR.dId or ""] then FR.dId = map[FR.dId] end; if map[FR.unkOk or ""] then FR.unkOk = map[FR.unkOk] end
+  if FR.rwyRen then FR.rwyRen(map) end; saveApts()
+  return map
+end
+function FR.strips(apt)      -- the runways of an airport, each one once: { its two names }, 09 before 18
+  local l, seen = {}, {}; for k, r in pairs(AIRPORTS) do if not r.tmp and (r.apt or k:match("^[^/]+")) == apt then l[#l + 1] = k end end; local function key(k) return (k:gsub("(%d%d)([LCR])$", function(n, c) return n .. ({ L = 1, C = 2, R = 3 })[c] end)) end; table.sort(l, function(u, v) return key(u) < key(v) end)      -- from left to right
+ 
+  local L = {}; for _, id in ipairs(l) do if not seen[id] then local o = FR.oppRwy(id); if o and seen[o] then o = nil end; seen[id] = true; if o then seen[o] = true end; L[#L + 1] = { id, o } end end; return L
+end
+function FR.rwyAt(apt, x1, z1, x2, z2)      -- what is saved there: the same runway, how far beside it the nearest in this direction is, how far away the airport is
+  local same, gap, far; local c = rad(deg(atan2(x2 - x1, z1 - z2)))
+  for k, r in pairs(AIRPORTS) do if not r.tmp and (r.apt or k:match("^[^/]+")) == apt then
+    if FR.sameRwy(r, x1, z1, x2, z2) and not (same and same < k) then same = k end
+    local d = sqrt((r.x - x1) ^ 2 + (r.z - z1) ^ 2); d = min(d, sqrt((r.x - x2) ^ 2 + (r.z - z2) ^ 2)); if not far or d < far then far = d end
+    if abs(sin(rad(r.crs) - c)) < 0.17 then local g = abs((r.x - x1) * cos(c) + (r.z - z1) * sin(c)); if not gap or g < gap then gap = g end end end end
+  return same, gap, far
+end
+function FR.rwyDel(id)      -- one runway, both directions. The others keep their places and may lose a letter
+  local r = AIRPORTS[id]; if not r then return end; local o = FR.oppRwy(id); local apt = r.apt or id:match("^[^/]+")
+  AIRPORTS[id] = nil; if o then AIRPORTS[o] = nil end; if PLAN.dest and not AIRPORTS[PLAN.dest] then PLAN.dest = nil; savePlan() end
+  saveApts(); FR.rwyNames(apt); return true
+end
+function FR.aptName(old, new)      -- another name for a whole airport, with all its runways
+  local map = {}; for k, r in pairs(AIRPORTS) do if not r.tmp and (r.apt or k:match("^[^/]+")) == old then map[k] = new .. (k:match("/.*$") or "") end end
+  local R = {}; for k in pairs(map) do R[k] = AIRPORTS[k]; AIRPORTS[k] = nil end; for k, n in pairs(map) do R[k].apt = new; AIRPORTS[n] = R[k] end
+  for _, q in pairs(ROUTES) do if type(q) == "table" then for _, k in ipairs({ "dest", "orig" }) do if q[k] == old then q[k] = new elseif map[q[k] or ""] then q[k] = map[q[k]] end end end end; FR.saveRoutes()
+  if map[PLAN.dest or ""] then PLAN.dest = map[PLAN.dest]; savePlan() end; if map[FR.dId or ""] then FR.dId = map[FR.dId] end
+  if FR.rwyRen then FR.rwyRen(map) end; saveApts(); return map
 end
 -- a saved airport on a hill within 3 km of the way ahead is high ground too, whatever was said about the land
 function FR.aptTop()
@@ -1209,7 +1287,7 @@ function FR.fxTick(rem)      -- FLEX is watched on the roll: slower than planned
   if FR.ac.a0 and FR.ac.a and not FR.M.rotate and rem and FR.liftD() > rem - NOSE - 20 then return FR.toga("FLEX IS NOT ENOUGH") end
 end
 -- save a runway from its two ends: both directions, each with threshold, end and length
-local function saveRwyEnds(apt, x1, z1, x2, z2, elev, fwdId, elev2)
+local function saveRwyEnds(apt, x1, z1, x2, z2, elev, fwdId, elev2, oldId)      -- oldId: the saved runway that is changed (else: the one at the same place, if any)
   if not (apt and x1 and z1 and x2 and z2) or #apt == 0 or #apt > 6 or apt:find("/") then return nil, "FORMAT ERROR" end
   local dx, dz = x2 - x1, z2 - z1; local len = sqrt(dx * dx + dz * dz)
   if len < 100 then return nil, "ENDS TOO CLOSE" end
@@ -1220,33 +1298,30 @@ local function saveRwyEnds(apt, x1, z1, x2, z2, elev, fwdId, elev2)
     if M.phase == "AIR" then FR.destNew = true end      -- the runway may have moved: the route to it is made again
   end
   local crs = round((deg(atan2(dx, -dz)) % 360) * 10) / 10
-  local ids = {}
+  local gone, was = {}, oldId or fwdId; was = was and AIRPORTS[was] and was
+  if was then gone[was] = AIRPORTS[was]; local o = FR.oppRwy(was); if o then gone[o] = AIRPORTS[o] end end
+  for k, r in pairs(AIRPORTS) do if not r.tmp and (r.apt or k:match("^[^/]+")) == apt and FR.sameRwy(r, x1, z1, x2, z2) then gone[k] = r end end
+  local dk, from; for k, r in pairs(gone) do if k == PLAN.dest then dk = abs(wrap180(r.crs - crs)) < 90 and 1 or 2 end; if (r.apt or apt) ~= apt then from = r.apt end end
+  for k in pairs(gone) do AIRPORTS[k] = nil end
+  local ids, new = {}, {}
   for k = 0, 1 do
     local c = (crs + 180 * k) % 360
     local id = (k == 0 and fwdId) or (apt .. "/" .. rwyIdent(c))
-    if k == 1 and id == fwdId then id = id .. "R" end
-    local old = AIRPORTS[id]
-    AIRPORTS[id] = { x = (k == 0) and x1 or x2, z = (k == 0) and z1 or z2, ex = (k == 0) and x2 or x1, ez = (k == 0) and z2 or z1,
-      crs = c, elev = elev or (old and old.elev) or CFG.groundY, len = round(len), apt = apt, app = old and old.app }
-    if elev and elev2 then AIRPORTS[id].elev = (k == 0) and elev or elev2; AIRPORTS[id].elev2 = (k == 0) and elev2 or elev end
-    ids[#ids + 1] = id
+    while AIRPORTS[id] do id = id .. "~" end      -- (one beside it has that number: the letters follow)
+    local app, el; for _, r in pairs(gone) do if abs(wrap180(r.crs - c)) < 90 then app, el = app or r.app, el or r.elev end end
+    new[k + 1] = { x = (k == 0) and x1 or x2, z = (k == 0) and z1 or z2, ex = (k == 0) and x2 or x1, ez = (k == 0) and z2 or z1,
+      crs = c, elev = elev or el or CFG.groundY, len = round(len), apt = apt, app = app }
+    if elev and elev2 then new[k + 1].elev = (k == 0) and elev or elev2; new[k + 1].elev2 = (k == 0) and elev2 or elev end
+    AIRPORTS[id] = new[k + 1]; ids[k + 1] = id
   end
-  local ux, uz = dx / len, dz / len
-  for k, r in pairs(AIRPORTS) do
-    if k ~= ids[1] and k ~= ids[2] and (r.apt or k:match("^[^/]+")) == apt then
-      local al = (r.x - x1) * ux + (r.z - z1) * uz
-      local lt = abs((r.x - x1) * (-uz) + (r.z - z1) * ux)
-      local dc = abs(wrap180(r.crs - crs)); dc = min(dc, 180 - dc)
-      if dc < 20 and lt < 150 and al > -300 and al < len + 300 then
-        local keep = (abs(wrap180(r.crs - crs)) < 90) and ids[1] or ids[2]
-        AIRPORTS[keep].app = AIRPORTS[keep].app or r.app
-        AIRPORTS[k] = nil
-        if PLAN.dest == k then PLAN.dest = keep; savePlan() end
-      end
-    end
-  end
+  if dk then PLAN.dest = ids[dk] end
+  local map = FR.rwyNames(apt); local own, other = { [ids[1]] = true, [ids[2]] = true }, nil
+  ids[1], ids[2] = map[ids[1]] or ids[1], map[ids[2]] or ids[2]
+  for k, n in pairs(map) do if not own[k] and AIRPORTS[n].crs < 180 == (AIRPORTS[ids[1]].crs < 180) then other = other and "OTHERS RENAMED" or k:match("/(.*)$") .. " IS NOW " .. n:match("/(.*)$") end end
+  if from then FR.rwyNames(from) end
+  if dk then savePlan() end
   saveApts()
-  return apt .. "/" .. ids[1]:match("/(.*)$") .. "+" .. ids[2]:match("/(.*)$") .. " " .. round(len) .. "M", ids[1], ids[2]
+  return apt .. "/" .. ids[1]:match("/(.*)$") .. "+" .. ids[2]:match("/(.*)$") .. " " .. round(len) .. "M", ids[1], ids[2], other
 end
 -- ===== very steep approaches =====
 -- As the Space Shuttle did it: down a steep line, an early pull-up onto a shallow one (3 degrees), and from there the usual flare. The wings carry nearly
@@ -4084,14 +4159,15 @@ end
 
 -- known runway (with a length) the plane is standing on, facing along it: id, runway, metres left ahead
 local function rwyUnder(latMax, hdgMax)
-  local bi, br, brem
+  local bi, br, brem, bl
   for id, rw in pairs(AIRPORTS) do
     if rw.len and abs(wrap180(S.hdg - rw.crs)) < (hdgMax or 25) then
       local dx, dz = rwyDir(rw)
       local along = (S.x - rw.x) * dx + (S.z - rw.z) * dz
       local lat = (S.x - rw.x) * (-dz) + (S.z - rw.z) * dx
-      if abs(lat) < (latMax or 40) and along > -80 and along < rw.len and (not br or rw.len - along > brem) then
-        bi, br, brem = id, rw, rw.len - max(along, 0)
+      lat = abs(lat)      -- (of two side by side the nearer one; of two in the same place the one with more room)
+      if lat < (latMax or 40) and along > -80 and along < rw.len and (not br or lat < bl - 8 or lat < bl + 8 and rw.len - along > brem) then
+        bi, br, brem, bl = id, rw, rw.len - max(along, 0), lat
       end
     end
   end
@@ -7072,12 +7148,12 @@ function FR.fastCrz(d, r)
   return { y = by, v = bv, v0 = v0, dt = room and max(0, time(yc, v0) - time(by, bv)) or nil, vmo = bv >= CFG.Vmo - 0.5 }
 end
 function FR.fastSay(q) return ("CRUISE Y %d: %d m/s%s%s"):format(q.y, round(q.v), q.dt and q.dt >= 5 and (", %d:%02d FASTER"):format(floor(q.dt / 60), floor(q.dt % 60)) or "", q.vmo and "" or q.dt and ". SHORT TRIP" or "") end
-function FR.bestRwy(apt)      -- the direction in which the plane is on the ground soonest, and never one it must not or cannot use
+function FR.bestRwy(apt, only)      -- the direction in which the plane is on the ground soonest, and never one it must not or cannot use
   local l, best, bid = {}, 1e10, nil
-  for id, r in pairs(AIRPORTS) do if r.apt == apt then l[#l + 1] = id end end
+  for id, r in pairs(AIRPORTS) do if r.apt == apt and (not only or id == only[1] or id == only[2]) then l[#l + 1] = id end end
   table.sort(l)
   for _, id in ipairs(l) do
-    local r = AIRPORTS[id]; local sc = (S.onGround and sqrt((r.x - S.x) ^ 2 + (r.z - S.z) ^ 2) < 4000) and 0 or FR.wayTo(id)
+    local r = AIRPORTS[id]; local sc = (S.onGround and sqrt((r.x - S.x) ^ 2 + (r.z - S.z) ^ 2) < 4000) and (r.ex and r.len and round(abs((S.x - r.x) * (r.ez - r.z) - (S.z - r.z) * (r.ex - r.x)) / max(r.len, 1) / 10) / 1000 or 0) or FR.wayTo(id)      -- (standing there: the runway it is nearest to)
     if FR.noUse(id) then sc = sc + 1e8 elseif FR.unkR(r) then sc = sc + 4000 end      -- rather the side it knows
     if sc < best then best, bid = sc, id end
   end
@@ -7478,13 +7554,18 @@ local function cmd(line)
     msg("LEARNED DISTANCES RESET")
   elseif c == "rwy" and a[2] == "set" and a[3] then   -- rwy set APT[/NN] [elev] : runway threshold at present position/heading
     local crs = round(S.hdg * 10) / 10
-    local apt = a[3]:upper():match("^[^/]+"); local id = a[3]:upper():find("/") and a[3]:upper() or (apt .. "/" .. rwyIdent(crs))
+    local apt = a[3]:upper():match("^[^/]+"); local id = a[3]:upper():find("/") and a[3]:upper()
+    if not id then
+      local ux, uz = sin(rad(crs)), -cos(rad(crs))
+      for k, r in pairs(AIRPORTS) do if (r.apt or k:match("^[^/]+")) == apt and abs(wrap180(r.crs - crs)) < 20 and FR.sameRwy(r, S.x, S.z, S.x + ux * 300, S.z + uz * 300) then id = k end end
+      if not id then id = apt .. "/" .. rwyIdent(crs); while AIRPORTS[id] do id = id .. "~" end end
+    end
     AIRPORTS[id] = { x = S.x, z = S.z, crs = crs, elev = tonumber(a[4]) or round(S.y - CFG.gearOffset), apt = apt }
     M.rwyStart = S.onGround and { apt = apt, x = round(S.x), z = round(S.z), elev = AIRPORTS[id].elev, id = id } or nil
-    saveApts(); msg("RWY " .. id .. " saved")
+    saveApts(); id = FR.rwyNames(apt)[id] or id; msg("RWY " .. id .. " saved")
   elseif c == "rwy" and a[2] == "ends" and a[7] then -- rwy ends APT X1 Z1 X2 Z2 [ELEV] : both directions, with length
-    local ok, e = saveRwyEnds(a[3]:upper(), tonumber(a[4]), tonumber(a[5]), tonumber(a[6]), tonumber(a[7]), tonumber(a[8]))
-    msg(ok and ("RWY " .. ok .. " SAVED") or e)
+    local ok, e, _, o = saveRwyEnds(a[3]:upper(), tonumber(a[4]), tonumber(a[5]), tonumber(a[6]), tonumber(a[7]), tonumber(a[8]))
+    msg(ok and ("RWY " .. ok .. " SAVED" .. (o and ". " .. o or "")) or e)
   elseif c == "rwy" and a[2] == "start" and a[3] then -- mark the runway start at the present position
     if not S.onGround then msg("ON GROUND ONLY") else
       M.rwyStart = { apt = a[3]:upper():match("^[^/]+"), x = round(S.x), z = round(S.z), elev = round(S.y - CFG.gearOffset) }
@@ -7493,21 +7574,15 @@ local function cmd(line)
     local st = M.rwyStart
     if not st then msg("MARK RWY START FIRST") elseif not S.onGround then msg("ON GROUND ONLY")
     elseif sqrt((S.x - st.x) ^ 2 + (S.z - st.z) ^ 2) > 6000 then M.rwyStart = nil; msg("START MARK TOO FAR - MARK IT AGAIN") else
-      local ok, f, r = saveRwyEnds(st.apt, st.x, st.z, round(S.x), round(S.z), st.elev)
-      if ok then
-        M.rwyStart = nil
-        if st.id and st.id ~= f and st.id ~= r and AIRPORTS[st.id] then   -- the one-point runway it replaces
-          AIRPORTS[f].app = AIRPORTS[f].app or AIRPORTS[st.id].app
-          AIRPORTS[st.id] = nil; saveApts()
-          if PLAN.dest == st.id then PLAN.dest = f; savePlan() end
-        end
-      end
-      msg(ok and ("RWY " .. ok .. " SAVED") or f) end
+      local q = st.id and AIRPORTS[st.id]; q = q and (q.x - st.x) ^ 2 + (q.z - st.z) ^ 2 < 100 and st.id or nil      -- the one-point runway it replaces
+      local ok, f, _, o = saveRwyEnds(st.apt, st.x, st.z, round(S.x), round(S.z), st.elev, nil, nil, q)
+      if ok then M.rwyStart = nil end
+      msg(ok and ("RWY " .. ok .. " SAVED" .. (o and ". " .. o or "")) or f) end
   elseif c == "rwy" and a[2] == "len" and a[3] and AIRPORTS[a[3]:upper()] then -- rwy len APT/NN M (0 = unknown)
     local id = a[3]:upper(); local rw = AIRPORTS[id]; local L = tonumber(a[4] or "")
     if L and L >= 100 then
       local dx, dz = rwyDir(rw)
-      saveRwyEnds(rw.apt or id:match("^[^/]+"), rw.x, rw.z, rw.x + dx * L, rw.z + dz * L, rw.elev, id)
+      local _, n = saveRwyEnds(rw.apt or id:match("^[^/]+"), rw.x, rw.z, rw.x + dx * L, rw.z + dz * L, rw.elev, id); id = AIRPORTS[n or ""] and n or id
     else rw.len, rw.ex, rw.ez = nil, nil, nil; saveApts() end
     msg("RWY " .. id .. " LEN " .. (AIRPORTS[id].len or "---"))
   elseif c == "rwy" and a[2] == "add" then -- rwy add APT/NN X Z CRS ELEV
