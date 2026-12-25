@@ -74,6 +74,9 @@ def prepare(R, A, model):
     for m in model.get("moving") or []:
         low = min([low] + [b[1] for b in m.get("blocks") or []])
     C["gear"] = round(max(com[1] - low, 0.5), 2)
+    far = [m["pos"] for m in A.get("monitors") or [] if m.get("farOnly")]
+    if far and frame.get("real") and frame.get("router"):      # screens only the peripheral router reaches (used when there is no other)
+        C["monitors"] = [list(to_rel(tuple(int(p[i]) - frame["router"][i] for i in range(3)), frame["facing"])) for p in far[:4]]
     wire, count, relay = [], {}, [0, 0]
 
     def router(pos, which):

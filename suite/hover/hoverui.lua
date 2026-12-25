@@ -295,7 +295,7 @@ function SC.log(t)
   local L = H.msgs; tx(t, 2, 3, "MESSAGES (NEWEST FIRST)", colors.lightGray); pager(t, #L, 11, 3)
   for i = 1, 11 do local m = L[#L - U.pg * 11 - i + 1]; if m then tx(t, 2, 4 + i, fmt("%5s ", clock(max(0, S.t - m.t))), colors.lightGray); tx(t, 9, 4 + i, m.s:sub(1, 42)) end end
   local kb = H.logSize and math.ceil(H.logSize() / 1000) or 0      -- the recording of the flights: on, off, delete
-  bottom(t, { back(), { C.noLog and "RECORD OFF" or "RECORD ON", C.noLog and colors.gray or colors.green, function() cmd("flightlog " .. (C.noLog and "on" or "off")) end },
+  bottom(t, { back(), { C.log and "RECORD ON" or "RECORD OFF", C.log and colors.green or colors.gray, function() cmd("flightlog " .. (C.log and "off" or "on")) end },
     kb > 0 and { armed("lgd") and "TAP AGAIN" or "DELETE " .. kb .. " KB", armed("lgd") and colors.orange or colors.brown, function() if arm("lgd") then cmd("flightlog delete") end end } or nil })
 end
 
@@ -360,6 +360,10 @@ function U.screens()      -- own screen and every monitor big enough (3 x 2 bloc
   for _, n in ipairs(peripheral.getNames()) do if peripheral.getType(n) == "monitor" then local m = peripheral.wrap(n); local ok = false
     for s = 5, 0.5, -0.5 do m.setTextScale(s); local w, h = m.getSize(); if w >= W and h >= HGT then ok = add(m, n); break end end
     if not ok then small = n; m.setBackgroundColor(colors.black); m.clear(); m.setCursorPos(1, 1); m.write("3x2 monitor needed") end end end
+  -- none that can be touched: one that only the peripheral router reaches shows the page too (the router passes no touches on)
+  if #L == 1 and H.PR and H.craft and type(H.craft.monitors) == "table" then for i, p in ipairs(H.craft.monitors) do pcall(function()
+    local m = H.PR.getType(p[1], p[2], p[3]) == "monitor" and H.PR.wrap(p[1], p[2], p[3]); if not m then return end
+    for s = 5, 0.5, -0.5 do m.setTextScale(s); local w, h = m.getSize(); if w >= W and h >= HGT then add(m, "router " .. i); break end end end) if i > 3 then break end end end
   U.L = L; if small then toast("MONITOR TOO SMALL: 3 X 2 BLOCKS NEEDED", true) end
 end
 function U.redraw() for _, s in ipairs(U.L) do s.win.setVisible(false); local ok, e = pcall(U.draw, s.win); if not ok then U.err = e; tx(s.win, 1, 16, "SCREEN: " .. tostring(e), colors.white, colors.red) end; s.win.setVisible(true) end end

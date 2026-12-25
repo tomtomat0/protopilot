@@ -109,7 +109,7 @@ def tell(cards, M):
         L = [by[k] for k in ("peripheral", "redstone") if k in by]
         if c["key"] == "routers" and L:
             two = len(L) == 2
-            c["fix"] = "Put %s next to the computer. %s must touch it and face the same way%s.%s" % (" and ".join(a(m) for m in L), "Both" if two else "It", "" if two else " as the other router",
+            c["fix"] = "Put %s next to the computer. %s must touch it (or be joined to it by wired modem) and face the same way%s.%s" % (" and ".join(a(m) for m in L), "Both" if two else "It", "" if two else " as the other router",
                                                                                                     " Free places are marked in the picture." if all(m["at"] for m in L) else " The computer has no free side for that: take a block away beside it.")
     return cards
 

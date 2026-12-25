@@ -114,6 +114,7 @@ def _analyze(model, configs, A):
     for m in A["monitors"]:
         m["touchesComputer"] = any(tuple(q) in {tuple(b) for b in room.get("touching", [])} for q in [m["pos"]]) or bool(room.get("touching")) and m["blocks"] > 1 and \
             any(body.cells[q][1].get("facing") == m["facing"] and math.dist(q, m["pos"]) < 8 for q in room["touching"])
+        m["farOnly"] = not m["touchesComputer"] and not any(tuple(q) in room.get("net", ()) for q in m.pop("cells"))
     ok = bool(PR and RR and face[PR] == face[RR])
     base = (PR, face[PR]) if PR else ((tuple(room["computer"]["pos"]) if room["computer"] else tuple(int(c // 1) for c in com)), fwd)
     rbase = (RR, face[RR]) if RR else base
@@ -280,6 +281,9 @@ def _analyze(model, configs, A):
         keys = room["lists"]["keys"]
         if keys:
             put("typewriter", rel(min(keys, key=lambda p: math.dist(p, PR))), 0.95)
+        far = [m["pos"] for m in A["monitors"] if m["farOnly"]]
+        if far:      # screens only the peripheral router reaches: the setup in the game asks if they may show the instruments
+            put("monitors", [rel(tuple(p)) for p in sorted(far, key=lambda p: math.dist(p, PR))[:4]], 0.9)
     else:
         for k in ("rrOff", "engines", "mainWheels", "noseWheel", "steerWheels", "surfaces", "typewriter"):
             miss(k, nor)

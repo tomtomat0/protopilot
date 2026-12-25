@@ -340,7 +340,7 @@ class App(landpage.Pages, base.App):
                 except OSError:
                     pass
         if not F and not logs:
-            raise Say("There is no flight recording on this computer yet. Fly once, then come back.")
+            raise Say("There is no flight recording on this computer yet. " + after.SWITCH + " Fly once, then come back.")
         known = store.load(s.task["source"]) if s else {}
         t = self.jobs.get(str(q.get("tuned")))
         exp = t.result["raw"] if t and t.task["cmd"] == "tune" and t.state == "done" else (known.get("installed") or {}).get("numbers") or (known.get("tuned") or {}).get("numbers") or {}
@@ -413,6 +413,17 @@ class Handler(base.Handler):
                 if self.command != "HEAD":
                     self.wfile.write(hit[1])
                 return
+        if rest == "manual.html":      # one file with its pictures, styles and script inside: it may use these, and nothing else
+            p = next((d / "Manual.html" for d in (APP, APP.parent.parent) if (d / "Manual.html").is_file()), None)
+            b = p.read_bytes() if p else b"The manual is missing. Unpack the whole download again."
+            self.send_response(200 if p else 404)
+            for k, v in (("Content-Type", ("text/html" if p else "text/plain") + "; charset=utf-8"), ("Content-Length", str(len(b))), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "no-referrer"),
+                         ("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"), ("Cross-Origin-Resource-Policy", "same-origin")):
+                self.send_header(k, v)
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(b)
+            return
         name = rest or "index.html"
         p = WEB / name
         if not re.fullmatch(r"[a-z0-9_\-]+\.(html|js|css|svg)", name) or not p.is_file() or rest == "" and not self.path.split("?")[0].endswith("/"):

@@ -14,7 +14,7 @@ from common import APP, Client
 from ppsuite import after, debrief, example, flightlog, flights, measure, share, store
 
 HOME = measure.airports(after.table(example.AIRPORTS))
-GUIDE = APP.parent.parent / "MCDU-GUIDE.md"
+GUIDE = APP.parent.parent / "REFERENCE.md"
 
 
 def one(columns=41, saved=HOME, strips=(), **k):
@@ -306,6 +306,13 @@ class TestDebrief(unittest.TestCase):
         self.assertGreater(len(W), 15)
         for w in W:
             self.assertIn(w.upper(), t, w)
+
+    @unittest.skipUnless(GUIDE.is_file(), "no guide here")
+    def test_the_manual_is_fresh(self):
+        """Manual.html is made from the two texts and the pictures, and is what the button Manual shows"""
+        import runpy
+        book = APP.parent.parent / "tools" / "book" / "page.py"
+        self.assertEqual(runpy.run_path(str(book))["build"](), (APP.parent.parent / "Manual.html").read_text(encoding="utf-8"), "run tools/book/page.py")
 
     def test_better_or_worse(self):
         L = [one(t0=1790000000 + 4000 * i, sink=s)[1] for i, s in enumerate((3.4, 3.2, 3.0, 2.0, 1.8, 1.6))]

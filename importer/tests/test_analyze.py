@@ -287,6 +287,27 @@ class Parts(unittest.TestCase):
             B[1, 8, 3] = ("ccrelativerouting:peripheral_router", {"facing": "north"})
         self.assertIn("engines", run(plane(change=wire))["profile"])
 
+    def test_monitor_beside_cable_or_router(self):
+        """A screen touches the computer, hangs on a cable, or only the peripheral router reaches it"""
+        def far(B, BE):
+            for x in (0, 1, 2):
+                B[x, 12, 3] = ("computercraft:monitor_advanced", {"facing": "south", "orientation": "north"})
+        A = run(plane(change=far))
+        self.assertEqual([m["farOnly"] for m in A["monitors"]], [True])
+        self.assertEqual(len(A["profile"]["monitors"]), 1)
+
+        def cable(B, BE):
+            far(B, BE)
+            n = 0
+            for y in range(8, 12):
+                if (0, y, 3) not in B:
+                    B[0, y, 3] = ("computercraft:wired_modem_full", {"modem": "false", "peripheral": "true"})
+                    n += 1
+            self.assertEqual(n, 4)
+        A = run(plane(change=cable))
+        self.assertEqual([m["farOnly"] for m in A["monitors"]], [False])
+        self.assertNotIn("monitors", A["profile"])
+
     def test_cube_of_thrusters(self):
         for w, f in ((2, 1.25), (3, 1.5)):
             cells = {(x, y, z): ("createpropulsion:thruster", {"facing": "south"}) for x in range(w) for y in range(w) for z in range(w)}

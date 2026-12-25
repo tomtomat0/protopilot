@@ -36,10 +36,10 @@ def program_dir():
 
 
 def guide_file():
-    """The pilot guide, if it is there"""
+    """The manual, if it is there"""
     for d in (program_dir(), ROOT.parent):
-        if (d / "MCDU-GUIDE.md").is_file():
-            return d / "MCDU-GUIDE.md"
+        if (d / "Manual.html").is_file():
+            return d / "Manual.html"
     return None
 
 
@@ -155,7 +155,7 @@ def install_text(view, files):
     L = ["PROTOPILOT FOR " + view["name"].upper(), "=" * (15 + len(view["name"])), ""]
     if view["verdict"]["level"] == "bad":
         L += ["STOP: this plane is NOT READY TO FLY YET. Read report.html first, change the plane in the game, then run", "Protopilot Import again. You can install the files already, but do not take off.", ""]
-    L += ["What you need on the plane, touching each other: a computer (best an ADVANCED one, golden), a PERIPHERAL ROUTER and", "a REDSTONE ROUTER, both facing the same way. It has to be the same plane, built the same way, as the one you picked.", "",
+    L += ["What you need on the plane, touching each other or joined by wired modems: a computer (best an ADVANCED one, golden), a PERIPHERAL ROUTER and", "a REDSTONE ROUTER, both facing the same way. It has to be the same plane, built the same way, as the one you picked.", "",
           "Everything for the computer is in the folder \"%s\"." % PARTS_DIR, "Take ONE of the two ways. Drag and drop always works, also on a server.", "", "",
           "WAY 1: DRAG AND DROP (while you play; the only way on a server)", "-" * 63, "",
           "1. Park the plane. Right-click the computer in it%s. You should see a line that begins with  >" % (" (the one that touches both routers)" if view.get("computers", 0) > 1 else ""),
@@ -210,8 +210,8 @@ def install_text(view, files):
         L += ["What this program could not know, and the plane measures in the game:"]
         L += ["  - " + u["what"] + (": " + u["why"] if u["why"] else "") for u in view["later"]] + [""]
     L += ["Built something different on the plane? Run Protopilot Import again, or type  setup  on the computer."]
-    if any(n == "MCDU-GUIDE.md" for n in view.get("extra", [])):
-        L += ["Everything about flying is in MCDU-GUIDE.md."]
+    if any(n == "Manual.html" for n in view.get("extra", [])):
+        L += ["Everything about flying is in Manual.html: double-click it."]
     return "\n".join(L) + "\n"
 
 
@@ -221,7 +221,7 @@ def save(path, view, files):
     cf = computer_files(files)
     total = sum(len(b) + 500 for b in cf.values())
     guide = guide_file()
-    view = dict(view, extra=["MCDU-GUIDE.md"] if guide else [])
+    view = dict(view, extra=["Manual.html"] if guide else [])
     tmp = p.with_name("." + p.name[:40] + "." + secrets.token_hex(4) + ".part")
     try:
         (tmp / PARTS_DIR).mkdir(parents=True)
@@ -236,7 +236,7 @@ def save(path, view, files):
         (tmp / "report.txt").write_text(app_report.text(view), encoding="utf-8", newline="\r\n")
         (tmp / "report.html").write_text(app_report.html(view), encoding="utf-8")
         if guide:
-            shutil.copyfile(guide, tmp / "MCDU-GUIDE.md")
+            shutil.copyfile(guide, tmp / "Manual.html")
         if p.is_dir():
             p.rmdir()      # it was empty; fails if something came in meanwhile
         elif os.path.lexists(p):

@@ -8,6 +8,7 @@ from ppimport import tune_sim as ts
 from . import words
 
 WANT = ("log.csv", "log.old", "logbook.txt", "lperf.txt", "fms_learn.txt", "fms_cfg.txt", "thrust.txt", "terrain.txt", "apset.txt", "aircraft.txt", "airports.txt", "craft.txt", "hover_log.txt", "hover_log.old", "hover_tune.txt", "hover_cfg.txt")
+SWITCH = "The recording is off unless you switch it on in the aircraft: MORE > LOGBOOK > RECORD OFF in a plane, PLANE > MESSAGES > RECORD OFF in everything else (it then says RECORD ON)."
 FILES = "A plane writes log.csv, logbook.txt, airports.txt, lperf.txt and fms_learn.txt. Everything else writes hover_log.txt, hover_tune.txt and hover_cfg.txt."
 # columns of /log.csv as src/fms.lua FR.logLine writes them
 COL = dict(t=0, phase=1, x=4, y=5, z=6, V=7, hdg=8, pitch=10, roll=11, vs=13, elev=15, ail=16, bankT=19, p=23, hT=29, press=31, vph=36)
@@ -352,7 +353,7 @@ def look(files, expected):
     if "hover_log.txt" in F or "hover_log.old" in F:
         hover(F, E, fact, tell)
     if not facts:
-        tell("yellow", "I found no flight in these files. The autopilot writes them while it flies, on the computer in the aircraft. " + FILES)
+        tell("yellow", "I found no flight in these files. " + SWITCH + " Then fly once. " + FILES)
     elif not [a for a in advice if a["light"] != "green"]:
         tell("green", "Everything is as it should be. Nothing to change.")
     advice.sort(key=lambda a: ("red", "yellow", "green").index(a["light"]))

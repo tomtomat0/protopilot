@@ -41,7 +41,7 @@ def main():
     ap.add_argument("--lua", default=str(ROOT / "src"))
     a = ap.parse_args()
     out, lua = Path(a.out).resolve(), Path(a.lua).resolve()
-    guide = next((p for p in (lua / "MCDU-GUIDE.md", ROOT / "MCDU-GUIDE.md", ROOT / "protopilot" / "MCDU-GUIDE.md") if p.is_file()), None)
+    guide = next((p for p in (lua / "Manual.html", ROOT / "Manual.html", ROOT / "protopilot" / "Manual.html") if p.is_file()), None)
     files = {"protopilot_import.py": HERE / "protopilot_import.py", "README.md": HERE / "README.md"}
     for p in sorted((HERE / "ppimport").rglob("*")):
         if p.is_file() and "__pycache__" not in p.parts and p.suffix in (".py", ".html", ".css", ".js", ".lua", ".json", ".class", ".java"):
@@ -52,7 +52,7 @@ def main():
         if p.suffix in (".lua", ".dat"):
             files["protopilot/" + p.name] = p
     if guide:
-        files["protopilot/MCDU-GUIDE.md"] = guide
+        files["protopilot/Manual.html"] = guide
     files["ppimport/lua/harness.lua"] = ROOT / "tools" / "sim" / "harness.lua"
     missing = [n for n, p in files.items() if not p.is_file()] + ["ppimport/%s.py" % n for n in ("reader", "analyze", "tune") if not (HERE / "ppimport" / (n + ".py")).is_file()]
     if missing:

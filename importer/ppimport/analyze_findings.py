@@ -75,7 +75,7 @@ def findings(A, d):
     comps = room["lists"]["comp"]
     c = tuple(room["computer"]["pos"]) if room["computer"] else None
     if not c:
-        say("error", "There is no computer on the aircraft, so the autopilot has nothing to run on.", "Put an Advanced Computer in the cockpit, with a peripheral router and a redstone router (both from CC: Relative Routing) touching it.")
+        say("error", "There is no computer on the aircraft, so the autopilot has nothing to run on.", "Put an Advanced Computer in the cockpit, with a peripheral router and a redstone router (both from CC: Relative Routing) touching it or joined to it by wired modem.")
     elif not room["computer"]["advanced"]:
         say("warn", "The computer at %s is a normal one: the autopilot has no colours there and cannot be clicked." % at(c), "Replace it by an Advanced Computer (golden).")
     if c and len(comps) > 1 and not (d["PR"] and d["RR"]):

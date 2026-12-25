@@ -156,6 +156,6 @@
   inertia = { pitch = 160, roll = 196, yaw = 98 },
   kind = "heli",
   mass = 28.5,
-  name = "PP HELICOPTER",
+  name = "SCOUT HELICOPTER",
   size = { height = 8, length = 7, span = 7 }
 }

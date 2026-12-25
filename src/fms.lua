@@ -2646,10 +2646,10 @@ function FR.logWrite()
     local f = fs.open("/log.csv", "a"); f.write(t); f.close()
   end) then if fs.exists("/log.old") then pcall(fs.delete, "/log.old") else pcall(fs.delete, "/log.csv") end end
 end
--- The pilot may switch the recording of the flights off (MORE > LOGBOOK, or /flightlog off): then /log.csv is not written any more. The logbook with the landings stays
+-- /log.csv is written only when the pilot switches the recording of the flights on (MORE > LOGBOOK, or /flightlog on): it would fill the disk. The logbook with the landings is always kept
 function FR.logSize() local n = 0; for _, p in ipairs({ "/log.csv", "/log.old" }) do pcall(function() if fs.exists(p) then n = n + fs.getSize(p) end end) end; return n end
 function FR.setLog(on)
-  FR.set.noLog = not on or nil; LOG = {}; FR.lw.t, FR.lw.low = nil, nil; saveT("/apset.txt", FR.set)
+  FR.set.log = on or nil; LOG = {}; FR.lw.t, FR.lw.low = nil, nil; saveT("/apset.txt", FR.set)
   return on and "FLIGHTS ARE RECORDED" or "FLIGHTS ARE NOT RECORDED"
 end
 function FR.logClear()
@@ -2657,7 +2657,7 @@ function FR.logClear()
   return FR.logSize() == 0 and "RECORDED FLIGHTS DELETED" or "COULD NOT DELETE THEM"
 end
 function FR.logLine()
-  if FR.set.noLog then return end
+  if not FR.set.log then return end
   if FR.logWant() then
     LOG[#LOG + 1] = string.format("%.2f,%s,%s,%s,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.2f,%.2f,%.2f,%.1f,%.1f,%.2f,%.2f,%.2f,%.2f,%.1f,%.1f,%.1f,%.2f,%.2f,%.2f,%d,%d,%d,%d,%.1f,%.3f,%.3f,%.2f,%.1f,%.2f,%.2f,%s,%.2f,%.2f,%.2f,%.2f",
       S.t, M.phase, M.lat, M.vert, S.x, S.y, S.z, S.V, S.hdg, S.trk, S.pitch, S.roll, S.fpa, S.vs, S.ra,
@@ -6902,7 +6902,7 @@ local function fuelLoop()
     if ok and ty == "functionalstorage:fluid_1" then list[#list + 1] = { x, fb.y, z } end
   end end
   FUEL.tanks = list
-  local idx = 1
+  local idx = 1; pcall(FR.monLook)
   local amts, scan = {}, 1
   while true do
     -- fuel gauge: read a few storage tanks per cycle and keep a running total (mB of lava)
@@ -6928,7 +6928,7 @@ local function fuelLoop()
         end
       end
     end
-    sleep(10)
+    sleep(10); pcall(FR.monLook)
   end
 end
 
@@ -7389,7 +7389,7 @@ local function cmd(line)
   elseif c == "ground" and a[2] == "clear" then FR.map, FR.mapN, FR.mapDirty = {}, 0, nil; FR.mapDel(); msg("GROUND HEIGHTS FORGOTTEN")
   elseif c == "ground" and (a[2] == "on" or a[2] == "off") then msg(FR.setGround(a[2] == "on"))
   elseif c == "flightlog" then      -- flightlog on | off | delete
-    msg(a[2] == "delete" and FR.logClear() or (a[2] == "on" or a[2] == "off") and FR.setLog(a[2] == "on") or ("FLIGHT LOG %s, %d KB"):format(FR.set.noLog and "OFF" or "ON", math.ceil(FR.logSize() / 1000)))
+    msg(a[2] == "delete" and FR.logClear() or (a[2] == "on" or a[2] == "off") and FR.setLog(a[2] == "on") or ("FLIGHT LOG %s, %d KB"):format(FR.set.log and "ON" or "OFF", math.ceil(FR.logSize() / 1000)))
   elseif c == "engcheck" then      -- engcheck on | off
     if a[2] ~= "on" and a[2] ~= "off" then msg("ENGINE CHECK: " .. (FR.set.noEng and "OFF" or "ON")) else msg(FR.setEng(a[2] == "on")) end
   elseif c == "limits" then msg(FR.setExt(a[2] == "ext" or a[2] == "extended"))
@@ -7528,12 +7528,12 @@ function FR.monSame(a, b)      -- one monitor with two names (it touches the com
   for i = 7, 8 do a.setCursorPos(i, 3); local x, y = b.getCursorPos(); if x ~= i or y ~= 3 then return false end end
   return true
 end
-function FR.monAdd(L, nm, wired)
-  local ty = peripheral.getType(nm); if ty ~= "monitor" then return end      -- a router, a speaker or a lever may sit there just as well
-  local m = peripheral.wrap(nm); local w, h = m.getSize(); local s0, col = m.getTextScale(), m.isColour()
+function FR.monAdd(L, nm, wired, far)      -- far = reached through the peripheral router: that one passes no touches on (read in its code: it never signs the computer up at the monitor)
+  if not far then local ty = peripheral.getType(nm); if ty ~= "monitor" then return end end      -- a router, a speaker or a lever may sit there just as well
+  local m = far or peripheral.wrap(nm); if far then for _, q in ipairs(L) do if FR.monSame(q.m, m) then return end end end; local w, h = m.getSize(); local s0, col = m.getTextScale(), m.isColour()
   local W, H = round(w * s0 * 0.09375 + 0.3125), round(h * s0 * 0.140625 + 0.3125)      -- in blocks
   local big = FR.monScale(W, H, 51, 19); local r = { nm = nm, m = m, x = 1, y = 1 }
-  if big and col and L.n < 2 then
+  if big and col and L.n < 2 and not far then
     if wired then for _, q in ipairs(L) do if FR.monSame(q.m, m) then return end end end
     L.n = L.n + 1; r.touch = true; r.s, r.w, r.h = big, 51, 19
   elseif wired then return
@@ -7541,7 +7541,7 @@ function FR.monAdd(L, nm, wired)
   else      -- both halves of the instruments, side by side or one above the other
     local a, b = FR.monScale(W, H, 31, 9) or 0, FR.monScale(W, H, 15, 19) or 0
     if a + b == 0 then r.s = 0.5; r.what = "left" elseif a >= b then r.s = a; r.what = "wide" else r.s = b; r.what = "tall" end
-    r.hint = big and not col
+    r.hint = big and (not col and "ADVANCED monitor = touch screen" or far and "Touch: join it by wired modem") or nil
   end
   if r.s ~= s0 then m.setTextScale(r.s); w, h = m.getSize() end
   if r.touch then r.x, r.y = floor((w - 51) / 2) + 1, floor((h - 19) / 2) + 1 else r.w, r.h = w, h end
@@ -7556,7 +7556,15 @@ function FR.monScan()      -- which monitors are there now; everything is drawn 
     local ok, N = pcall(peripheral.getNames); N = ok and N or {}; table.sort(N)
     for _, nm in ipairs(N) do if nm:find("^monitor_%d") then pcall(FR.monAdd, L, nm, true) end end
   end
+  for i, m in pairs(FR.monFar or {}) do pcall(FR.monAdd, L, "router " .. i, false, m) end
   FR.mons = L
+end
+function FR.monLook()      -- the monitors of the profile that only the peripheral router reaches. Asking it waits for the game, so not while drawing (a touch would be lost)
+  for i, p in ipairs(type(CFG.monitors) == "table" and CFG.monitors or {}) do if i > 4 then break end
+    local ok, t = pcall(PR.getType, p[1], p[2], p[3]); local o2, m = false, nil; if ok and t == "monitor" then o2, m = pcall(PR.wrap, p[1], p[2], p[3]) end
+    FR.monFar = FR.monFar or {}; local was = FR.monFar[i]; FR.monFar[i] = o2 and type(m) == "table" and m.blit and m or nil
+    if (was == nil) ~= (FR.monFar[i] == nil) then FR.monNew = true end
+  end
 end
 function FR.monEvent(nm)      -- put there, taken away or resized: looked at with the next drawing, no touch counts until then
   FR.monNew = true; for _, r in ipairs(FR.mons) do if r.nm == nm then r.off = true end end
@@ -7619,7 +7627,7 @@ function FR.drawMon()
       if r.touch and mc and mc.screen then FR.monPut(r, mc.screen()); return end
       r.win = r.win or window.create(r.m, 1, 1, r.w, r.h, false)      -- never visible: a buffer
       FR.inst(r.win, r.what or "wide")
-      if r.hint and r.h >= 11 then wr(r.win, 1, r.h, "ADVANCED monitor = touch screen", colors.lightGray) end
+      if r.hint and r.h >= 11 then wr(r.win, 1, r.h, r.hint, colors.lightGray) end
       FR.monPut(r, r.win, false)
     end)
     if not ok then FR.monNew = true end

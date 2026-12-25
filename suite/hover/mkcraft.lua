@@ -102,16 +102,16 @@ function B.pp_pquad() local a = {}
   for _, p in ipairs({ { 4, 0, "right" }, { -4, 0, "left" }, { 0, -4, "nose" }, { 0, 4, "tail" } }) do a[#a + 1] = pmotor(p[3], { p[1], 1, p[2] }, { p[1], 2, p[2] }, v(0, 0, 1), 0, -256) end      -- negative rpm lifts (measured in the game)
   a[5] = pmotor("sideN", { 0, 1, -2 }, { 1, 1, -2 }, v(0, 1, 0), 256, -256, { unsure = true }); a[6] = pmotor("sideT", { 0, 1, 2 }, { -1, 1, 2 }, v(0, -1, 0), 256, -256, { unsure = true })
   return real({ name = "PP PROPELLER QUAD", kind = "multi", mass = 27.5, inertia = { pitch = 165, yaw = 230, roll = 165 }, size = { span = 9, length = 9, height = 5 }, gear = 3, act = a }, v(0, 0, 0.47)) end
-function B.pp_heli() local a = {}
+function B.scout_heli() local a = {}
   for _, p in ipairs({ { 1, 0, "right" }, { -1, 0, "left" }, { 0, -1, "nose" }, { 0, 1, "tail" } }) do a[#a + 1] = pmotor(p[3], { p[1], 4, p[2] }, { p[1], 5, p[2] }, v(0, 0, 1), 0, -256, { type = "aeronautics:smart_propeller", level = true, hinge = v(1, 0, 0), cone = 45 }) end
   a[5] = pmotor("engR", { 3, 1, 0 }, { 3, 1, -1 }, v(1, 0, 0), 256, -256, { unsure = true }); a[6] = pmotor("engL", { -3, 1, 0 }, { -3, 1, -1 }, v(1, 0, 0), 256, -256, { unsure = true })
-  return real({ name = "PP HELICOPTER", kind = "heli", mass = 28.5, inertia = { pitch = 160, yaw = 98, roll = 196 }, size = { span = 7, length = 7, height = 8 }, gear = 4.1, act = a }, v(0.06, 0, 1.56)) end
+  return real({ name = "SCOUT HELICOPTER", kind = "heli", mass = 28.5, inertia = { pitch = 160, yaw = 98, roll = 196 }, size = { span = 7, length = 7, height = 8 }, gear = 4.1, act = a }, v(0.06, 0, 1.56)) end
 function B.pp_airship() local r = { -1, 1, 2 }
   local c = real({ name = "PP AIRSHIP", kind = "airship", mass = 81.25, inertia = { pitch = 2253, yaw = 1746, roll = 1371 }, size = { span = 9, length = 13, height = 11 }, gear = 7, drag = { f = 0.33 * 235, r = 0.33 * 235, u = 0.33 * 235, pos = v(0, 0, 7.3) },
     lift = { pos = v(0, 0, 6.5), burn = { { id = "burner", pos = v(0, 0, 6.5), max = 16.5 * 500, cap = 220 / 500, pexp = 1, steps = 15, ctl = { per = { router = { -1, 0, -3 } }, side = "all", lo = 0, hi = 15, unit = "redstone" } } } },
     act = { pmotor("engR", { 4, 0, 0 }, { 4, 0, -1 }, v(1, 0, 0), 256, -256, { unsure = true, router = r }), pmotor("engL", { -4, 0, 0 }, { -4, 0, -1 }, v(1, 0, 0), 256, -256, { unsure = true, router = r }) } }, v(0, 0, 5.56), v(-2, 0, 1))
   return c end
-P.list = { "pp_vquad", "pp_vquad_cont", "pp_pquad", "pp_heli", "pp_airship", "quad", "quad_noyaw", "hexa", "quad_vec", "heli_coax", "heli_tail", "heli_cyclic", "tandem", "vtol4", "tiltrotor", "airship_small", "airship_big", "copta_transmission" }
+P.list = { "pp_vquad", "pp_vquad_cont", "pp_pquad", "scout_heli", "pp_airship", "quad", "quad_noyaw", "hexa", "quad_vec", "heli_coax", "heli_tail", "heli_cyclic", "tandem", "vtol4", "tiltrotor", "airship_small", "airship_big", "copta_transmission" }
 -- random craft -------------------------------------------------------------
 function P.random(R)      -- R(a, b) = random number; gives the craft file and what kind it is
   local k = R(0, 1); local s = 5 * (12 ^ R(0, 1)); local m = R(0.9, 1.9) * s ^ 1.9 * 1.2      -- 5 to 60 blocks long

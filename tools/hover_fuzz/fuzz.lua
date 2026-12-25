@@ -1,5 +1,5 @@
 -- review 5: random flights over hills. luajit fuzz.lua core shard shards from to [crafts] [verbose seed]
-local A = arg; arg = { [0] = "./x.lua", A[1] }; local core, shard, shards, from, to = A[1], tonumber(A[2]), tonumber(A[3]), tonumber(A[4]), tonumber(A[5]); local crafts = {}; for n in (A[6] or "quad,pp_heli,pp_vquad,vtol4,tiltrotor,pp_vwing,airship_small,tandem,hexa,real_copta,heli_coax,quad_vec"):gmatch("[^,]+") do crafts[#crafts + 1] = n end
+local A = arg; arg = { [0] = "./x.lua", A[1] }; local core, shard, shards, from, to = A[1], tonumber(A[2]), tonumber(A[3]), tonumber(A[4]), tonumber(A[5]); local crafts = {}; for n in (A[6] or "quad,scout_heli,pp_vquad,vtol4,tiltrotor,pp_vwing,airship_small,tandem,hexa,real_copta,heli_coax,quad_vec"):gmatch("[^,]+") do crafts[#crafts + 1] = n end
 local f = io.open("testmap.lua"); local s = f:read("*a"); f:close(); s = s:sub(1, s:find("\n-- 1. no map", 1, true))
 CR, FR, TO, SH, SHS, VB = crafts, from, to, shard, shards, A[7]
 s = s .. [==[

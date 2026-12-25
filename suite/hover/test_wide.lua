@@ -3,7 +3,7 @@
 local HERE = (arg[0]:match("^(.*/)") or "./"); local sv = arg; arg = { [0] = HERE .. "x.lua" }; local Sim, P = dofile(HERE .. "sim.lua"), dofile(HERE .. "mkcraft.lua"); arg = sv; dofile(HERE .. "mkwild.lua")(P)
 local shard, shards = tonumber(arg[1]), tonumber(arg[2]); if arg[3] ~= "-" then Sim.core = arg[3] end
 local set, from, to = arg[4], tonumber(arg[5]), tonumber(arg[6]); local sqrt, max, fmt, floor = math.sqrt, math.max, string.format, math.floor
-local NAMED = { "pp_vquad", "pp_vquad_cont", "pp_pquad", "pp_heli", "quad", "quad_noyaw", "hexa", "quad_vec", "heli_coax", "heli_tail", "heli_cyclic", "tandem", "vtol4", "tiltrotor", "airship_small", "airship_big", "copta_transmission", "pp_vwing", "pp_vlow", "pp_vhexa", "real_copta" }
+local NAMED = { "pp_vquad", "pp_vquad_cont", "pp_pquad", "scout_heli", "quad", "quad_noyaw", "hexa", "quad_vec", "heli_coax", "heli_tail", "heli_cyclic", "tandem", "vtol4", "tiltrotor", "airship_small", "airship_big", "copta_transmission", "pp_vwing", "pp_vlow", "pp_vhexa", "real_copta" }
 local function pick(R, t) return t[floor(R(1, #t + 0.999))] end
 local function case(i)
   local R = Sim.rng(50000 + i); P.reset(); local c, what

@@ -7,8 +7,8 @@
 --   inst   small ones left and right, their text at fixed times (to compare with an older fms.lua)
 local E = os.getenv; local CASE = E("CASE") or "top"
 local MON = { top = { left = { 1, 1 }, right = { 1, 1 }, top = { 3, 2 } }, two = { top = { 3, 2 }, monitor_0 = { same = "top" }, right = { 6, 3 }, left = { 4, 3 } }, cable = { top = { 3, 2 }, monitor_0 = { same = "top" }, monitor_1 = { 6, 3 }, monitor_2 = { 6, 3 } },
-  grey = {}, greymon = { top = { 3, 2, basic = true } }, small = { top = { 3, 1 }, back = { 1, 2 }, front = { 1, 1 }, monitor_3 = { 1, 1 } }, none = {}, inst = { left = { 1, 1 }, right = { 1, 1 } } }
-local S = { t0 = 1000, duration = tonumber(E("DUR") or 900), events = {}, screens = { mon = MON[CASE], basic = CASE == "grey" } }
+  grey = {}, greymon = { top = { 3, 2, basic = true } }, small = { top = { 3, 1 }, back = { 1, 2 }, front = { 1, 1 }, monitor_3 = { 1, 1 } }, none = {}, router = { top = { 3, 2 } }, inst = { left = { 1, 1 }, right = { 1, 1 } } }
+local S = { t0 = 1000, duration = tonumber(E("DUR") or 900), events = {}, screens = { mon = MON[CASE], basic = CASE == "grey", far = CASE == "router" and { ["5,1,0"] = { same = "top" }, ["6,1,0"] = { 3, 2 }, ["7,1,0"] = { 1, 1 }, ["8,1,0"] = { 2, 1 } } or nil } }
 local log, bad, U = {}, 0, nil
 local function chk(n, ok, x) if not ok then bad = bad + 1 end; log[#log + 1] = ("%-46s %s %s"):format(n, ok and "PASS" or "FAIL", tostring(x == nil and "" or x)) end
 local function clean(l) return (l:gsub("[\128-\255]", "#"):gsub("%c", "~")) end
@@ -55,6 +55,11 @@ local function build()
   elseif CASE == "cable" then top = U.at.top; local C = U.at.monitor_1; local yes = E("CABLE") ~= "n"
     step(function() chk("the one by cable shows the page only if allowed", (C.scale == 1 and same(C, U.own)) == yes, C.scale); chk("no third one", U.at.monitor_2.T[1]:find("^ *$")) end, "FAR", "TAKE OFF")
     step(function() chk("one touch is one touch (two names)", F.M.phase == "PARKED" and has(top, "TAP AGAIN"), F.M.phase); if yes then tap(C, "TAP AGAIN") end; if not yes then U.touch(C, 40, 18) end end, function() chk("the second tap on the other one", (F.M.phase == "TAKEOFF") == yes, F.M.phase); S.duration = el + 1 end)
+  elseif CASE == "router" then top = U.at.top; local A, B = U.far["6,1,0"], U.far["7,1,0"]
+    step(function() chk("the one that touches the computer keeps the page", same(top, U.own)); shot(A, "3x2 by router"); chk("by router: instruments", has(A, "SPD") and has(A, "XTK") and has(A, "wired modem"), A.scale); chk("a small one too", has(B, "SPD")); chk("the fourth is not in the profile", U.far["8,1,0"].calls == 0) end)
+    step("FAR", function() A.gone = true; U.far["6,1,0"] = nil end); until_("time for a look", function() return el > 30 end); step(function() chk("taken away: the others go on", has(top, "TAKE OFF") and has(B, "SPD")); A.gone = nil; A.wipe(); U.far["6,1,0"] = A end)
+    until_("time for a look", function() return el > 55 end); step(function() chk("put back: instruments again", has(A, "SPD")) end); rate("standing", "top", 10, 200)
+    step(function() S.duration = el + 1 end)
   elseif CASE == "greymon" then top = U.at.top
     step(function() shot(top, "grey 3x2"); chk("instruments, both halves", has(top, "SPD") and has(top, "XTK") and has(top, "ADVANCED")); U.touch(top, 10, 10); S.duration = el + 1 end)
   elseif CASE == "small" then
@@ -79,6 +84,8 @@ function S.every(f, sim, P, e)
   if CASE == "inst" then
     if e > 5 and not S.go then S.go = true; F.cmd("dest FAR/36"); F.cmd("auto"); F.cmd("auto") end
     if e >= t1 then t1 = e + 5.2; for _, n in ipairs({ "left", "right" }) do local o = U.at[n]; print(("%.1f %s %s"):format(e, n, F.M.phase)); for y = 1, o.h do print(clean(o.T[y]) .. "|" .. o.F[y] .. "|" .. o.B[y]) end end end; return end
+  if CASE == "router" and not S.cs then S.cs = true; F.CFG.monitors = { { 5, 1, 0 }, { 6, 1, 0 }, { 7, 1, 0 } } end
+  if CASE == "router" and e >= (S.lk or 0) then S.lk = e + 10; F.api.FR.monLook() end      -- (the fuel task does it in the game; it does not run here)
   if CASE == "cable" and not S.cs then S.cs = true; F.api.FR.monNew = true; F.CFG.cableScreens = E("CABLE") ~= "n" or nil end
   if e > 2 and not S.on then S.on = true; if CASE ~= "grey" then F.mcdu.setEasy(true) end; build() end
   if S.on and e >= qt and Q[qi] then qt = e + 0.6; local q = Q[qi]

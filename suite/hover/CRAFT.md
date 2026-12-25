@@ -2,7 +2,7 @@
 
 One Lua table (`textutils.serialize`, JSON with the same keys on the PC). It extends the table in `suite/BLUEPRINT.md`; nothing there changed its meaning.
 Fields marked * are needed, everything else has the default in brackets. Unknown fields are ignored, so tools may add their own. The format stays at 1 as long as old files keep working.
-`luajit mkcraft.lua craft` writes 19 examples into `craft/`; the four that fly in the game are `pp_vquad`, `pp_pquad`, `pp_heli`, `pp_airship`.
+`luajit mkcraft.lua craft` writes 19 examples into `craft/`; the four that fly in the game are `pp_vquad`, `pp_pquad`, `scout_heli`, `pp_airship`.
 
 ## Frame and units
 - Vectors are `{ f, r, u }` = forward, right, up, in blocks, seen from the pilot. A list `{1,2,3}` means the same order.

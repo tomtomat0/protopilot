@@ -3008,8 +3008,8 @@ function EZ.scrLog(t)
   if #l == 0 then tx(t, 2, 5, "No landings yet.", colors.lightGray, colors.black) end
   local st = A.FR and A.FR.stor and A.FR.stor()
   if st then tx(t, 2, 4, st == "save" and "STORAGE FULL: NOT SAVING" or "STORAGE FULL: NOT LOGGED", colors.orange, colors.black) end
-  local FR = A.FR; local off = FR.set.noLog
-  tx(t, 2, st and 16 or 4, off and "Flights aren't recorded" or "Old logs are overwritten", colors.gray, colors.black)      -- (line 16 is where messages appear)
+  local FR = A.FR; local off = not FR.set.log
+  tx(t, 2, st and 16 or 4, off and "Flights aren't recorded" or "Old logs are overwritten", colors.lightGray, colors.black)      -- (line 16 is where messages appear)
   local kb = math.ceil(FR.logSize() / 1000); local ar = ezArmed("lgd")
   bottom(t, { { "BACK", colors.gray, nil, function() EZ.scr = "more" end },
     { off and "RECORD OFF" or "RECORD ON", off and colors.gray or colors.green, nil, function() return FR.setLog(off) end },

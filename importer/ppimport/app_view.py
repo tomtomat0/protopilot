@@ -39,7 +39,7 @@ UNITS = {"mps": "m/s", "ms": "m/s", "m": "blocks", "deg": "degrees", "s": "secon
 # keys of /aircraft.txt in plain words
 PROFILE = {
     "name": "Name", "engines": "Engines", "rrOff": "Where the redstone router is", "noseWheel": "Steered wheel", "steerWheels": "Steered wheels", "mainWheels": "Main wheels", "steerSign": "Which way the wheels steer",
-    "wheelPark": "How deep the wheels sink in", "wheelBrakes": "Wheel brakes", "surfaces": "Flaps and what each one does", "typewriter": "Typewriter for flying by hand", "gearOffset": "Height of the balance point above the ground",
+    "wheelPark": "How deep the wheels sink in", "wheelBrakes": "Wheel brakes", "surfaces": "Flaps and what each one does", "typewriter": "Typewriter for flying by hand", "monitors": "Monitors", "gearOffset": "Height of the balance point above the ground",
     "parkPitch": "How the plane stands on the ground", "halfSpan": "Middle to wing tip", "tailArm": "Middle to the end of the tail", "tailSensBack": "Tail sensor", "noseLen": "Middle to the tip of the nose", "geom": "Size",
     "distPark": "Heights of nose, tail and wing tips", "tailMargin": "Room left under the tail", "tipMargin": "Room left under the wing tips", "elEff": "How strongly the tail flaps act", "ailEff": "How strongly the wing flaps act",
     "elMa": "How steady the nose is", "elC": "How the tail flaps hold the nose", "pDamp": "How calmly it rolls", "qDamp": "How calmly the nose moves", "throttleLever": "Throttle lever", "frameK": "Which way the nose points", "cableScreens": "Monitors on a cable",
@@ -220,6 +220,8 @@ def was_set(profile, conf):
             add(k, num(P[k]) + unit)
     if P.get("typewriter"):
         add("typewriter", "found")
+    if P.get("monitors"):
+        add("monitors", "%d reached by the router (instruments, no touch)" % len(P["monitors"]))
     if P.get("throttleLever"):
         add("throttleLever", "on the computer's %s side" % P["throttleLever"])
     if any(k in P for k in ("elEff", "ailEff", "gains", "pDamp", "elMa")):

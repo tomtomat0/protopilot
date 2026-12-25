@@ -437,6 +437,8 @@ if SPEC then
     put(w, "wheel_mount", { setSteering = function(v) v = v * (SPEC.steerInv or P.tailWheel and -1 or 1); if main then mSteer(v) else SIM.steer = v end end, clearSteering = function() if main then mSteer(0) else SIM.steer = 0 end end,
     setBrake = noop, clearBrake = noop, getExtension = (not os.getenv("NOEXT")) and function() if GR and GR.rows then local d = GR.rows[main and GR.main or 3 - GR.main].d or 1.25; return d < 0.9 + GR.R and d or 0.65 end; return SIM.onGround and (tonumber(os.getenv("EXTGND")) or 1.25) or (tonumber(os.getenv("EXTAIR")) or 0.65) end or nil, getTireRadius = function() return 0.9 end }) end
   for _, v in ipairs(SPEC.surf) do put(v, "compactflap:analog_compact_flap_bearing", { getSpeed = function() return 64 end }) end
+  -- FARMON="3,1,0 3,2,0": blocks of ONE monitor that only the router reaches
+  if E_("FARMON") then local cx, cy = 1, 1; for x, y, z in E_("FARMON"):gmatch("(-?%d+),(-?%d+),(-?%d+)") do put({ tonumber(x), tonumber(y), tonumber(z) }, "monitor", { setCursorPos = function(a, b) cx, cy = a, b end, getCursorPos = function() return cx, cy end, getSize = function() return 57, 24 end, blit = noop }) end end
   put(SPEC.rr, "redstone_router", {}); put({ 0, 0, 0 }, "peripheral_router", {})      -- (it finds itself as well)
   SPEC.wrap = function(x, y, z) local e = at[x .. "," .. y .. "," .. z]; return e and e.o or nil end
   SPEC.type = function(x, y, z) local e = at[x .. "," .. y .. "," .. z]; return e and e.ty or nil end
@@ -716,6 +718,11 @@ if SCEN.screens then
     if not at[n] then if SD[n] and n ~= "front" or tostring(n):find("^monitor_") then return nil end; return pw(n) end
     local t = {}; for k in pairs(at[n].M) do t[k] = function(...) local o = at[n]; if not o then return nil end; o.calls = o.calls + 1; return o.M[k](...) end end; return t
   end
+  -- SCEN.screens.far = { ["3,1,0"] = { 3, 2 } or { same = "top" } }: reached through the peripheral router only (no touches, as in the mod's code); U.far
+  U.far = {}; if SCEN.screens.far then for k, m in pairs(SCEN.screens.far) do U.far[k] = m.same and at[m.same] or U.monitor(m[1], m[2], m.basic) end
+    local w0, t0 = PR.wrap, PR.getType; PR.getType = function(x, y, z) return U.far[x .. "," .. y .. "," .. z] and "monitor" or t0(x, y, z) end
+    PR.wrap = function(x, y, z) local o = U.far[x .. "," .. y .. "," .. z]; if not o then return w0(x, y, z) end
+      local t = { __ccr_bx = x, __ccr_by = y, __ccr_bz = z }; for k in pairs(o.M) do t[k] = function(...) if o.gone then error("Monitor has been detached", 0) end; o.calls = o.calls + 1; return o.M[k](...) end end; return t end end
   U.own = terminal(51, 19, not SCEN.screens.basic); term = {}; for k, f in pairs(U.own.M) do term[k] = f end
   term.current = function() return U.own.M end; term.nativePaletteColour = function(c) return table.unpack(NAT[c]) end; term.nativePaletteColor = term.nativePaletteColour
   -- the part of the window API that is used here (WINLUA=file: the game's own rom/apis/window.lua)
@@ -941,6 +948,7 @@ if SPEC then
           elseif mon then ev("monitor_touch", "top", x, y) else ev("mouse_click", 1, x, y) end; return true end end
       return "y"
     elseif txt:find("hangs on a cable") then return E("CABLE") or "n"
+    elseif txt:find("Show the instruments there") then io0.write("SETUP ASKS FOR THE MONITOR\n"); return E("FARYES") or "y"
     elseif txt:find("%] DONE") then return "enter"
     elseif txt:find("will not be used") then
       local x, no = 0, 0; for y = 4, 14 do local _, c = face.t[y]:sub(1, 28):gsub("X", ""); x = x + c end; for _, v in ipairs(SPEC.surf) do if not (v.pitch or v.roll or v.yaw or v.flap) then no = no + 1 end end
@@ -987,6 +995,7 @@ if SPEC then
   local ok, prof = go(arg1); print = pr; if not killed then for _, f in ipairs(fast) do f() end end
   if E("DUMP") and MEM["/aircraft.txt"] then local f = io0.open(E("DUMP"), "w"); f:write(MEM["/aircraft.txt"]); f:close() end
   if E("SETUPLOG") then print(MEM["/setup.log"] or "no log") end
+  if E("FARMON") then local L = MEM["/aircraft.txt"] and (assert(load("return " .. MEM["/aircraft.txt"]:gsub("^%s*return%s*", "")))().monitors) or {}; print("SETUP MONITORS " .. #L .. (L[1] and (" at %d,%d,%d"):format(L[1][1], L[1][2], L[1][3]) or "")) end
   if E("SETUPLOG") or E("SETUPONLY") then local d = {}; for k, v in pairs(MEM) do if k ~= "/fms.lua" and k ~= "/thrust.txt" then d[#d + 1] = k end end; table.sort(d); print("DISK " .. table.concat(d, " ")) end
   print(("SETUP: %s, %d taps, %.0f s, %d wrong, rebooted %s"):format(ok and prof and "done" or "NOT DONE " .. tostring(prof), taps, SIM.t - T0, wrong, tostring(SIM.rebooted)))
   if killed or not (ok and prof) then

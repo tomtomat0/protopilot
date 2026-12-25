@@ -18,7 +18,9 @@ An autopilot for your own aircraft in Minecraft with Create Aeronautics, CC: Twe
 
 Nothing has to be installed. The first start unpacks the program, which takes a few seconds. It opens in a window of its own, drawn by a browser that is there anyway (Edge on Windows), and works only on your computer.
 
-How to fly: [the pilot guide](MCDU-GUIDE.md). How the program works, step by step: [suite/app/README.md](suite/app/README.md).
+![Tap a destination, tap TAKE OFF twice, and it flies there and lands](docs/guide/first-flight.gif)
+
+How to fly: [the manual, with pictures](MCDU-GUIDE.md). Every message, setting and number: [the reference](REFERENCE.md). Both as one page for offline reading: `Manual.html`. How the program works, step by step: [suite/app/README.md](suite/app/README.md).
 
 ## What is where
 | Folder | What |
@@ -29,6 +31,7 @@ How to fly: [the pilot guide](MCDU-GUIDE.md). How the program works, step by ste
 | `suite/voice/` | The cockpit voice |
 | `suite/app/`, `importer/` | The desktop program, and what reads and understands an aircraft |
 | `suite/parts/` | What the engines, propellers and wings of the mods do |
+| `docs/guide/`, `tools/book/` | The pictures of the manual, and what makes them |
 | `tools/sim/` | The simulator of planes, with some 350 test flights |
 
 ## Build and test

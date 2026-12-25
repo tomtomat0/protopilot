@@ -21,7 +21,7 @@ FLY
  7. ROUND TRIP FROM HERE, then TAKE OFF twice. It takes off, flies round and lands by itself.
     Use the longest runway you have for the first flight: it learns there how fast the plane must be.
 
-Everything else is in MCDU-GUIDE.md. To do the setup again: hold Ctrl+T until Protopilot stops, then type  setup
+Everything else is in the manual, with pictures: Manual.html (double-click it). To do the setup again: hold Ctrl+T until Protopilot stops, then type  setup
 
 THE DESKTOP PROGRAM reads your plane from a saved world or a Create schematic, works out the settings, flies it in a simulator
 and tells you what to change on the plane. If the world is closed, it can also put the autopilot on the computer.

@@ -167,9 +167,10 @@ local function ready()
     title(CK and "Your plane is known. Now a look at its flaps." or "Welcome! This computer learns to fly your plane.")
     line(4, c.fly, "This computer is on an aircraft.", "This computer is not on an aircraft yet.")
     if not c.fly then put(7, 5, "Build the plane, then assemble it.", "8") end
-    line(6, c.pr, "Peripheral router touches the computer.", "Put a PERIPHERAL ROUTER next to the computer.")
-    line(8, c.rr, "Redstone router touches the computer.", "Put a REDSTONE ROUTER next to the computer.")
-    if not (c.pr and c.rr) then put(7, 9, "Both routers must face the same way.", "8") end
+    line(6, c.pr, "Peripheral router found.", "Put a PERIPHERAL ROUTER next to the computer.")
+    if not c.pr then put(7, 7, "Or join it to the computer by wired modem.", "8") end
+    line(8, c.rr, "Redstone router found.", "Put a REDSTONE ROUTER next to the computer.")
+    if not (c.pr and c.rr) then put(7, 9, c.rr and "Both routers must face the same way." or "Or by wired modem. Both face the same way.", "8") end
     line(10, c.still, "The plane stands still.", c.fly and "Wait until the plane stands still." or "The plane stands still on flat ground.")
     if not SC.touch then put(2, 12, (term.isColour and term.isColour()) and "Tip: a golden monitor, 3 wide and 2 high, on" or "Tip: a golden computer takes mouse clicks. Here", "8")
       put(2, 13, (term.isColour and term.isColour()) and "the computer becomes a touch screen." or "use the keys in the [ ] brackets.", "8") end
@@ -185,7 +186,7 @@ end
 -- ------------------------------------------------------------------------------------------------ 2. the parts
 local AX3 = { "pitch", "roll", "yaw", "flap" }      -- flap = landing flaps
 local BATCH = 180      -- reads in one game tick (the computer keeps no more than 256 answers at once)
-local WANT = { thruster = "engine", wheel_mount = "wheel", redstone_router = "rr", linked_typewriter = "keys", throttle_lever = "lever",
+local WANT = { thruster = "engine", wheel_mount = "wheel", redstone_router = "rr", linked_typewriter = "keys", throttle_lever = "lever", monitor = "mon",
   Create_RotationSpeedController = "ctl", Create_CreativeMotor = "ctl", electric_motor = "ctl",
   propeller_bearing = "prop", gyroscopic_propeller_bearing = "prop", wooden_propeller = "prop", andesite_propeller = "prop", smart_propeller = "prop" }
 -- Without thrusters what sets the speed of the propellers is the engine; the propellers themselves only tell how they turn (with Create: Avionics). The call that sets the speed (-256 to 256):
@@ -289,6 +290,7 @@ local function searchStep()      -- one game tick of searching
   end
   run(jobs); SR.cells = SR.cells + #jobs; SR.busy = SR.busy + max(clock() - t0, 0)
   for _, p in ipairs(odd) do known(p[1], p[2], p[3]) end
+  for i = #new, 1, -1 do if new[i].kind == "mon" then table.remove(new, i) end end      -- (a monitor says nothing about where the plane goes on)
   for _, p in ipairs(new) do anchor(p[1], p[2], p[3]) end
   if #new > 0 then local t, c = "", count(); for _, p in ipairs(new) do t = t .. " " .. p.kind .. " " .. p[1] .. "," .. p[2] .. "," .. p[3] end
     log(("   %.0f s: %d engines %d wheels %d flaps, new%s"):format(clock() - SR.t0, c.e, c.w, c.f, #t > 100 and t:sub(1, 100) .. " ..." or t)) end
@@ -318,7 +320,7 @@ local function engineBlocks(L)      -- an engine may be a block of many thruster
 end
 function count()
   if SR.cnt then return SR.cnt end
-  local by = { engine = {}, wheel = {}, surf = {}, rr = {}, keys = {}, lever = {}, ctl = {}, prop = {} }
+  local by = { engine = {}, wheel = {}, surf = {}, rr = {}, keys = {}, lever = {}, ctl = {}, prop = {}, mon = {} }
   for _, p in pairs(SR.at) do table.insert(by[p.kind], p) end
   for _, l in pairs(by) do table.sort(l, function(u, v) if u[1] ~= v[1] then return u[1] < v[1] elseif u[2] ~= v[2] then return u[2] < v[2] end return u[3] < v[3] end) end
   local c = { by = by, engines = engineBlocks(by.engine), ctl = #by.engine == 0 and #by.ctl > 0, e = 0, w = #by.wheel, f = #by.surf }; if c.ctl then for i, p in ipairs(by.ctl) do c.engines[i] = { p } end end; c.e = #c.engines; SR.cnt = c
@@ -909,6 +911,18 @@ local function cableScreen()      -- monitors on a cable are touch displays too,
   if not use then return nil end
   return message("A big monitor hangs on a cable.", { "It can show the autopilot too.", "But everybody who touches it can steer the plane.", "", "Use it?" }, { { "y", "YES" }, { "n", "NO" } }) == "y"
 end
+local function farScreens(L)      -- monitors only the peripheral router reaches: they can show the instruments, but no touch comes from there
+  local seen, new = {}, {}; local ok, N = pcall(peripheral.getNames)
+  local function same(m) for _, q in ipairs(seen) do q.setCursorPos(39, 41); local x, y = m.getCursorPos(); if x == 39 and y == 41 then q.setCursorPos(1, 1); return true end end end
+  for _, s in ipairs({ "top", "front", "back", "bottom", "left", "right" }) do if peripheral.getType(s) == "monitor" then seen[#seen + 1] = peripheral.wrap(s) end end
+  for _, nm in ipairs(ok and type(N) == "table" and N or {}) do if nm:find("^monitor_%d") then seen[#seen + 1] = peripheral.wrap(nm) end end
+  table.sort(L, function(a, b) return a[1] ^ 2 + a[2] ^ 2 + a[3] ^ 2 < b[1] ^ 2 + b[2] ^ 2 + b[3] ^ 2 end)
+  for _, p in ipairs(L) do if #new >= 4 then break end
+    local o1, m = pcall(PR.wrap, p[1], p[2], p[3]); if o1 and type(m) == "table" and m.getCursorPos then local o2, s = pcall(same, m); if o2 and not s then seen[#seen + 1] = m; new[#new + 1] = { p[1], p[2], p[3] } end end
+  end
+  if #new == 0 then return nil end
+  return message(#new == 1 and "One more monitor is on this plane." or ("%d more monitors are on this plane."):format(#new), { "The peripheral router reaches " .. (#new == 1 and "it" or "them") .. ": good for showing", "the flight instruments, but not for touching.", "", "For a touch screen, let the monitor touch the", "computer or join both by wired modem.", "", "Show the instruments there?" }, { { "y", "YES" }, { "n", "NO" } }) == "y" and new or nil
+end
 local function engineList() local L = {}; for i, e in ipairs(ST.engines) do L[i] = ST.ctl and propEntry(e) or { e[1], e[2], e[3] } end return L end
 local function profile(cable)
   local Z, S = ST.size, surfaces(); local span, tipH, tail, tailH, nose, noseH = Z[1], Z[2], Z[3], Z[4], Z[5], Z[6]
@@ -1004,6 +1018,8 @@ local function checked()      -- setup check: the file stays as it was tuned, on
   if type(P.mass) == "number" and type(ST.mass) == "number" and abs(ST.mass / P.mass - 1) > 0.03 then
     N[1] = ("It weighs %d now, the file says %d. Was it"):format(floor(ST.mass + 0.5), floor(P.mass + 0.5)); N[2] = "changed since the import? Then import it again." end
   P.mass = ST.mass or P.mass
+  if P.cableScreens == nil then P.cableScreens = cableScreen() or nil end      -- (the desktop program cannot ask that)
+  if P.monitors then P.monitors = farScreens(P.monitors) end
   local h = fs.open("/aircraft.txt.tmp", "w"); h.write(textutils.serialize(P)); h.close(); if fs.exists("/aircraft.old") then fs.delete("/aircraft.old") end
   fs.move("/aircraft.txt", "/aircraft.old"); fs.move("/aircraft.txt.tmp", "/aircraft.txt"); stopAll()
   log("CHECKED: " .. tostring(P.name)); local s = #N > 0 and 25 or 8
@@ -1013,7 +1029,7 @@ local function checked()      -- setup check: the file stays as it was tuned, on
   return P
 end
 local function finish()
-  ST.step = 6; local P = profile(cableScreen()); local N = notes(P)
+  ST.step = 6; local P = profile(cableScreen()); P.monitors = farScreens(ST.by.mon or {}); local N = notes(P)
   if TEST then
     pcall(function() local h = fs.open("/aircraft.test", "w"); h.write(textutils.serialize(P)); h.close() end); stopAll()
     local L = compare(P); log("NEW / RUNNING AUTOPILOT:\n" .. table.concat(L, "\n") .. "\nNOTES:\n" .. table.concat(N, "\n"))

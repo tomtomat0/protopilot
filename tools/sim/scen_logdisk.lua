@@ -1,6 +1,6 @@
 -- the recording: whole flights fit, the disk never gets full, and the settings are still saved. DISK=bytes left by the programs (needs MEMFS=1)
 local S = dofile("tools/sim/scen_circ.lua"); local fin, ev = S.report, S.every
-S.every = function(...) DISKSET(); return ev(...) end
+S.every = function(F, ...) if F then F.api.FR.set.log = true end; DISKSET(); return ev(F, ...) end
 S.report = function(...)
   local r = { fin(...) }
   local function size(p) return fs.exists(p) and fs.getSize(p) or 0 end

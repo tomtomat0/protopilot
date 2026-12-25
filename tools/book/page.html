@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Protopilot manual</title>
+<style>
+:root{--bg:#fbfbf9;--fg:#1c2230;--dim:#5a6478;--line:#dcdfe6;--soft:#f0f1f3;--acc:#0b63b8;--hit:#ffe58a;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#11151e;--fg:#e4e9f3;--dim:#9aa6bd;--line:#2a3245;--soft:#1a2130;--acc:#6cb8ff;--hit:#6b5510;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#11151e;--fg:#e4e9f3;--dim:#9aa6bd;--line:#2a3245;--soft:#1a2130;--acc:#6cb8ff;--hit:#6b5510;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:4.5rem}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:.6rem;align-items:center;padding:.6rem 1rem;background:var(--bg);border-bottom:1px solid var(--line)}
+header b{margin-right:auto;white-space:nowrap}
+header button,header input{font:inherit;font-size:.92rem;color:var(--fg);background:var(--soft);border:1px solid var(--line);border-radius:7px;padding:.4rem .7rem;min-height:2.5rem}
+header button{cursor:pointer;white-space:nowrap}
+header input{width:min(18rem,40vw)}
+#menu{display:none}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{display:grid;grid-template-columns:17.5rem minmax(0,1fr)}
+nav{position:sticky;top:3.75rem;align-self:start;height:calc(100vh - 3.75rem);overflow:auto;padding:1.2rem .8rem 3rem 1rem;border-right:1px solid var(--line);font-size:.92rem}
+nav strong{display:block;margin:1.2rem .5rem .3rem;color:var(--dim);font-weight:600}
+nav strong:first-child{margin-top:0}
+nav a,nav summary{display:block;padding:.3rem .5rem;border-radius:6px;color:var(--fg);text-decoration:none;line-height:1.35}
+nav summary{display:list-item;margin-left:1rem;padding-left:.1rem;cursor:pointer}
+nav details a{margin-left:1rem}nav details a.sub{margin-left:1.9rem}
+nav a:hover,nav summary:hover{background:var(--soft)}
+nav a.on{background:var(--soft);font-weight:650;box-shadow:inset 3px 0 var(--acc)}
+main{padding:1.5rem clamp(1rem,4vw,3.5rem) 6rem;max-width:62rem}
+main p,main li{max-width:44rem}
+h1{font-size:2.1rem;line-height:1.2;margin:.4rem 0 1rem}
+#reference h1{margin-top:3.5rem}
+h2{font-size:1.5rem;line-height:1.25;margin:3.2rem 0 .8rem;padding-top:1.4rem;border-top:1px solid var(--line)}
+h3{font-size:1.14rem;margin:2rem 0 .5rem}
+a{color:var(--acc)}
+figure{margin:1.3rem 0}
+figure img,figure svg{display:block;max-width:100%;height:auto;border-radius:8px}
+figure.wide img,figure.wide svg{width:100%}
+figure.screen img{width:min(100%,40rem);border-radius:3px;image-rendering:pixelated}
+.tab{overflow-x:auto;margin:1rem 0}
+table{border-collapse:collapse;font-size:.95rem;line-height:1.45}
+th,td{text-align:left;vertical-align:top;padding:.55rem .9rem .55rem 0;border-bottom:1px solid var(--line)}
+th{color:var(--dim);font-weight:600}
+td:first-child{min-width:7rem}
+table.num td:first-child{min-width:2.6rem;width:2.6rem}
+table.num td:first-child strong{display:inline-block;width:1.7rem;height:1.7rem;line-height:1.7rem;text-align:center;border-radius:50%;background:#d61f69;color:#fff;font-size:.9rem}
+code,pre{font-family:ui-monospace,Consolas,"DejaVu Sans Mono",monospace;font-size:.9em;background:var(--soft);border-radius:4px}
+code{padding:.1em .35em}pre{padding:.8rem;overflow:auto}
+aside{margin:1.2rem 0;padding:.2rem 1.1rem;background:var(--soft);border-radius:8px;max-width:46rem}
+hr{display:none}
+mark{background:var(--hit);color:inherit;border-radius:2px}
+#found{display:none}
+body.search #found{display:block}body.search #manual,body.search #reference{display:none}
+#found a{display:block;padding:.7rem 0;border-bottom:1px solid var(--line);color:var(--fg);text-decoration:none;max-width:46rem}
+#found a b{color:var(--acc)}#found a small{color:var(--dim)}#found span{display:block;font-size:.93rem}
+@media (max-width:60rem){
+ .wrap{display:block}#menu{display:block}header b{font-size:.95rem}
+ nav{display:none;position:fixed;inset:3.75rem 0 0 0;height:auto;z-index:4;background:var(--bg);border:0;font-size:1rem}
+ nav a,nav summary{padding:.55rem .5rem}
+ body.menu nav{display:block}body.menu{overflow:hidden}
+}
+@media (max-width:40rem){header{flex-wrap:wrap;gap:.4rem;padding:.4rem .6rem}header b{display:none}header button{font-size:.85rem;padding:.3rem .55rem}header input{order:-1;width:100%}html{scroll-padding-top:6.6rem}nav{inset:6.2rem 0 0 0}h1{font-size:1.7rem}figure.wide{overflow-x:auto}figure.wide svg{width:46rem;max-width:none}figure.wide img{width:100%}}
+@media print{header,nav{display:none}.wrap{display:block}main{max-width:none;padding:0}figure,tr{break-inside:avoid}h2,h3{break-after:avoid}}
+</style>
+</head>
+<body>
+<header>
+<button id="menu" aria-expanded="false">Contents</button>
+<b>Protopilot manual</b>
+<input id="q" type="search" placeholder="Search" aria-label="Search the manual and the reference">
+<button id="anim">Stop animations</button>
+<button id="theme" aria-label="Switch between light and dark">Light / dark</button>
+</header>
+<div class="wrap">
+<nav aria-label="Contents"><strong>Manual</strong>{{NAV}}<strong>Reference</strong>{{NAVREF}}</nav>
+<main>
+<section id="found" aria-live="polite"></section>
+<section id="manual">
+{{MANUAL}}
+</section>
+<section id="reference">
+{{REFERENCE}}
+</section>
+</main>
+</div>
+<script>
+(function(){
+var $=function(s){return document.querySelector(s)},all=function(s,e){return [].slice.call((e||document).querySelectorAll(s))},B=document.body,R=document.documentElement;
+$('#theme').onclick=function(){var d=R.dataset.theme?R.dataset.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches;R.dataset.theme=d?'light':'dark'};
+function menu(on){B.classList.toggle('menu',on);$('#menu').setAttribute('aria-expanded',on)}
+$('#menu').onclick=function(){menu(!B.classList.contains('menu'))};
+// animations: drawings are paused, screen films are replaced by their present first picture
+var run=true;
+function anim(on){run=on;$('#anim').textContent=on?'Stop animations':'Play animations';
+ all('figure svg').forEach(function(s){on?s.unpauseAnimations():s.pauseAnimations()});
+ all('img.gif').forEach(function(i){var c=i.nextElementSibling;
+  if(on){if(c)c.remove();i.hidden=false}
+  else if(!c&&i.naturalWidth){c=document.createElement('canvas');c.width=i.naturalWidth;c.height=i.naturalHeight;c.style.cssText='display:block;max-width:100%;width:min(100%,40rem);height:auto';c.setAttribute('role','img');c.setAttribute('aria-label',i.alt);c.getContext('2d').drawImage(i,0,0);i.after(c);i.hidden=true}})}
+$('#anim').onclick=function(){anim(!run)};
+if(matchMedia('(prefers-reduced-motion:reduce)').matches)addEventListener('load',function(){anim(false)});
+// contents: mark where you are
+var links={};all('nav a').forEach(function(a){links[a.getAttribute('href').slice(1)]=a});
+var heads=all('main h2,main h3').filter(function(h){return links[h.id]}),cur;
+function here(){if(B.classList.contains('search'))return;var h=null;for(var i=0;i<heads.length;i++){if(heads[i].getBoundingClientRect().top<140)h=heads[i];else break}
+ var a=h&&links[h.id];if(a===cur)return;if(cur)cur.classList.remove('on');cur=a;if(a){a.classList.add('on');var d=a.closest('details');if(d)d.open=true;var n=$('nav'),y=a.offsetTop;if(y<n.scrollTop+40||y>n.scrollTop+n.clientHeight-60)n.scrollTop=y-120}}
+addEventListener('scroll',here,{passive:true});here();
+// search: every heading with what stands below it
+var parts=[],p=null;all('#manual > *,#reference > *').forEach(function(e){if(/^H[123]$/.test(e.tagName)&&e.id){p={id:e.id,t:e.textContent,ref:!!e.closest('#reference'),x:''};parts.push(p)}else if(p&&e.tagName!=='FIGURE'){p.x+=' '+(e.innerText||e.textContent)}});
+parts=parts.filter(function(p){return p.x.trim()});
+function esc(s){return s.replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
+function find(){var q=$('#q').value.trim().toLowerCase(),F=$('#found');B.classList.toggle('search',q.length>1);if(q.length<2){F.innerHTML='';return}
+ var w=q.split(/\s+/),H=[];parts.forEach(function(p){var t=p.t.toLowerCase(),x=p.x.toLowerCase();if(!w.every(function(k){return t.indexOf(k)>=0||x.indexOf(k)>=0}))return;
+  var n=(p.ref?0:3)+(x.indexOf(q)>=0?4:0);w.forEach(function(k){if(t.indexOf(k)>=0)n+=6});H.push([n,p])});
+ H.sort(function(a,b){return b[0]-a[0]});
+ F.innerHTML='<h1>'+(H.length?H.length+(H.length===1?' place':' places')+' found':'Nothing found')+'</h1>'+(H.length?'':'<p>Try a single word, or a word from the message on the screen.</p>')+H.slice(0,40).map(function(h){var p=h[1],x=p.x.replace(/\s+/g,' '),l=x.toLowerCase(),i=l.indexOf(q);if(i<0)i=Math.max(0,l.indexOf(w[0]));var a=Math.max(0,i-70),s=esc(x.slice(a,a+230));
+  w.forEach(function(k){s=s.replace(new RegExp('('+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')(?![^<]*>)','ig'),'<mark>$1</mark>')});return '<a href="#'+p.id+'"><b>'+esc(p.t)+'</b> <small>'+(p.ref?'Reference':'Manual')+'</small><span>'+(a?'… ':'')+s+' …</span></a>'}).join('');scrollTo(0,0)}
+$('#q').oninput=find;$('#q').onkeydown=function(e){if(e.key==='Escape'){this.value='';find()}};
+document.addEventListener('click',function(e){var a=e.target.closest('a[href^="#"]');if(!a)return;menu(false);if(B.classList.contains('search')){e.preventDefault();$('#q').value='';find();location.hash=a.getAttribute('href');var h=document.getElementById(a.getAttribute('href').slice(1));if(h)h.scrollIntoView()}});
+})();
+</script>
+</body>
+</html>

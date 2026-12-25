@@ -365,7 +365,7 @@ def tuned(src, fix=None, **more):
 class TestWarnings(unittest.TestCase):
     """What the flight program warns of must be seen, also when every flight went well: in plain words, with a cure"""
     def example(self, n):
-        return reader.list_sources(str(Path(__file__).parent / "data" / ("pp_%s.nbt" % n)))[0]
+        return reader.list_sources(str(Path(__file__).parent / "data" / ({"heli": "Scout Helicopter"}.get(n, "pp_" + n) + ".nbt")))[0]
 
     def test_green_but(self):
         V = tuned(self.example("vquad"))
@@ -548,7 +548,7 @@ class TestMissing(unittest.TestCase):
         """Pictures and lists of schematics are kept until the file changes"""
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
-            for n in ("pp_heli", "pp_vquad"):
+            for n in ("Scout Helicopter", "pp_vquad"):
                 shutil.copyfile(APP / "tests" / "data" / (n + ".nbt"), d / (n + ".nbt"))
 
             def look():
@@ -562,8 +562,8 @@ class TestMissing(unittest.TestCase):
             try:
                 self.assertEqual(json.dumps(look()), json.dumps(a))
                 self.assertEqual(calls, [])
-                shutil.copyfile(d / "pp_vquad.nbt", d / "pp_heli.nbt")      # another aircraft under the same name
-                os.utime(d / "pp_heli.nbt", (2e9, 2e9))
+                shutil.copyfile(d / "pp_vquad.nbt", d / "Scout Helicopter.nbt")      # another aircraft under the same name
+                os.utime(d / "Scout Helicopter.nbt", (2e9, 2e9))
                 b = look()
                 self.assertEqual(len(calls), 1)
                 self.assertEqual(b[0][0]["blocks"], b[0][1]["blocks"])
@@ -714,7 +714,7 @@ class TestMotors(unittest.TestCase):
         from ppimport import analyze
         for name, kind, lifting in (("pquad", "multi", 4), ("vquad", "multi", 4), ("heli", "heli", 4), ("airship", "airship", 0)):
             with self.subTest(name):
-                m = reader.load(reader.list_sources(str(Path(__file__).parent / "data" / ("pp_%s.nbt" % name)))[0])
+                m = reader.load(reader.list_sources(str(Path(__file__).parent / "data" / ({"heli": "Scout Helicopter"}.get(name, "pp_" + name) + ".nbt")))[0])
                 R = craft.recognise(m, analyze.analyze(m))
                 self.assertEqual(R["kind"], kind)
                 self.assertEqual(len([a for a in R["acts"] if a["dir"][2] > 0.7]), lifting)
@@ -728,7 +728,7 @@ class TestMotors(unittest.TestCase):
         from ppimport.analyze_geo import DIR
         for name in ("pquad", "heli", "airship"):
             for nose in (None, "north", "east", "south", "west"):
-                m = reader.load(reader.list_sources(str(Path(__file__).parent / "data" / ("pp_%s.nbt" % name)))[0])
+                m = reader.load(reader.list_sources(str(Path(__file__).parent / "data" / ({"heli": "Scout Helicopter"}.get(name, "pp_" + name) + ".nbt")))[0])
                 fix = {"forward": nose}; m["fix"] = {"forward": nose}
                 A = analyze.analyze(m)
                 turn = analyze_parts.frame(A["com"], A["forward"])[1]
@@ -749,7 +749,7 @@ class TestMotors(unittest.TestCase):
         air = [{"altitude": 63.0, "value": 1.0, "slope": -0.0006}, {"altitude": 320.0, "value": 0.84, "slope": -0.0009}, {"altitude": 635.0, "value": 0.0, "slope": -0.004}]
         for name in ("pquad", "vquad", "heli", "airship"):
             with self.subTest(name):
-                m = reader.load(reader.list_sources(str(Path(__file__).parent / "data" / ("pp_%s.nbt" % name)))[0])
+                m = reader.load(reader.list_sources(str(Path(__file__).parent / "data" / ({"heli": "Scout Helicopter"}.get(name, "pp_" + name) + ".nbt")))[0])
                 A = analyze.analyze(m)
                 fix = {"forward": "north"} if name == "airship" else None
                 C, _ = hoversim.prepare(craft.recognise(m, A, fix), A, m)

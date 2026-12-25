@@ -355,6 +355,7 @@ addEventListener('dragenter', e => { e.preventDefault(); over++; drop(true); });
 addEventListener('drop', e => { e.preventDefault(); over = 0; drop(false); const F = [...e.dataTransfer.files]; if (F.length) guard(take)(F); });
 addEventListener('keydown', e => { if (e.altKey && e.key >= '1' && e.key <= '6') { e.preventDefault(); go(Number(e.key) - 1); } });
 $('#landButton').onclick = guard(land);
+$('#manual').onclick = () => window.open('manual.html', '_blank', 'noopener');
 $('#light').onclick = () => { setTheme(light() ? 'dark' : 'light'); api('prefs', { theme: light() ? 'light' : 'dark' }).catch(() => {}); };
 $('#quit').onclick = guard(async () => { if (!await ask('End Protopilot?', el('p', {}, 'Your corrections are kept.'), 'End it')) return; await api('quit'); document.body.replaceChildren(el('div', { class: 'empty' }, el('h1', {}, 'Protopilot has ended'), el('p', {}, 'You can close this window.'))); });
 // the program was closed while its page is still open

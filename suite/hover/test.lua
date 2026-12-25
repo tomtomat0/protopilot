@@ -7,7 +7,7 @@ Sim.time = os.clock
 local sqrt, abs, max, min, fmt = math.sqrt, math.abs, math.max, math.min, string.format
 local T = {}
 local function test(name, fn) T[#T + 1] = { name, fn } end
-local LIST = { "pp_vquad", "pp_vquad_cont", "pp_pquad", "pp_heli", "pp_airship", "quad", "quad_noyaw", "hexa", "quad_vec", "heli_coax", "heli_tail", "heli_cyclic", "tandem", "vtol4", "tiltrotor", "airship_small", "airship_big", "copta_transmission", "pp_vwing" }
+local LIST = { "pp_vquad", "pp_vquad_cont", "pp_pquad", "scout_heli", "pp_airship", "quad", "quad_noyaw", "hexa", "quad_vec", "heli_coax", "heli_tail", "heli_cyclic", "tandem", "vtol4", "tiltrotor", "airship_small", "airship_big", "copta_transmission", "pp_vwing" }
 local SHIP = { pp_airship = true, airship_small = true, airship_big = true }
 -- fly until it stands again (or the time is over); each(W, H, t) is called every tick
 local function fly(W, secs, each)
@@ -66,7 +66,7 @@ for _, n in ipairs(LIST) do
       if st < 2 and not W.crash then return "the restarts did not happen" end; return landed(W, d, d / 3, 2.5), info(W, d, d / 3) end)
   end
 end
-for _, n in ipairs({ "pp_vquad", "pp_pquad", "pp_heli", "quad", "hexa", "tandem", "vtol4", "heli_coax" }) do
+for _, n in ipairs({ "pp_vquad", "pp_pquad", "scout_heli", "quad", "hexa", "tandem", "vtol4", "heli_coax" }) do
   test("commands " .. n, function()      -- everything a pilot can press, one after the other
     local c = Sim.loadCraft(n); local W = start(c, { seed = 11 }, { "terr off", "takeoff 10" }); local bad
     local q = { { 60, "goto 60 -20 100", function(H) return abs(W.x - 60) < 3 and abs(W.z + 20) < 3 and abs(W.y - 100) < 2.5 end }, { 5, "hold", function() return abs(W.v[1]) + abs(W.v[3]) < 1.5 end },
@@ -79,14 +79,14 @@ for _, n in ipairs({ "pp_vquad", "pp_pquad", "pp_heli", "quad", "hexa", "tandem"
     return bad or landed(W, 0, 0), info(W, 0, 0) end)
 end
 -- terrain line: hills up to 150, line 150: over the hills only at 158 or higher, straight up and straight down at the ends
-for _, n in ipairs({ "pp_vquad", "pp_heli", "quad", "vtol4", "tandem", "airship_small" }) do test("terrain line " .. n, function()
+for _, n in ipairs({ "pp_vquad", "scout_heli", "quad", "vtol4", "tandem", "airship_small" }) do test("terrain line " .. n, function()
   local function hill(x, z) local d = sqrt(x * x + z * z); if d < 12 or sqrt((x - 260) ^ 2 + (z - 60) ^ 2) < 12 then return 64 end; return 64 + min(86, max(0, 60 * (0.5 + 0.5 * math.sin(x / 9) * math.cos(z / 7)) + 26)) end
   local low0 = n == "airship_small" and 88 or 158; local top = low0 - 72
   local W = start(Sim.loadCraft(n), { seed = 12, terrain = function(x, z) return min(hill(x, z), 64 + top) end }, { n == "airship_small" and "terr 80 8" or "terr 150 8", "pad save B 260 60 64", "land B" }); local low = 1e9
   fly(W, n == "airship_small" and 900 or 300, function(W) local a, b = sqrt(W.x ^ 2 + W.z ^ 2), sqrt((W.x - 260) ^ 2 + (W.z - 60) ^ 2); if a > 12 and b > 12 then low = min(low, W.y) end end)
   if low < low0 - 4 and not W.crash then return fmt("was at Y %.0f away from the pads", low) end; return landed(W, 260, 60), info(W, 260, 60) .. fmt(", lowest Y on the way %.0f", low) end) end
 -- a dead engine in the cruise
-for _, e in ipairs({ { "hexa", 1 }, { "hexa", 2 }, { "hexa", 4 }, { "pp_pquad", 5 }, { "pp_heli", 5 }, { "tandem", 3 }, { "vtol4", 5 }, { "heli_coax", 3 }, { "airship_small", 1 } }) do test("engine out " .. e[1] .. " no " .. e[2], function()
+for _, e in ipairs({ { "hexa", 1 }, { "hexa", 2 }, { "hexa", 4 }, { "pp_pquad", 5 }, { "scout_heli", 5 }, { "tandem", 3 }, { "vtol4", 5 }, { "heli_coax", 3 }, { "airship_small", 1 } }) do test("engine out " .. e[1] .. " no " .. e[2], function()
   local W = start(Sim.loadCraft(e[1]), { seed = 13 }, { "pad save B 200 60 64", "land B" }); fly(W, 600, function(W, H) if W.x > 60 and not W.dead then W.dead = true; W.A[e[2]].alive = false end end)
   if not W.dead then return "never got there: " .. tostring(W.H.M.msg) end
   if W.crash then return "CRASH " .. W.crash, info(W, 0, 0) end; if W.H.M.phase ~= "PARKED" then return "not landed: " .. tostring(W.H.M.msg), info(W, 0, 0) end
@@ -121,7 +121,7 @@ for _, e in ipairs({ { "pp_vquad", { 1, 2, 3, 4 }, 2, 6 }, { "pp_pquad", { 1, 2,
     local v, tilt, W, t0 = drop(e[1], k, hh); local key = e[1] .. hh; OFF[key] = OFF[key] or drop(e[1], nil, hh); local v0 = OFF[key]
     local what = fmt("down after %.0f s at %.1f m/s, tilt %.0f (all engines off: %.1f m/s)", (W.T - (t0 or 0)) / 20, v, tilt, v0)
     return (v > (e[3] or e.share[hi] * v0) or tilt > (e[4] or 180)) and what or nil, what end) end end end
-for _, e in ipairs({ { "quad_vec", 4 }, { "heli_coax", 2 }, { "hexa", 6 }, { "pp_vquad", 4 }, { "pp_heli", 2 }, { "pp_heli", 4, 4 }, { "heli_cyclic", 2, 2 } }) do for k = e[3] or 1, e[2] do test("engine out on the way " .. e[1] .. " no " .. k, function()      -- 25 m up, at full speed (open: pp_heli without its nose rotor, no 3: only its pushers hold the nose then, and they drive it to and fro)
+for _, e in ipairs({ { "quad_vec", 4 }, { "heli_coax", 2 }, { "hexa", 6 }, { "pp_vquad", 4 }, { "scout_heli", 2 }, { "scout_heli", 4, 4 }, { "heli_cyclic", 2, 2 } }) do for k = e[3] or 1, e[2] do test("engine out on the way " .. e[1] .. " no " .. k, function()      -- 25 m up, at full speed (open: scout_heli without its nose rotor, no 3: only its pushers hold the nose then, and they drive it to and fro)
   local W = start(Sim.loadCraft(e[1]), { seed = 14 }, { "pad save B 900 0 64", "alt 89", "land B" }); fly(W, 200, function(W) return W.x > 350 end); if W.x <= 350 or W.crash then return "never got there: " .. tostring(W.crash) end
   W.A[k].alive = false; fly(W, 200); if W.crash then return "CRASH " .. W.crash end; if W.H.M.phase ~= "PARKED" then return "still in the air: " .. W.H.M.phase end
   return W.tdWorst > 4 and fmt("touched down at %.1f m/s", W.tdWorst) or nil, fmt("down %.0f m further on, %.1f m/s, tilt max %.0f", W.x - 350, W.tdWorst, W.maxTilt) end) end end
@@ -148,7 +148,7 @@ for b, ax in ipairs({ { { 0, -1 }, { -1, 0 } }, { { 1, 0 }, { 0, 1 } }, { { 0, 1
   fly(W, 150, function(W) if not done and H.K.vax and H.K.vax[2] then done = true; H.K.vax = { ax[1], ax[2] }; H.setVax(true); H.recap(true) end; far = math.max(far, math.sqrt(W.x ^ 2 + W.z ^ 2)); if W.T == 1800 then H.cmd("land") end end)
   return W.crash or H.M.phase ~= "PARKED" and "not landed: " .. tostring(H.M.msg) or far > 40 and fmt("flew %.0f m away", far) or nil, fmt("at most %.0f m away", far) end) end
 -- it took off from a hill and hovers quite still over the valley, just as high as the hill: the computer restarts. It took itself for parked and let go
-for _, n in ipairs({ "quad", "vtol4", "tiltrotor", "pp_heli", "airship_small" }) do for _, up in ipairs({ true, false }) do test("restart at the height of the hill it came from " .. n .. (up and "" or ", landed in the valley"), function()
+for _, n in ipairs({ "quad", "vtol4", "tiltrotor", "scout_heli", "airship_small" }) do for _, up in ipairs({ true, false }) do test("restart at the height of the hill it came from " .. n .. (up and "" or ", landed in the valley"), function()
   local W = start(Sim.loadCraft(n), { seed = 5, ground = 104, terrain = function(x) return x > 25 and 64 or 104 end }, { "takeoff 12" }); fly(W, 90); W.H.cmd("goto 120 0"); fly(W, 240); local y = W.H._X.gy0
   if up then W.H.cmd(fmt("alt %.1f", y)); fly(W, 90); W.H.cmd("hover"); fly(W, 60); if W.crash then return "CRASH " .. W.crash end; W.y = y; W.v[1], W.v[2], W.v[3] = 0, 0, 0; W.H.S.y = y else W.H.cmd("land"); fly(W, 200); if W.H.M.phase ~= "PARKED" then return "not landed: " .. tostring(W.H.M.msg) end end
   Sim.reboot(W, 0.6, up); fly(W, 25); local p = W.H.M.phase; if W.crash then return "CRASH " .. W.crash end
@@ -160,7 +160,7 @@ test("refuses one shaft for four rotors", function() local W = start(Sim.loadCra
 test("refuses too heavy", function() local c = Sim.loadCraft("quad"); c.mass = c.mass * 4; local W = start(c, {}, { "takeoff" }); fly(W, 10); return (W.flew or not (W.H.M.refused or ""):find("TOO HEAVY")) and "no refusal" or nil, W.H.M.refused end)
 test("heavier than the file says: found in the run-up", function() local W = start(Sim.loadCraft("quad"), { mass = 4 }, { "takeoff" }); fly(W, 40); return (W.flew or W.crash or W.H.M.phase ~= "PARKED") and "no refusal" or nil, W.H.M.refused end)
 test("refuses nose heavy", function() local c = Sim.loadCraft("quad"); for _, a in ipairs(c.act) do a.pos.f = a.pos.f - 4.5 end; local W = start(c, {}, { "takeoff" }); fly(W, 10); return (W.flew or not (W.H.M.refused or ""):find("HEAVY")) and "no refusal" or nil, W.H.M.refused end)
-for _, f in ipairs({ { "pp_pquad", { sideN = true, sideT = true } }, { "pp_pquad", { sideT = true } }, { "pp_heli", { engR = true, engL = true } }, { "pp_heli", { engL = true } } }) do test("finds reversed motors " .. f[1], function() local c = Sim.loadCraft(f[1]); local W = start(c, { flip = f[2] }, { "pad save B 60 20 64", "land B" }); fly(W, 240); return landed(W, 60, 20), info(W, 60, 20) end) end
+for _, f in ipairs({ { "pp_pquad", { sideN = true, sideT = true } }, { "pp_pquad", { sideT = true } }, { "scout_heli", { engR = true, engL = true } }, { "scout_heli", { engL = true } } }) do test("finds reversed motors " .. f[1], function() local c = Sim.loadCraft(f[1]); local W = start(c, { flip = f[2] }, { "pad save B 60 20 64", "land B" }); fly(W, 240); return landed(W, 60, 20), info(W, 60, 20) end) end
 for _, v in ipairs({ 1, -1 }) do test("finds the nozzle axes " .. v, function() local W = start(Sim.loadCraft("pp_vquad"), { vmap = { { 0, v, 0 }, { v, 0, 0 } } }, { "pad save B 60 20 64", "land B" }); fly(W, 240); return landed(W, 60, 20), info(W, 60, 20) end) end
 for _, n in ipairs({ "pp_vquad", "vtol4", "quad_vec" }) do test("engine wrongly thought dead, nozzles off " .. n, function()      -- the forced landing must come down, not up
   local W = start(Sim.loadCraft(n), { seed = 5 }, { "takeoff 20" }); local H = W.H; fly(W, 90, function(W, H) return H.M.phase == "AIR" and W.y > 64 + W.gear + 18 end); H.nozzlesOff("TEST"); fly(W, 3); local y = W.y; H.lost(H.A[1]); local top = y

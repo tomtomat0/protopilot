@@ -51,8 +51,8 @@ def equipment(A, kind):
     R = {r["kind"] for r in A.get("routers") or [] if r.get("used")}
     if kind == "plane":
         miss = [n for k, n in (("peripheral", "a peripheral router"), ("redstone", "a redstone router")) if k not in R]
-        out.append(card("routers", "red" if miss else "green", "Routers", "Missing: %s. Through them the computer reaches engines and flaps." % " and ".join(miss) if miss else "Both touch the computer.", "missing" if miss else "ok",
-                        "Place %s so that it touches the computer, both facing the same way." % " and ".join(miss) if miss else None, [r["pos"] for r in A.get("routers") or [] if r.get("used")]))
+        out.append(card("routers", "red" if miss else "green", "Routers", "Missing: %s. Through them the computer reaches engines and flaps." % " and ".join(miss) if miss else "Found both, joined to the computer.", "missing" if miss else "ok",
+                        "Place %s so that it touches the computer, or join it by wired modem. Both have to face the same way." % " and ".join(miss) if miss else None, [r["pos"] for r in A.get("routers") or [] if r.get("used")]))
     if not A.get("monitors"):
         out.append(card("screen", "gray", "Touch screen", "No monitor on it. The autopilot also works on the computer's own screen, but a big advanced monitor is much nicer.", "none"))
     out.append(card("sensors", "green", "Sensors", "Nothing to build: height, position and attitude come from CC: Sable.", "ok"))

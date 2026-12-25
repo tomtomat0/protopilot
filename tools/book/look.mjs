@@ -1,0 +1,11 @@
+// node look.mjs OUT.png URL WxH [seconds] [full] : a picture of a page, SVG animations at a chosen moment
+import { spawn } from 'node:child_process'; import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
+const [out, url, size = '1140x900', at = '3', full] = process.argv.slice(2), [W, H] = size.split('x').map(Number), dir = mkdtempSync(join(tmpdir(), 'look-'));
+const p = spawn('chromium', ['--headless=new', '--remote-debugging-port=0', '--no-first-run', '--hide-scrollbars', '--allow-file-access-from-files', `--user-data-dir=${dir}`, `--window-size=${W},${H}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+const ws = await new Promise(ok => { let t = ''; p.stderr.on('data', d => { t += d; const m = t.match(/ws:\S+/); if (m) ok(m[0]); }); });
+const base = 'http://' + ws.split('/')[2], tab = (await (await fetch(base + '/json')).json()).find(q => q.type === 'page'), s = new WebSocket(tab.webSocketDebuggerUrl); await new Promise(ok => s.onopen = ok);
+let id = 0; const w = {}; s.onmessage = e => { const m = JSON.parse(e.data); if (m.id && w[m.id]) w[m.id](m.result); }; const send = (method, params = {}) => new Promise(ok => { w[++id] = ok; s.send(JSON.stringify({ id, method, params })); });
+await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: W < 600 }); await send('Page.navigate', { url }); await new Promise(ok => setTimeout(ok, 1500));
+await send('Runtime.evaluate', { expression: `for (const q of document.querySelectorAll('svg')) { try { q.pauseAnimations(); q.setCurrentTime(${at}) } catch {} } ${process.argv[7] || ''}` }); await new Promise(ok => setTimeout(ok, 500));
+const o = { format: 'png' }; if (full === 'full') { const h = (await send('Runtime.evaluate', { expression: 'document.documentElement.scrollHeight', returnByValue: true })).result.value; o.captureBeyondViewport = true; o.clip = { x: 0, y: 0, width: W, height: h, scale: 1 }; }
+writeFileSync(out, Buffer.from((await send('Page.captureScreenshot', o)).data, 'base64')); p.kill(); await new Promise(ok => p.on('exit', ok)); try { rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); } catch {} process.exit(0);

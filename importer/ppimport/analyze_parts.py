@@ -149,6 +149,7 @@ def control_room(body, see):
         else:
             out["pr"], out["rr"] = (pick[2] or [None])[0], (pick[3] or [None])[0]
         out["reached"] = pick[2]
+        out["net"] = wired(c)
         f = pr.get("facing", "north")
         for q in by["lever"]:
             if near(c, q):
@@ -177,7 +178,7 @@ def screens(body, L):
         ext = [max(q[i] for q in g) - min(q[i] for q in g) + 1 for i in range(3)]
         flat = body.cells[p][1].get("orientation", "north") in ("up", "down")
         w = max(ext[0], ext[2])
-        out.append({"pos": list(p), "size": [w, min(ext[0], ext[2]) if flat else ext[1]], "facing": f, "advanced": "advanced" in body.cells[p][0], "blocks": len(g)})
+        out.append({"pos": list(p), "size": [w, min(ext[0], ext[2]) if flat else ext[1]], "facing": f, "advanced": "advanced" in body.cells[p][0], "blocks": len(g), "cells": g})
     return out
 
 

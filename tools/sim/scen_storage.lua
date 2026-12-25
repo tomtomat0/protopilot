@@ -4,7 +4,7 @@ local S = { t0 = 1000, duration = 60, events = {} }
 function S.init(SIM) SIM.y = 68.86; SIM.psi = 36; SIM.th = 0.5; SIM.onGround = true; SIM.x, SIM.z = 0, 0 end
 local st, o, old = 0, nil, nil
 local function none(F, where) shot(where); chk(where .. ": nothing about storage", not has("STORAGE") and not has("DISK") and not has("NOTHING CAN BE SAVED")); chk(where .. ": message line", not tostring(F.M.msg):find("DISK") and not tostring((F.api.FR.say())):find("STORAGE")) end
-S.events[1] = { t = 0.5, fn = function(F) F.cmd("rwy ends HOME 0 0 0 -2000 63"); F.cmd("rwy ends FAR 3000 -26000 3000 -28000 63"); T.mc().setEasy(true)
+S.events[1] = { t = 0.5, fn = function(F) F.cmd("flightlog on"); F.cmd("rwy ends HOME 0 0 0 -2000 63"); F.cmd("rwy ends FAR 3000 -26000 3000 -28000 63"); T.mc().setEasy(true)
   tap("MORE"); tap("LOGBOOK"); shot("log, room"); chk("log page says old logs go", has("Old logs are overwritten")); chk("no warning yet", not has("STORAGE")); tap("BACK"); tap("BACK") end }
 function S.every(F, SIM, P, el)
   F.FUEL.hydOk = true; local FR = F.api.FR
