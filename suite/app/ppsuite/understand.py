@@ -13,7 +13,8 @@ SENSOR = re.compile(r"(_sensor$|navigation_table|gyroscope$|linked_typewriter|th
 WIRES = ("wired_modem_full", "cable", "wired_modem")
 
 
-def load(src, fix=None):
+def load(src, fix=None, air=None):
+    """air: the curve the player chose (settings), None = the one of the world it stands in"""
     m = reader.load(src)
     fix = fix or {}
     m["fix"] = {"forward": fix.get("forward"), "ignore": [[int(c) for c in k.split(",")] for k, v in (fix.get("parts") or {}).items() if isinstance(v, dict) and v.get("ignore")]}
@@ -23,7 +24,7 @@ def load(src, fix=None):
         m["glue"] = []
     A = analyze.analyze(m)
     try:
-        A["air"] = airmod.of(m.get("source"))
+        A["air"] = airmod.flat(air or airmod.of(m.get("source")))
     except Exception:
         A["air"] = None
     return m, A
@@ -249,12 +250,13 @@ def lacks(cards, model, A, R, P, view=None):
             cards.append(check.card("mods", "yellow", "Mod " + name, "This game does not have it. " + what, "missing", "Put the mod %s into the mods folder of this game, and on the server." % name))
 
 
-def everything(src, fix=None, line=None):
-    model, A = load(src, fix)
+def everything(src, fix=None, line=None, air=None):
+    model, A = load(src, fix, air)
     R = craft.recognise(model, A, fix)
     curve = (A.get("air") or {}).get("points")
     view = {"scene": scene.build(model), "kind": R["kind"], "kindName": (R.get("thing") or {}).get("name") or craft.KIND_NAME[R["kind"]], "thing": R.get("thing"), "kindSure": R.get("kindSure", 0), "kindWhy": R["why"], "forward": A.get("forward"), "forwardSure": (A.get("confidence") or {}).get("forward"),
             "mass": A.get("mass"), "com": A.get("com"), "size": app_picture.size(model), "blocks": len(model.get("blocks") or []) + sum(len(m["blocks"]) for m in model.get("moving") or []), "warnings": model.get("warnings") or [], "name": (A.get("profile") or {}).get("name") or "AIRCRAFT"}
+    view["air"] = None if not A.get("air") else {"name": A["air"]["name"], "at": airmod.shares(A["air"])}
     view["parts"] = parts(model, A, R) if R["acts"] or A.get("com") else []
     view["roles"] = [{"id": k, "name": v[0], "colour": v[1], "on": v[2]} for k, v in ROLES.items() if any(p["role"] == k for p in view["parts"])]
     view["liftCentre"] = lift_centre(A)

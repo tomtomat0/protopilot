@@ -812,6 +812,8 @@ Two ways to import a file:
 - Drag the .json file onto the plane computer's own screen (the computer's window, not the monitors).
 - Put the file into the computer's `/air` folder as `NAME.json`.
 
+**In the desktop program** the curve decides the top height, the speeds and the test flights. An aircraft picked from a world gets that world's own curve (data packs that are switched on, and mods). For a schematic you choose it in step 4, **Change how it flies > Air of the world**: normal, a world on this computer, or a file (`.json`, or a data pack `.zip` or mod `.jar`; you can also drop it on the page). The choice is remembered for that aircraft. It is a copy: if the world's curve changes later, choose it again. It is not written to the aircraft, which uses the curve chosen under PLANE > AIR CURVES.
+
 ## Clearance under the tail, nose and wing tips (no sensors)
 
 The four distance sensors on the plane are no longer read. The computer works out the room under the tail, the nose and
@@ -969,7 +971,7 @@ With the mod **HUD Glasses CC**: put its HUD modem next to the computer, hold th
 A program for your PC. Its six steps: choose the aircraft, look at it, will it fly, tune, install, after flying.
 - **Windows:** double-click `Protopilot.exe`. Nothing else is needed. Windows may warn about an unknown program: *More info*, *Run anyway*.
 - **Linux:** unpack `Protopilot-linux.tar.gz`, double-click `Protopilot-linux`.
-- **Mac, or if you prefer to use your own Python:** unpack `Protopilot-3.5.9.zip` and double-click the start file.
+- **Mac, or if you prefer to use your own Python:** unpack `Protopilot-3.5.10.zip` and double-click the start file.
 - It opens in its own window. Closing the window ends the program.
 - It works for planes, helicopters, multicopters, VTOLs and airships.
 - The one-file versions bring all they need. The zip runs on Python 3.9 or newer; if Windows has none, its start file offers to install it: press Y. Its test flights borrow the Java of your Minecraft launcher and the Lua inside CC: Tweaked.

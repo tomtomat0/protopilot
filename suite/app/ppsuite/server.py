@@ -15,7 +15,7 @@ import webbrowser
 from pathlib import Path
 from urllib.parse import quote, unquote
 
-from ppimport import app_find, app_output
+from ppimport import air, app_find, app_output
 from ppimport import app_server as base
 from ppimport.app_jobs import Job
 from ppimport.app_worker import explain
@@ -93,6 +93,11 @@ class App(landpage.Pages, base.App):
         pace = max([v for v in P.values() if isinstance(v, (int, float))] or [0])      # seconds for one simulated flight on this computer
         return {"places": app_find.find_places(), "version": VERSION, "presets": settings.PRESETS, "theme": know.get("theme"), "pace": round(pace * settings.USUAL) or None}
 
+    def do_airs(self, q):
+        """The air of every world on this computer, to choose from: a schematic does not say where it will fly"""
+        L = air.worlds(app_find.find_places())
+        return {"worlds": [dict(w, own=bool(w["air"]), air=dict(w["air"] or air.usual(), name=w["name"]), at=air.shares(w["air"])) for w in L]}
+
     def do_prefs(self, q):
         return store.prefs(theme=q.get("theme") if q.get("theme") in ("light", "dark") else None)
 
@@ -113,6 +118,12 @@ class App(landpage.Pages, base.App):
     def upload(self, name, data):
         """A schematic dropped on the page -> the path of a copy"""
         n = re.sub(r"[^\w .\-]", "_", Path(str(name).replace("\\", "/")).name)[:80].lstrip(".")
+        if n.lower().endswith((".json", ".zip", ".jar")):      # not an aircraft: the air of a server
+            try:
+                c = air.from_file(n, data)
+            except ValueError as e:
+                raise Say(str(e))
+            return {"air": c, "own": bool(air.flat(c)), "at": air.shares(c)}
         if not n.lower().endswith(".nbt"):
             raise Say("This is not a schematic. Create schematics end in .nbt.")
         if not data:

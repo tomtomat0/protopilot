@@ -56,7 +56,7 @@ def do(task, emit, stop):
         return {}
     if cmd == "open":
         emit("progress", text="Reading the blocks ...")
-        view, model, A, R = understand.everything(task["source"], task.get("fix"), (task.get("settings") or {}).get("line"))
+        view, model, A, R = understand.everything(task["source"], task.get("fix"), (task.get("settings") or {}).get("line"), (task.get("settings") or {}).get("air"))
         view["source"] = {k: task["source"].get(k) for k in ("kind", "name", "path", "id", "dim", "saved")}
         return {"view": view}
     if cmd == "tune":
@@ -105,7 +105,7 @@ def tune(task, emit, stop):
     t0 = time.time()
     S = st.clean(task.get("settings"))
     emit("progress", text="Reading the blocks ...", share=0.01)
-    model, A = understand.load(task["source"], task.get("fix"))
+    model, A = understand.load(task["source"], task.get("fix"), S["air"])
     lua = hoversim.lua_exe() if task.get("flights", True) else None
     if lua and len(lua) > 1:      # (a command that begins with a Java: see ppimport/gamelua.py)
         emit("progress", slow=True)

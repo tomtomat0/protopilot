@@ -707,6 +707,37 @@ class TestAir(unittest.TestCase):
         self.assertTrue(0.84 < check.pressure(200, P) < 1.0)
 
 
+    def test_the_player_chooses_it_for_a_schematic(self):
+        """A schematic does not say in which world it will fly: the air comes from the settings, and the page gets it from a file or a world"""
+        high = {"name": "S", "base": 1, "gravity": 11, "points": [{"altitude": 63, "value": 1, "slope": -0.0008}, {"altitude": 320, "value": 0.84, "slope": -0.0005}, {"altitude": 1000, "value": 0, "slope": -0.001}]}
+        self.assertEqual(settings.clean({"air": high})["air"]["points"][1]["value"], 0.84)
+        self.assertIsNone(settings.clean({"air": {"points": "x"}})["air"])
+        c = Client()
+        try:
+            with tempfile.TemporaryDirectory() as t:
+                p = Path(t) / "server.json"
+                p.write_text(json.dumps({"dimension": "minecraft:overworld", "pressure_function": high["points"]}))
+                r = c.upload(p)
+                self.assertEqual((r["_status"], r["own"], r["air"]["name"]), (200, True, "server"))
+                p.write_text("{}")
+                r = c.upload(p)
+                self.assertEqual(r["_status"], 400)
+                self.assertIn("no air pressure curve", r["error"])
+            self.assertEqual(c.post("airs")["_status"], 200)
+        finally:
+            c.close()
+
+    def test_it_changes_what_a_schematic_can_do(self):
+        f = SCHEM / "airliner.nbt"
+        if not f.is_file():
+            self.skipTest("no schematics")
+        src = reader.list_sources(str(f))[0] if hasattr(reader, "list_sources") else {"kind": "schematic", "path": str(f), "name": "a"}
+        high = {"name": "S", "points": [{"altitude": 63, "value": 1, "slope": -0.0008}, {"altitude": 320, "value": 0.84, "slope": -0.0005}, {"altitude": 1000, "value": 0, "slope": -0.001}]}
+        a, b = understand.everything(src)[0], understand.everything(src, air=settings.clean({"air": high})["air"])[0]
+        self.assertIsNone(a["air"])
+        self.assertEqual(b["air"]["at"][2][1:], [84, 0])
+
+
 class TestMotors(unittest.TestCase):
     """The four small craft that flew in the real game: a computer sets the speed of Create's motors itself, whatever they are set to in the file"""
 

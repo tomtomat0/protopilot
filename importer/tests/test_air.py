@@ -1,4 +1,4 @@
-import json, os, sys, tempfile, unittest, zipfile
+import io, json, os, sys, tempfile, unittest, zipfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from ppimport import air
@@ -46,6 +46,35 @@ class Air(unittest.TestCase):
         self.assertEqual(air.of(self.src)["name"], "mod m")
         (self.w.parent.parent / "mods" / "bad.jar").write_bytes(b"no zip")
         self.assertEqual(len(air.of(self.src)["points"]), 2)
+
+    def test_flat_and_clean(self):
+        self.assertIsNone(air.flat(None))
+        self.assertIsNone(air.flat(air.usual("W")))
+        self.pack("b", dict(C, base_pressure=0.5))
+        c = air.flat(air.of(self.src))
+        self.assertEqual((c["base"], c["points"][0]["value"]), (1.0, 0.5))
+        self.assertEqual(air.clean(json.loads(json.dumps(c))), c)
+        for bad in (None, 5, {}, {"points": 3}, {"points": [{"altitude": 1, "value": 1}]}, {"points": [{"altitude": 1, "value": float("nan")}, {"altitude": 2, "value": 1}]},
+                    {"points": [{"altitude": 1, "value": 1}] * 2}, dict(c, base=0), dict(c, gravity=-3), dict(c, points=c["points"] * 200)):
+            self.assertIsNone(air.clean(bad), bad)
+
+    def test_from_a_file(self):
+        self.assertEqual(air.from_file("Server.json", json.dumps(C).encode())["name"], "Server")
+        for top in ("", "pack/"):      # some data packs have a folder around them
+            z = io.BytesIO()
+            with zipfile.ZipFile(z, "w") as q:
+                q.writestr(top + "data/x/dimension_physics/nether.json", json.dumps(dict(C, dimension="minecraft:the_nether", priority=99)))
+                q.writestr(top + "data/x/dimension_physics/a.json", json.dumps(dict(C, base_pressure=0.7)))
+            self.assertEqual(air.from_file("p.zip", z.getvalue())["base"], 0.7)
+        for n, d in (("a.json", b"{}"), ("a.json", b"\xff\x00"), ("a.zip", b"no zip"), ("a.json", b"[" * 100000)):
+            with self.assertRaises(ValueError):
+                air.from_file(n, d)
+
+    def test_worlds(self):
+        self.pack("a", C)
+        L = air.worlds([{"path": "G", "worlds": [{"name": "W", "path": str(self.w)}, {"name": "gone", "path": str(self.w) + "x"}]}])
+        self.assertEqual([(w["name"], w["air"] is not None) for w in L], [("W", True), ("gone", False)])
+        self.assertEqual(air.shares(None)[2], [320, 0, 0])
 
 
 if __name__ == "__main__":

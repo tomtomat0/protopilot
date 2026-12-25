@@ -1,6 +1,8 @@
 """What the player decides in step 4, and what that means for the files of the autopilot."""
 import re
 
+from ppimport import air
+
 USUAL = 34      # simulated flights of an aeroplane that flies well
 PRESETS = [("Flat world", 100), ("Hills", 200), ("Normal terrain", 256), ("High mountains", 320), ("Terrain mods", 350)]
 
@@ -18,9 +20,9 @@ def number(v, lo, hi):
 
 
 def clean(q):
-    """style -2 (gentle) .. 2 (agile), cruise speed (m/s) or None, terrain line (Y) or None, runway length or None"""
+    """style -2 (gentle) .. 2 (agile), cruise speed (m/s) or None, terrain line (Y) or None, runway length or None, air: a chosen pressure curve or None"""
     q = q if isinstance(q, dict) else {}
-    return {"style": number(q.get("style"), -2, 2) or 0, "cruise": number(q.get("cruise"), 5, 250), "line": number(q.get("line"), -60, 2000), "runway": number(q.get("runway"), 20, 20000), "dVapp": number(q.get("dVapp"), 0, 10)}
+    return {"style": number(q.get("style"), -2, 2) or 0, "cruise": number(q.get("cruise"), 5, 250), "line": number(q.get("line"), -60, 2000), "runway": number(q.get("runway"), 20, 20000), "dVapp": number(q.get("dVapp"), 0, 10), "air": air.clean(q.get("air"))}
 
 
 def plane_fly(S):

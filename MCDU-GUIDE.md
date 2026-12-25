@@ -108,6 +108,12 @@ Build it in the game, save, and press **I changed it: open the new file**.
 
 The program flies your aircraft in a simulator and finds the best settings. You can watch the flight. Under **Change how it flies** you can set its name, gentle or agile, the cruise speed, and how high the mountains are on your server. All of that can stay as it is.
 
+**In which world will it fly?** Some worlds and servers change how thin the air gets high up. That decides how high and how fast your aircraft can fly. A schematic does not say where it belongs, so choose it under **Change how it flies → Air of the world**:
+
+- **One of your worlds:** pick it in the list. If one of them has its own air, the program asks you by itself.
+- **A server:** choose *From a file of the server*. You need its data pack (`.zip`) or the `.json` file with the air. Ask the server's admin for it.
+- **You do not know:** leave it at *Normal air*. The numbers for high altitudes may then be wrong, but the autopilot itself reads the real air in the game.
+
 ### Step 5: Put it into the game
 
 ![Step 5: the four steps from the program into the game](docs/guide/program-install.jpg)
