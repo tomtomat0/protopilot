@@ -6610,33 +6610,40 @@ local function control()
     -- full brakes as soon as the nose wheel is down when the runway is short; else the gentle ramp
     if hard and (S.pitch < 1.0 or t > 1.0) then setBrake(1)
     elseif t > 1.5 then setBrake(clamp(0.3 + t * 0.2, 0, 1)) end
-    if S.V < 1 and M.td then
-      local d = sqrt((S.x - M.td.x) ^ 2 + (S.z - M.td.z) ^ 2)
-      if M.td.past > -300 and M.td.past < 1200 and PLAN.dest ~= "FIELD" and not M.td.short and not M.td.boot then FR.tdLearn(M.td.err, { stp = M.td.st, gs = M.td.gs }) end
-      if M.td.past > 0 and M.td.past < 900 and PLAN.dest ~= "FIELD" and not M.td.boot then learn(M.td.short and "floatS" or "float", max(0, M.td.past / FR.farK(groundY) - FR.floatX(M.td.gs))) end
-      if d > 20 * min(FR.sv, 1) and d < 1500 then
-        if not CFG.wheelBrakes or not M.td.hardT then learn("roll", d / FR.farK(groundY))
-        elseif M.td.hardT < 2 then learn("rollS", d / FR.farK(groundY)) end   -- brakes went to full part-way: fits neither, not learned
-      end
-      M.td = nil; M.arr = true
-      if CFG.profile and not LEARN.flown then LEARN.flown = true; saveT("/fms_learn.txt", LEARN) end
-    end
-    if S.V < 1 then
-      M.phase = "PARKED"; M.ap = false; M.auto = false; M.lat = "MAN"; M.vert = "MAN"; M.athr = "OFF"; M.thrMan = 0
-      M.roRw = nil
-      setBrake(1); setSteer(0)
-      -- "ARRIVED" only after a landing; a rejected takeoff or a controls check keeps its own last message
-      local fld = PLAN.dest == "FIELD"      -- no place to stay at: the destination of before counts again, the further landings do not
-      if M.roMsg then msg(M.roMsg) elseif M.arr then msg(fld and (FR.fdL and "LANDED IN THE FIELD: CHECK THE ENGINES" or "LANDED IN THE FIELD: FILL THE TANKS") or "ARRIVED " .. (PLAN.dest or "")); pcall(FR.tripEnd)
-        if FR.deadN == 0 then FR.stKeep() end      -- it flew and landed with every engine: this is how the plane is when it is right
-      end
-      if fld then PLAN.dest = FR.fldDest; AIRPORTS.FIELD = nil; FR.lgRun, FR.lgNo, FR.lgAuto = nil, nil, nil else pcall(FR.legArr, M.arr and not M.roMsg) end
-      M.roMsg, M.arr, M.roNeutral = nil, nil, nil
-      if FR.twAu then FR.twMore() end
-    end
+    if S.V < 1 then FR.roEnd() end
     return
   end
 end
+
+-- The end of a rollout: what was learned, the logbook, the next landing of a route. tx = the pilot goes on taxiing before it stands (how far it rolls is not learned then)
+function FR.roEnd(tx)
+  if M.td then
+    local d = sqrt((S.x - M.td.x) ^ 2 + (S.z - M.td.z) ^ 2)
+    if M.td.past > -300 and M.td.past < 1200 and PLAN.dest ~= "FIELD" and not M.td.short and not M.td.boot then FR.tdLearn(M.td.err, { stp = M.td.st, gs = M.td.gs }) end
+    if M.td.past > 0 and M.td.past < 900 and PLAN.dest ~= "FIELD" and not M.td.boot then learn(M.td.short and "floatS" or "float", max(0, M.td.past / FR.farK(groundY) - FR.floatX(M.td.gs))) end
+    if not tx and d > 20 * min(FR.sv, 1) and d < 1500 then
+      if not CFG.wheelBrakes or not M.td.hardT then learn("roll", d / FR.farK(groundY))
+      elseif M.td.hardT < 2 then learn("rollS", d / FR.farK(groundY)) end   -- brakes went to full part-way: fits neither, not learned
+    end
+    M.td = nil; M.arr = true
+    if CFG.profile and not LEARN.flown then LEARN.flown = true; saveT("/fms_learn.txt", LEARN) end
+  end
+  M.phase = "PARKED"; M.ap = false; M.auto = false; M.lat = "MAN"; M.vert = "MAN"; M.athr = "OFF"; M.thrMan = 0
+  M.roRw = nil
+  setBrake(tx and 0 or 1); setSteer(0)
+  -- "ARRIVED" only after a landing; a rejected takeoff or a controls check keeps its own last message
+  local fld = PLAN.dest == "FIELD"      -- no place to stay at: the destination of before counts again, the further landings do not
+  if M.roMsg then msg(M.roMsg) elseif M.arr then msg(fld and (FR.fdL and "LANDED IN THE FIELD: CHECK THE ENGINES" or "LANDED IN THE FIELD: FILL THE TANKS") or "ARRIVED " .. (PLAN.dest or "")); pcall(FR.tripEnd)
+    if FR.deadN == 0 then FR.stKeep() end      -- it flew and landed with every engine: this is how the plane is when it is right
+  end
+  if fld then PLAN.dest = FR.fldDest; AIRPORTS.FIELD = nil; FR.lgRun, FR.lgNo, FR.lgAuto = nil, nil, nil else pcall(FR.legArr, M.arr and not M.roMsg) end
+  M.roMsg, M.arr, M.roNeutral = nil, nil, nil
+  if tx then FR.twAu = nil elseif FR.twAu then FR.twMore() end
+  if not tx then return end
+  if FR.lg and FR.lg.left then FR.legWait("YOU TAXI") end
+  if TW then M.phase = "MANUAL"; FR.keyT = now(); msg("MANUAL") else M.phase = "TAXI"; FR.drive("go") end
+end
+function FR.roTaxi() return M.phase == "ROLLOUT" and S.onGround and not M.roNeutral and S.V <= CFG.taxiVmax end      -- slow enough to go on by hand?
 
 -- ===== thrust lever in the cockpit =====
 -- The computer moves the lever to show the thrust it commands (a moving autothrottle), and the pilot can grab it:
@@ -7339,6 +7346,7 @@ local function cmd(line)
     M.bankT = S.roll; M.fpaT = S.fpa; if S.onGround then M.phase = "MANUAL" end; msg("MANUAL")
   elseif c == "park" or c == "taxi" then
     if not S.onGround then msg(c:upper() .. ": ON GROUND ONLY")
+    elseif c == "taxi" and M.phase == "ROLLOUT" then if FR.roTaxi() then FR.roEnd(true) else msg(("TAXI: ONLY BELOW %d M/S"):format(CFG.taxiVmax)) end
     elseif c == "park" then M.phase = "PARKED"; M.athr = "OFF"; M.thrMan = 0
     else M.phase = "TAXI" end
   elseif c == "leg" then local e = FR.leg(a[2], a[3]); if e then msg(e) end      -- leg add APT | del N | clr | next | go | wait | stop

@@ -3192,6 +3192,7 @@ function EZ.scrDrive(t)
     tx(t, 2, 3, "TAXI BY HAND", colors.cyan, colors.black)
     tx(t, 2, 5, fmt("%.1f m/s", S.V), colors.white); tx(t, 12, 5, fmt("nose %03d", round(S.hdg or 0) % 360), colors.lightGray)
     tx(t, 2, 7, "A / D", colors.orange); tx(t, 8, 7, "steer left / right", colors.white)
+    tx(t, 2, 8, "SPACE", colors.orange); tx(t, 8, 8, "hold: wheel brakes", colors.white)
     stepRow(t, 9, "Thrust", round(n / 15 * 100) .. "%", function() F.cmd("thr " .. max(n - 1, 0) / 15) end, function() F.cmd("thr " .. min(n + 1, 15) / 15) end, n > 0 and colors.yellow or colors.white)
     tx(t, 2, 11, "Not faster than 16 m/s.", colors.lightGray, colors.black); tx(t, 2, 12, "It rolls on after STOP.", colors.lightGray)
     bottom(t, { { "STOP + PARK", colors.red, nil, function() F.cmd("park"); return "ROLLING TO A STOP" end } })
@@ -3769,7 +3770,11 @@ local function renderEasy(t)
         if A.LV and A.LV.ok and not A.LV.ro then tx(t, 2, 7, "To stop: the red button,", colors.lightGray); tx(t, 2, 8, "or pull the thrust lever.", colors.lightGray) end
         bottom(t, { { "REJECT TAKEOFF", colors.red, nil, function() F.cmd("rto"); return (M.phase == "ROLLOUT") and "TAKEOFF REJECTED" or "TOO LATE TO STOP: IT TAKES OFF" end },
           M.flex and { "TOGA", colors.blue, nil, function() F.cmd("toga"); return "FULL THRUST" end } or nil })
-      elseif M.phase == "TAKEOFF" then tx(t, 2, 7, "Rotate: lifting off.", colors.lightGray) end
+      elseif M.phase == "TAKEOFF" then tx(t, 2, 7, "Rotate: lifting off.", colors.lightGray)
+      elseif A.FR.roTaxi() then      -- off the runway without stopping first: by hand, or by taps without a typewriter
+        bottom(t, { { "TAXI", colors.green, nil, function() if not A.FR.roTaxi() then return end; F.cmd("taxi"); if M.phase ~= "MANUAL" and M.phase ~= "TAXI" then return tostring(M.msg) end; EZ.go("drive")
+          return M.phase == "MANUAL" and "A AND D STEER. THRUST + KEEPS IT ROLLING" or "ROLLS SLOWLY: STEER WITH LEFT AND RIGHT" end } })
+      elseif M.phase == "ROLLOUT" and not M.roNeutral then tx(t, 2, 14, fmt("TAXI: below %d m/s", round(CFG.taxiVmax)), colors.lightGray, colors.black) end
     elseif PLAN.dest and (not arrived or EZ.round == PLAN.dest) or EZ.lst() then scrReady(t)
     else
       scrPick(t, "DESTINATION?", false, arrived and "Welcome to " .. aptOf(PLAN.dest) .. "!" or nil)

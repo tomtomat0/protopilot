@@ -231,6 +231,20 @@ Lists with more than one entry have a **SEARCH** bar at the top: airports, waypo
 
 If three landings in a row fail, it flies to another airport by itself.
 
+### Taxi
+
+| When | Do this |
+|---|---|
+| **Right after a landing** | Wait until the plane is below 16 m/s. Then a **TAXI** button appears on FLY. It leaves the runway without stopping first |
+| **Parked** | **MORE → TAXI**, then **BY HAND** (steer with the keys) or **ROLL** (two taps, steer with buttons) |
+| **Parked, with a thrust lever at the computer** | Push the lever forward |
+
+- **With a typewriter:** **A** and **D** steer, **−** and **+** set the thrust, **SPACE** brakes while you hold it. Without thrust the plane soon stops. **STOP + PARK** ends it.
+- **Without a typewriter:** the plane rolls slowly for 30 seconds. **LEFT**, **AHEAD** and **RIGHT** steer, **ROLL ON** gives 30 seconds more.
+- On a trip with several landings, the plane then waits for you instead of taking off by itself.
+
+Look where you are going: the plane does not see houses.
+
 ## 7. Change something in flight
 
 | I want to … | Do this |
