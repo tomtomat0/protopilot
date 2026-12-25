@@ -1,8 +1,13 @@
 """The game's Lua counts the variables of a function together with those of the functions around it, and refuses above 200;
 it also refuses functions that use more than 60 variables from outside (_ENV not counted).
-Prints the worst sum of FILE and exits 1 above 195."""
+Prints the worst sum of FILE and exits 1 above 195. A second function T.name(...) of the same name silently replaces the first: that is refused as well."""
 import re,subprocess,sys
 o=subprocess.run(['luac','-l','-l','-o','/dev/null',sys.argv[1]],capture_output=True,text=True).stdout
+seen={}
+for i,l in enumerate(open(sys.argv[1],encoding='utf-8'),1):
+    m=re.match(r'\s*function ([\w]+[.:][\w.:]+)\(',l)
+    if m and m[1] in seen: print('TWO FUNCTIONS WITH ONE NAME: %s (lines %d and %d)'%(m[1],seen[m[1]],i)); sys.exit(1)
+    if m: seen[m[1]]=i
 F=[]
 for m in re.finditer(r'^(?:main|function) <[^:]*:(\d+),(\d+)>.*?(?=^(?:main|function) <|\Z)',o,re.M|re.S):
     a,b=int(m[1]),int(m[2]); t=m[0]

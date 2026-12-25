@@ -280,7 +280,10 @@ def look(m, find):
         todo.append(("newaileron", ail_for(m, Vt)))
     elif P["ailEff"] * max(Vt, 5) / max(P["pDamp"], 0.02) < 2.5:
         find("warn", "The ailerons are weak: it rolls only %.1f degrees per second, turns become very wide." % (P["ailEff"] * Vt / P["pDamp"]), "Make them bigger, or move them further out.")
-    if not yaw:
+    if not yaw and m["nb"] < 0.01:      # (tried with fins of every size: below this it crashes in still air)
+        n = math.ceil((0.015 - m["nb"]) * m["I"]["yaw"] / (1.75 * max(m["size"]["tail"] - 1, 2.0)))
+        find("error", "It has no fin or rudder big enough to hold its nose straight: in the air it swings sideways and crashes.", "Put %s upright at the end of the tail, as a fin or on the rudder's flap bearing." % n_(n, "symmetric sail"))
+    elif not yaw:
         find("info", "It has no rudder. It flies without one, but landings in wind are less exact%s." % (" and it cannot keep straight when an engine stops" if len(m["engines"]) > 1 else ""), None)
     # wheels
     mains = [w for w in m["wheels"] if w.get("main")]
@@ -315,7 +318,7 @@ def look(m, find):
         weak_propellers(m, k, Vt, find, todo)
     elif vg < 1.2 * min(Vt, 95 if todo and todo[0][0] == "wings" else Vt):
         f = 1.35 * Vt / vg
-        find("error", "The engines are too weak: rolling with full power it gets no faster than about %d m/s, and it needs %d with something to spare." % (vg, Vt), "It needs %.1f times the thrust%s." % (f, ", that is about %s" % n_(len(m["engines"]) * (f - 1), "more engine") if f < 6 else ""))
+        find("error", "The engines are too weak: rolling with full power it gets no faster than about %d m/s. It lifts off at %d and needs a fifth more than that on the ground." % (vg, Vt), "It needs %.1f times the thrust%s." % (f, ", that is about %s" % n_(len(m["engines"]) * (f - 1), "more engine") if f < 6 else ""))
         todo.append(("thrust", f))
     # balance
     if P["Ma"] < 0.02 * P["elEff"] and pit:

@@ -185,11 +185,14 @@ def findings(A, d):
         say("error", "It has %.0f block(s) that lift it without flying (balloon or levitation: %s). They were not counted, so weight, balance and speeds here are not right for this aircraft." % (sum(flo.values()), ", ".join(sorted(flo)[:3])),
             "The autopilot is made for aircraft that fly on wings and take off from a runway.")
     V = None
+    down = sum(w["count"] for w in A["wings"] if w["facing"] == "down" and w["lift"] > 0)
+    if down:
+        say("warn", "%.0f wing block(s) face down and push the aircraft towards the ground: %s." % (down, some([w["blocks"][0] for w in A["wings"] if w["facing"] == "down" and w["lift"] > 0])), "Turn them so that they face up.")
     if flo:
         pass
     elif lifted <= 1e-6 or air["liftB"] < 1:
         say("warn" if open_ else "error", "It has no wings that lift%s: %.0f sail or wing blocks were found that could." % (", as far as is known" if open_ else "", sum(w["count"] for w in A["wings"] if w["facing"] in ("up", "down") and (w["lift"] or w["across"]))),
-            "Add wings: Create sails or Create: Propulsion wing blocks lying flat, facing up. For this weight (%.0f) about %.0f of them for a take-off at 60 m/s." % (M, W / 0.97 / 60 / 0.58))
+            None if down > 0.5 * W / 0.97 / 60 / 0.58 else "Add wings: Create sails or Create: Propulsion wing blocks lying flat, facing up. For this weight (%.0f) about %.0f of them for a take-off at 60 m/s." % (M, W / 0.97 / 60 / 0.58))      # (turning them is enough)
     else:
         V = aero.speed(W, air["liftA"], air["liftB"], reach)
         A["aero"]["liftoffSpeed"], A["aero"]["liftoffAngle"] = round(V, 1), round(reach, 1)
@@ -201,9 +204,6 @@ def findings(A, d):
             say("warn", "It is heavy for its wings (%.0f for %.0f blocks' worth of wing): it lifts off at about %.0f m/s and needs a long runway." % (M, have, V), "About %.0f more wing blocks would bring that down to 60 m/s." % max(need - have, 1))
         else:
             say("info", "Weight %.0f, wings worth %.0f blocks: it lifts off at about %.0f m/s." % (M, have, V))
-        down = sum(w["count"] for w in A["wings"] if w["facing"] == "down" and w["lift"] > 0)
-        if down:
-            say("warn", "%.0f wing block(s) face down and push the aircraft towards the ground: %s." % (down, some([w["blocks"][0] for w in A["wings"] if w["facing"] == "down" and w["lift"] > 0])), "Turn them so that they face up.")
         # power
         if drive and T > 0:
             hold = M * (aero.UDRAG + d["drag"]) * V + 0.97 * air["drag"] * V
@@ -347,7 +347,7 @@ def findings(A, d):
             A["aero"]["noseUpSpeed"] = Vr
             if Vr is None or Vr > 1.25 * V:
                 say("error" if Vr is None else "warn", "The main wheels are %.1f blocks behind the balance point: %s, although the wings could carry it from %.0f m/s." % (aft, "the elevators cannot lift the nose at all" if Vr is None else "the elevators lift the nose only at %.0f m/s" % Vr, V),
-                    "Move the main wheels forward, to 1 to 3 blocks behind %s, or make the elevators bigger." % at(spot(0, 0, 0)))
+                    "Move the main wheels forward, to 1 to 3 blocks behind the balance point (%s), or make the elevators bigger." % at(spot(0, 0, 0)))
             if aft < 0.7:
                 say("warn", "The main wheels are only %.1f blocks behind the balance point: it can fall on its tail when it stands or is loaded." % aft, "Move them 1 to 2 blocks back.")
         if d["tail"]:
@@ -372,8 +372,7 @@ def findings(A, d):
         say("info", "The weight of some blocks is not known for certain (%.0f %% of the weight is)%s." % (100 * d["sure"], ": " + ", ".join("%.0f %s" % (n, short(k)) for k, n in u[:3]) if u else ""), "Rebuild the weight table from your mods folder: python -m ppimport.analyze_blockdata \"<mods folder>\"" if u else None)
     if not d["where"] and drive:
         say("info", "The game's thruster settings were not found; the thrust is counted with the mod's normal values.")
-    if open_:      # what hangs on the lift is no more than a hint then
-        for f in F:
-            if f["level"] == "error" and any(w in f["text"] for w in ("The wings lift unevenly", "The balance point is", "The engines are too weak")):
-                f["level"], f["text"] = "warn", "Without the blocks whose lift is not known: " + f["text"]
+    if open_:      # every speed and the point where the wings carry hang on the lift: nothing is said about them then, and no advice given (more wing, move weight ...)
+        F[:] = [f for f in F if not any(w in f["text"] for w in ("It has no wings that lift", "Too little wing for", "It is heavy for its wings", "wings worth", "The wings lift unevenly",
+                "The balance point is", "The nose is very heavy", "The engines are too weak", "The engines have little to spare", "what it takes to roll", "although the wings could carry it", "m/s to lift off instead of"))]
     F.sort(key=lambda f: ORDER[f["level"]])

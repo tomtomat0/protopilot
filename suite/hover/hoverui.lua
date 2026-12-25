@@ -269,6 +269,8 @@ function SC.tune(t)
   tx(t, 2, 13, "TERRAIN LINE", colors.lightGray); btn(t, 16, 13, 26, 13, C.terr and fmt("Y %d", C.terr) or "OFF", colors.blue, nil, function() U.scr = "line" end)
   tx(t, 30, 13, "CRUISE ALT", colors.lightGray); btn(t, 43, 13, 50, 13, C.cruise and fmt("Y %d", round(C.cruise)) or "AUTO", colors.blue, nil, function() U.ask("CRUISE ALTITUDE", { { label = "Y (EMPTY = AUTO)", kind = "num", opt = true } }, function(v) cmd("alt " .. (v[1] and tostring(v[1]) or "")) end) end)
   tx(t, 2, 15, "SERVER TIME", colors.lightGray); btn(t, 16, 15, 26, 15, C.clock == "ticks" and "GAME TICKS" or "REAL", colors.blue, nil, function() cmd("clock " .. (C.clock == "ticks" and "wall" or "ticks")) end)
+  tx(t, 30, 15, armed("eng") and "STOPS NOT SEEN" or "ENGINE CHECK", armed("eng") and colors.orange or colors.lightGray)      -- (off: a stopped engine is not noticed)
+  btn(t, 45, 15, 50, 15, armed("eng") and "SURE?" or C.noEng and "OFF" or "ON", armed("eng") and colors.orange or C.noEng and colors.gray or colors.green, nil, function() if C.noEng then cmd("engcheck on") elseif arm("eng") then cmd("engcheck off") end end)
 end
 function SC.line(t)
   tx(t, 2, 3, "TERRAIN LINE", colors.cyan); for i, s in ipairs(wrap("How high is the highest mountain on this server? It never flies lower than this + " .. C.terrMargin .. " m, except to take off and to land. It climbs straight up first and comes straight down at the end.", 48)) do tx(t, 2, 4 + i, s, colors.lightGray) end

@@ -148,7 +148,9 @@ local function look(t)
 end
 
 -- --------------------------------------------------------------- the slot ---
-local function save() pcall(function() local f = fs.open("/voice.txt", "w"); f.write(textutils.serialize(set)); f.close() end) end
+local function save()      -- (written beside it first: on a full disk the old settings stay)
+  local p = "/voice.txt"; if not pcall(function() local f = fs.open(p .. ".tmp", "w"); f.write(textutils.serialize(set)); f.close(); if fs.exists(p) then fs.delete(p) end; fs.move(p .. ".tmp", p) end) then pcall(fs.delete, p .. ".tmp") end
+end
 function m.init(f)
   F = f; S, M, FR, CFG = F.S, F.M, F.api.FR, F.CFG
   pcall(function() local h = fs.open("/voice.txt", "r"); local t = textutils.unserialize(h.readAll()); h.close(); for k, v in pairs(t) do if type(v) == type(set[k]) then set[k] = v end end end)
@@ -166,7 +168,8 @@ function m.tone(k, s)      -- true = the voice says that
 end
 function m.note(s)
   local k, k2 = ofMsg(s); if not k then return end
-  if k == "clear" or k2 then for i = #wait, 1, -1 do local w = wait[i].k; if w == "climb" or w == "descend" or w == "clear" or k == "clear" and w == "traffic" then table.remove(wait, i); last[w] = nil end end end      -- (what no longer holds is not said any more)
+  if k2 then last[k2 == "climb" and "descend" or "climb"] = nil end      -- (the other way was said a moment ago: turning back once more has to be said too)
+  if k == "clear" or k2 or tostring(s):find(": LEVEL AT ", 1, true) then for i = #wait, 1, -1 do local w = wait[i].k; if w == "climb" or w == "descend" or w == "clear" or k == "clear" and w == "traffic" then table.remove(wait, i); last[w] = nil end end end      -- (what no longer holds is not said any more)
   say(k); if k2 then say(k2) end
 end
 -- a speaker without a cable: the nearest one within 12 blocks of the router, 120 places a tick, only while parked

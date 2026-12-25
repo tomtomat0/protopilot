@@ -44,7 +44,7 @@ function H.save(p, t)      -- first the new file, then the old one away: a compu
 end
 function H.msg(s) M.msg = s; M.msgT = S.t; local L = H.msgs; L[#L + 1] = { t = S.t, s = s }; if #L > 60 then table.remove(L, 1) end; H.newMsgs = (H.newMsgs or 0) + 1 end
 local msg = H.msg
-function H.saveCfg() H.save("/hover_cfg.txt", { terr = C.terr, terrMargin = C.terrMargin, clock = C.clock, pads = H.pads, lim = C.lim, cruise = C.cruise }) end
+function H.saveCfg() H.save("/hover_cfg.txt", { terr = C.terr, terrMargin = C.terrMargin, clock = C.clock, pads = H.pads, lim = C.lim, cruise = C.cruise, noEng = C.noEng }) end
 
 -- ---------------------------------------------------------------- the craft ---
 local function vec(t) if not t then return { 0, 0, 0 } end return { t.f or t[1] or 0, -(t.r or t[2] or 0), t.u or t[3] or 0 } end
@@ -342,6 +342,7 @@ function H.weights(ch, n, w, r)      -- r: the known abilities (an axis nobody c
     local s = 0; for i = 1, n do local c = ch[i]; s = s + abs(c.B[a]) * (c.hi - c.lo) end
     s = s * 0.5; w[a] = 0
     if r then s = max(s, 0.5 * r.span[a]) end
+    if a == 4 and X.ship then s = min(s, 1.5) end      -- (a propeller far too strong for its ship, a little off the middle: pushing must not look free, or it is used for turning)
     if s > (a <= 3 and 0.004 or 0.02) then w[a] = 1 / (s * s) end
   end
   if X.hang then for a = 1, 2 do if X.hang[a] then w[a] = 0 end end end
@@ -401,6 +402,7 @@ function H.caps(p, sure, room, brief, th)      -- brief: only lift, trim, roll a
   local y1, y2 = reach(3, 1, 20), reach(3, -1, 20); if min(y1, y2) < 0.02 and X.caps and (X.caps.yaw or 0) > 0.02 then y1, y2 = reach(3, 1, 0.08), reach(3, -1, 0.08) end; r.yaw = min(y1, y2); do local y = r.yaw * 0.5; if y > 0.01 then Q.W = {}; try({ r.trim[1], r.trim[2], r.trim[3] + y, 0, 0, g }); local a = got[5]; Q.W = {}; try({ r.trim[1], r.trim[2], r.trim[3] - y, 0, 0, g }); r.piv = (a - got[5]) / (2 * y) end end
   r.oneWay = max(y1, y2) > 0.05 and r.yaw < 0.012
   r.fwd, r.back = reach(4, 1, 8), reach(4, -1, 8); r.left, r.right = reach(5, 1, 8), reach(5, -1, 8)
+  if X.ship and r.yaw >= 0.012 and max(r.left, r.right) < 0.012 * abs(r.piv or 0) then r.left, r.right = 0, 0 end      -- (engines at the nose or tail alone: what looks like a push to the side is only the turning that the check lets pass)
   local sc, up = 0, 0
   for _, o in ipairs(A) do
     for _, t in ipairs(o.tl) do t.s = old[t]; if t.sched and abs(t.ax[2]) > 0.7 then sc = sc + (E.f[o] or 0) * (o.F or 0) / S.mass; r.sched = t end end
@@ -488,8 +490,13 @@ function H.check(p)
   local t, sp = r.trim, r.span
   X.pendulum = r.pend > 0.15 and (ship or X.levelOnly)
   local function off(a) return abs(t[a]) > max(0.12 * sp[a], 0.05) end
+  X.sideE = false; for _, o in ipairs(A) do if o.dir and abs(o.dir[2]) > 0.7 and not o.surf then X.sideE = true end end
   if H.bad then why = "NOT CONNECTED: " .. table.concat(H.bad, ", ") .. ". Check their wires and modems"
   elseif #A + #SLOW == 0 then why = "NO ENGINES IN THE CRAFT FILE"
+  elseif TW * slack < 1 and (r.cF or 0) > S.mass * S.grav and min(r.roll, r.pitch) < 0.06 and not (X.sideE or X.levelOnly or X.lvRoll) then      -- strong enough all together, but not in balance
+    local cx, cy = r.cx, r.cy; local p = abs(cx) >= abs(cy)
+    why = fmt("%s HEAVY: the centre of mass is %.1f blocks %s the lift, more than the engines can balance", p and (cx < 0 and "NOSE" or "TAIL") or cy > 0 and "RIGHT SIDE" or "LEFT SIDE", p and abs(cx) or abs(cy), p and (cx < 0 and "ahead of" or "behind") or "off")
+    if max(abs(cx), abs(cy)) <= 1 then why = fmt("CANNOT HOLD ITSELF LEVEL: nothing on board can %s it. Give the engines on both sides separate controls", r.roll < r.pitch and "roll" or "pitch") end
   elseif TW * slack < 1 and r.u and (r.cF or 0) > S.mass * S.grav then why = "IT WOULD SPIN: the side propeller runs together with the rotor, so nothing can hold the nose. Give it its own motor or a gearshift"
   elseif TW * slack < 1 then why = fmt("TOO HEAVY: the engines lift only %d %% of its weight here. Remove weight or add lift", floor(TW * 100))
   elseif X.pendulum then      -- it hangs under its lift: leaning = offset / height of the lift
@@ -1011,7 +1018,7 @@ end
 
 -- ---------------------------------------------------------------- a dead engine ---
 function H.failWatch()
-  if X.ground or M.phase == "TUNE" or #A < 2 or S.t < (X.fwT or 0) then return end
+  if C.noEng or X.ground or M.phase == "TUNE" or #A < 2 or S.t < (X.fwT or 0) then return end
   local dt = min(S.t - (X.fwL or S.t - S.dt), 0.25); X.fwL = S.t      -- after a pause of the watch the first frame counts as one frame
   if X.over then X.ovT = S.t end; if X.ovT then local q = 0; for i = 1, #A do local o = A[i]; if o.dir[3] > 0.7 and o.cmd > q then q = o.cmd end end; X.ovQ = q > 0.8 and (X.ovQ or 0) + dt or max((X.ovQ or 0) - dt, 0)
     if X.ovQ == 0 then X.ovA = nil elseif X.ovQ >= 0.6 and not X.ovA then X.ovA = true; X.dslow = { 0, 0, 0, 0, 0, 0 }; X.rv = 0; X.fwT = 0 end end      -- one of them at full power all the time: something is wrong after all
@@ -1048,6 +1055,16 @@ function H.failWatch()
     if X.fct > (not best.plan and need or min(need, need > 0.22 and need or X.wing and 0.16 or 0.08)) and X.fcn >= 3 then local q = X.fcc; local tw = H.twins(best, sc); if tw then return H.lostTwin(tw) end; H.lost(best, { o = best, t = S.t, wait = 0.5 + 3 * best.tau0 * K.tauK, ds = ds, sc = sc, c = q.c, cc = q.cc, s = 0, n = 0 }) end
   else X.fc = nil; local k = 1 - exp(-dt / 2.5); for a = 1, 6 do ds[a] = ds[a] + (now[a] - ds[a]) * k end end
 end
+-- The pilot may switch this watch off (TUNE, or engcheck off). In flight it then also forgets what it believed until now: all engines are used again, and it hovers.
+function H.engForget()
+  local em = M.phase == "EMERG"; X.fc, X.dslow, X.fd, X.fadeOn = nil, nil, nil, nil
+  if not (X.anyDead or em) then X.prob = nil; return end
+  for _, o in ipairs(A) do o.health = 1; if o.plan then o.plan.cut = nil end end
+  X.prob, X.spare, X.anyDead, H.deadList, X.spin, X.nose, X.qn, X.noYaw = nil, nil, nil, nil, nil, nil, nil, nil
+  H.recap(true); if X.caps.yaw < 0.012 then X.noYaw = "weak" end
+  if em then M.phase = "AIR"; X.tdN = 0 end
+  if M.phase == "AIR" then H.holdHere(); M.route.on = nil; M.em = nil end
+end
 function H.twins(o, sc)      -- engines that do exactly the same as this one (coaxial rotors): nobody can tell which of them is dead, and it does not matter
   if #o.tl > 0 then return nil end; local L = { o }; local n = 0; for a = 1, 6 do n = n + (o.G[a] * o.F * sc[a]) ^ 2 end
   for i = 1, #A do local q = A[i]; if q ~= o and q.health > 0.05 and #q.tl == 0 and q.G and q.dir[3] > 0.7 then local d = 0; for a = 1, 6 do d = d + ((q.G[a] * q.F - o.G[a] * o.F) * sc[a]) ^ 2 end; if d < 0.01 * n then L[#L + 1] = q end end end
@@ -1081,7 +1098,8 @@ function H.lineY() if HM.id and C.terr and HM.try(HM.trip) then return HM.try(HM
 function H.cruiseY()      -- height for the way: over the terrain line, or what the pilot chose, or 25 above the start
   local q = HM.id and HM.try(HM.trip); if q and not q.none then return max(q.cy, C.cruise or -1e9) end
   local l = H.lineY(); if l then return C.cruise and max(l, C.cruise) or l end
-  return C.cruise or (M.y0 or S.y) + (X.ship and 30 or 25)
+  local s = M.y0 or S.y; if not C.cruise then return s + (X.ship and 30 or 25) end
+  return H.low(max(C.cruise, X.ground and s + 4 or min(s + 4, S.y)), 4)      -- (a height typed wrong, or meant for another place: it never goes down below the start for that)
 end
 function H.ground()      -- how high the centre of mass is when it stands on the ground here, if the ground is known: the start or a pad within 40 m, the highest of them
   local y = nil; if M.x0 and M.y0 and (M.x0 - S.x) ^ 2 + (M.z0 - S.z) ^ 2 < 1600 then y = M.y0 end
@@ -1707,10 +1725,11 @@ function H.nozzlesOff(why)      -- nobody knows which way they push: they stay s
 function H.runaway()      -- it was told to stay at a place and flies away from it, faster and faster: something pushes the wrong way
   if M.phase == "AIR" or M.phase == "TUNE" then X.spT = abs(X.om[3]) > max(2.5 * X.lim.yaw, 1.5) and (X.spT or 0) + S.dt or 0      -- turning far faster than anybody asked for
     if X.spT > 0.5 then X.inj = nil; X.tn = nil; M.phase = "AIR"; H.nozzlesOff("IT SPINS"); H.holdHere(); return end end
-  if X.tn and X.tn.sig and not X.tn.sig.done or not (M.mode == "HOLD" or M.mode == "GOTO" and M.leg ~= "CRUISE") or M.phase ~= "AIR" and M.phase ~= "TUNE" then X.raT = 0; return end
+  if X.tn and X.tn.sig and not X.tn.sig.done or not (M.mode == "HOLD" or M.mode == "GOTO" and M.leg ~= "CRUISE") or M.phase ~= "AIR" and M.phase ~= "TUNE" then X.raT = 0; X.raV = nil; return end
   local x, z = M.hx, M.hz; if M.mode == "GOTO" then if M.leg == "CLIMB" then x, z = M.cx, M.cz else x, z = M.tx, M.tz end end; if not x then return end
   local dx, dz = S.x - x, S.z - z; local d = sqrt(dx * dx + dz * dz)
-  if d > 5 and S.gs > 1.5 and (dx * S.vx + dz * S.vz) / d > 0.6 * S.gs then X.raT = (X.raT or 0) + S.dt else X.raT = max(0, (X.raT or 0) - S.dt) end
+  local v0 = X.raV or S.gs; X.raV = v0 + (S.gs - v0) * (1 - exp(-S.dt / 0.7)); local brk = S.gs < v0 - 0.15      -- (it gets slower: that is braking after a new place was given in fast flight, not a wrong direction)
+  if d > 5 and S.gs > 1.5 and not brk and (dx * S.vx + dz * S.vz) / d > 0.6 * S.gs then X.raT = (X.raT or 0) + S.dt else X.raT = max(0, (X.raT or 0) - S.dt) end
   if X.raT > 2.5 then X.raT = 0; if K.vax then X.inj = nil; X.tn = nil; if M.phase == "TUNE" then M.phase = "AIR" end; H.nozzlesOff("FLYING AWAY"); H.holdHere() end end
 end
 function H.setVax(done)      -- the nozzle axes as they were found
@@ -1763,10 +1782,10 @@ end
 -- the supply that all engines share (steam, rotation, fuel) gets weaker and weaker: the same setting lifts less and less. Then it comes down as long as it still can. A dip or a step down
 -- that stays is none of its business: it flies on with what there is
 function H.fading()
-  if #A == 0 or #SLOW > 0 or X.anyDead or X.lowDone or X.fadeOn or S.tilt > 20 then X.fd = nil; return end
+  if C.noEng or #A == 0 or #SLOW > 0 or X.anyDead or X.lowDone or X.fadeOn or S.tilt > 20 then X.fd = nil; return end
   local w, own, k = X.E.wing ~= 0, (S.fz or 0) - X.pa[6], nil
   if w then      -- carried by its wings: the push forwards counts as well. Not while it gets faster (an error in the drag would look the same)
-    X.fdV = (X.fdV or S.V) + (S.V - (X.fdV or S.V)) * (1 - exp(-0.25 / 4)); if S.V > X.fdV + 1.2 or M.leg ~= "CRUISE" then X.fd = nil; return end
+    X.fdV = (X.fdV or S.V) + (S.V - (X.fdV or S.V)) * (1 - exp(-0.25 / 4)); if S.V > X.fdV + 1.2 or S.V < 15 or M.leg ~= "CRUISE" then X.fd = nil; return end      -- (slow on its wings a wind of 3 m/s changes the lift by more than any loss that could be seen)
     own = max(X.got[6] - X.pa[6], 0); local g = X.got[4]; local q = g * g + own * own; if q < (0.25 * S.grav) ^ 2 then return end; k = (g * X.ad[1] + own * X.ad[2]) / q
   else X.fdV = nil; if X.wing then X.fd = nil; return end; if own < 0.2 * S.grav then return end; k = X.ad[2] / own end
   local P, f = K.kF * clamp(1 + k, 0.2, 2), X.fd; if not f or S.t - f.t > 2 or f.w ~= w then f = { P = P, top = P, t = S.t, w = w, L = {}, V = S.V }; X.fd = f end
@@ -1922,7 +1941,7 @@ function CMD.alt(w) local y = tonumber(w[2]); if not y then C.cruise = nil; H.sa
   local l = H.lineY(); if HM.id then if M.phase == "PARKED" then if HM.map then l = nil end elseif M.phase == "AIR" and M.mode == "GOTO" then l = HM.try(HM.floor) elseif M.phase == "AIR" and w[3] ~= "force" then local q = HM.try(HM.stay, y); if q then l = nil; if q > y then y = q; msg(HM.map and "KEPT CLEAR OF THE GROUND ON THE MAP" or "KEPT ABOVE THE NO-FLY ZONE") end end end end
   if l and y < l and w[3] ~= "force" then y = l; msg(HM.id and HM.try(HM.trip) and "KEPT ABOVE THE HILLS ON THE WAY" or "KEPT ABOVE THE TERRAIN LINE") end
   if air() and not H.ground() and M.y0 and y < M.y0 + 4 and w[3] ~= "force" then return "THAT IS AS LOW AS THE START: ONLY WITH FORCE" end
-  local lo = H.low(y, 4); if air() and lo > y then y = lo; msg("KEPT CLEAR OF THE GROUND") end
+  local lo = M.phase == "PARKED" and not l and max(y, S.y + 4) or H.low(y, 4); if (M.phase == "PARKED" or air()) and lo > y then y = lo; msg("KEPT CLEAR OF THE GROUND") end
   if air() and M.mode ~= "GOTO" then M.hy = y else C.cruise = y; H.saveCfg(); if air() then M.cy = y; if w[3] == "force" and HM.id and HM.try(HM.trip) then HM.p.force = true end end end end
 function CMD.stick(w) if w[2] == "on" then if air() then M.route.on = nil; H.holdHere(); M.mode = "STICK"; X.yawT = nil; M.stick = { f = 0, r = 0, u = 0, y = 0 }; msg("STICK") else return "NOT FLYING" end; return end
   if w[2] == "off" then if M.mode == "STICK" then H.holdHere() end; return end
@@ -1941,6 +1960,10 @@ function CMD.zone(w) local t, ok = HM.zCmd(w); if not ok then return t end; msg(
 function CMD.tune() if M.phase == "PARKED" then K.tuned = nil; msg("TEST MOVEMENTS AT THE NEXT TAKEOFF") elseif air() and M.mode == "HOLD" then H.tuneStart() else return "HOVER FIRST" end end
 function CMD.check() if M.phase == "PARKED" then H.plan() end; local r = H.check(); msg(r.why or r.warn[1] or "READY FOR TAKEOFF"); return r.why end
 function CMD.limit(w) local v = tonumber(w[3]); if w[2] and v then C.lim[w[2]] = v; local L = X.lim; if w[2] == "tilt" then L.tilt = rad(v) elseif w[2] == "yawRate" then L.yaw = rad(v) else L[w[2]] = v end; H.saveCfg(); H.recap() end end
+function CMD.engcheck(w)
+  if w[2] == "off" then C.noEng = true; H.saveCfg(); H.engForget(); msg("ENGINE CHECK OFF: A STOPPED ENGINE IS NOT NOTICED")
+  elseif w[2] == "on" then if C.noEng then C.noEng = nil; X.dslow, X.fc = nil, nil; X.fwT = S.t + 1.5 end; H.saveCfg(); msg("ENGINE CHECK ON")
+  else return "ENGINE CHECK: " .. (C.noEng and "OFF" or "ON") end end
 function CMD.clock(w) if w[2] == "ticks" or w[2] == "wall" then C.clock = w[2]; X.tPrev = nil; X.pace = nil; X.pw, X.pd = 0, 0; H.saveCfg(); msg("CLOCK: " .. w[2]:upper()) end end
 function CMD.forget() if M.phase ~= "PARKED" then return "ONLY ON THE GROUND" end; K.kF, K.tauK, K.tauT, K.tuned, K.sg, K.vax, K.delay = 1, 1, nil, nil, nil, nil, nil; C.delay = 0.1; for _, o in ipairs(A) do o.sg = 1; o.unsure = o.src.unsure; o.vunsure = o.src.vector and o.src.vector.unsure end; for i = 1, 3 do K.eta[i] = 1; K.d0[i] = 0 end; H.save("/hover_tune.txt", K); H.recap(true); msg("LEARNED VALUES FORGOTTEN") end
 function H.cmd(s)
@@ -1956,7 +1979,8 @@ end
 function H.resume(r)      -- the computer came back while flying: go on with what was being done
   for _, k in ipairs({ "tx", "tz", "land", "ty", "tname", "leg", "cx", "cz", "cy", "hx", "hz", "hy", "hh", "y0", "x0", "z0", "idx", "vh", "vsel", "R", "cv", "next", "em", "round", "legD" }) do M[k] = r[k] end
   M.mode = r.mode or "HOLD"; M.route = r.route or {}; M.route.on = r.on; M.idx = M.idx or 1; K.kF = r.kF or K.kF; X.gy0 = r.gy
-  M.phase = r.phase == "EMERG" and "EMERG" or "AIR"; M.emT = S.t; X.lift = true
+  if C.noEng then r.dead = nil end
+  M.phase = r.phase == "EMERG" and not C.noEng and "EMERG" or "AIR"; M.emT = S.t; X.lift = true
   for i = 1, 3 do X.d[i] = r.d and tonumber(r.d[i]) or 0; X.wh[i] = X.om and X.om[i] or 0; X.wf[i] = X.wh[i] end
   for _, id in ipairs(r.dead or {}) do for _, o in ipairs(A) do if tostring(o.id) == id then o.health = 0; H.deadList = r.dead end end end
   H.recap(true); if X.caps.yaw < 0.012 then X.noYaw = "weak" end
@@ -1978,7 +2002,7 @@ function H.craftSig(c)      -- a rebuilt aircraft must not fly with what the old
 end
 function H.boot()
   C.lim = {}
-  local cf = H.load("/hover_cfg.txt", {}); for _, k in ipairs({ "terr", "terrMargin", "clock", "lim", "cruise" }) do if cf[k] ~= nil then C[k] = cf[k] end end; H.pads = cf.pads or {}
+  local cf = H.load("/hover_cfg.txt", {}); for _, k in ipairs({ "terr", "terrMargin", "clock", "lim", "cruise", "noEng" }) do if cf[k] ~= nil then C[k] = cf[k] end end; H.pads = cf.pads or {}
   H.PR = peripheral.find and peripheral.find("peripheral_router"); H.RR = peripheral.find and peripheral.find("redstone_router")
   local c = H.load("/craft.txt"); if not c then error("no /craft.txt: run the setup first", 0) end
   if c.format and c.format > 1 then error("/craft.txt is newer than this program", 0) end
@@ -2007,7 +2031,7 @@ function H.boot()
   X.caps = H.caps(S.press); X.capP = S.press; X.nc = H.columns({ p = S.press, vf = 0, vb = { 0, 0, 0 }, ub = { 0, 0, 1 } }, X.ch); H.recap()
   local r = H.load("/hover_state.txt")
   local on = X.stat[1] and true or false; for _, l in ipairs({ A, SLOW }) do for _, o in ipairs(l) do if not o.was or abs(o.was) > 0.02 then on = true end end end      -- does an engine still run (or gas carry it)?
-  local flying = r and r.phase and r.phase ~= "PARKED" and r.phase ~= "SETTLE" and (S.V > 0.6 or not r.gy or S.y > r.gy + 0.8 or on and S.y < r.gy - 0.8)
+  local flying = r and r.phase and r.phase ~= "PARKED" and r.phase ~= "SETTLE" and (S.V > 0.6 or not r.gy or S.y > r.gy + 0.8 or on and (S.y < r.gy - 0.8 or r.x0 and r.z0 and (S.x - r.x0) ^ 2 + (S.z - r.z0) ^ 2 > 25))      -- (hovering quite still at the height of the hill it had taken off from, with the valley below, it took itself for parked and fell)
   if flying or S.V > 3 then H.resume(r or {}) else M.phase = "PARKED"; msg(X.rebuilt and "AIRCRAFT CHANGED: TEST MOVEMENTS AT THE NEXT TAKEOFF" or "Protopilot hover " .. VERSION .. " ready") end
   M.booted = true; HM.try(HM.boot)
 end

@@ -195,7 +195,7 @@ def recognise(model, A, fix=None):
             pass
     db, body = database(), Body(model)
     if not body.all or not A.get("com"):
-        return {"kind": "unknown", "why": "There are no blocks in it.", "acts": [], "notes": [], "craft": None}
+        return {"kind": "unknown", "why": "There are no blocks in it.", "acts": [], "notes": [], "craft": None, "balloons": []}
     fwd, com, M = A["forward"], A["com"], A["mass"]
     see, turn = parts.frame(com, fwd)
     N, acts, weight = [], [], M * G

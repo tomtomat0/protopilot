@@ -4,7 +4,7 @@ local bad, n = 0, 0
 local function ok(c, what, more) n = n + 1; if not c then bad = bad + 1 end; print((c and "ok    " or "FAIL  ") .. what .. ((more and not c) and "  -> " .. tostring(more) or "")) end
 local E = os.getenv; math.atan2 = math.atan2 or math.atan
 colors = { white = 1, orange = 2, magenta = 4, lightBlue = 8, yellow = 16, lime = 32, pink = 64, gray = 128, lightGray = 256, cyan = 512, purple = 1024, blue = 2048, brown = 4096, green = 8192, red = 16384, black = 32768 }
-local DISK = {}; fs = { exists = function(p) return DISK[p] ~= nil end, open = function(p, how) if how:sub(1, 1) == "r" then if not DISK[p] then return nil end return { readAll = function() return DISK[p] end, close = function() end } end local b = {}; return { write = function(s) b[#b + 1] = s end, close = function() DISK[p] = table.concat(b) end } end }
+local DISK = {}; local FULL = false; fs = { exists = function(p) return DISK[p] ~= nil end, delete = function(p) DISK[p] = nil end, move = function(a, b) assert(DISK[a] and not DISK[b], "cannot move"); DISK[b], DISK[a] = DISK[a], nil end, open = function(p, how) if how:sub(1, 1) == "r" then if not DISK[p] then return nil end return { readAll = function() return DISK[p] end, close = function() end } end local b = {}; return { write = function(s) b[#b + 1] = s end, close = function() if FULL then DISK[p] = ""; error("Out of space", 0) end; DISK[p] = table.concat(b) end } end }
 textutils = { serialize = function(t) local o = {}; for k, v in pairs(t) do o[#o + 1] = ("%s=%s"):format(k, type(v) == "string" and ("%q"):format(v) or tostring(v)) end; return "{" .. table.concat(o, ",") .. "}" end, unserialize = function(s) local f = load("return " .. s); return f and f() end }
 term = { nativePaletteColour = function() return 0, 0, 0 end }
 local T = 5000; os.epoch = function() return math.floor(T * 1000 + 0.5) end; sleep = function(s) coroutine.yield(s) end
@@ -100,6 +100,7 @@ for _, er in ipairs { false, true } do      -- taken away while it speaks, put b
 end
 do      -- switches
   local F, S, M = plane(); local m = assert(loadfile(E("VOICE") or "src/pp_voice.lua"))(); fly(0.2, nil, F, { m = m }); m.cmd("voice", { "voice", "hgt", "off" }); m.cmd("voice", { "voice", "vol", "9" }); ok(DISK["/voice.txt"]:find("hgt=false") and DISK["/voice.txt"]:find("vol=5"), "settings are kept in a file", DISK["/voice.txt"])
+  FULL = true; m.cmd("voice", { "voice", "vol", "2" }); FULL = false; ok((DISK["/voice.txt"] or ""):find("vol=5") and not DISK["/voice.txt.tmp"], "a full disk: the settings saved before stay")
   local keep = DISK["/voice.txt"]; local G, SS, MM = plane(); SS.ra = 56; MM.phase = "APPROACH"; local said = fly(4, function() SS.vs = -4; SS.ra = SS.ra - 0.2 end, G, { set = keep }); ok(said == "", "heights switched off: not said", said)
 end
 

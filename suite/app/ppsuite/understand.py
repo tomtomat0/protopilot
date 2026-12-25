@@ -148,6 +148,30 @@ def quick(A):
         return {}, []
 
 
+AGAIN = [("no wings|too heavy for its wings|push it down more", "no wings that lift"), ("too heavy for its wings|needs a lot of speed", "Too little wing|heavy for its wings"), ("engines are too weak: rolling", "engines are too weak: they|engines have little to spare"), ("would sit on its tail", "falls on its tail"),
+         ("elevator is weak", "elevators lift the nose only|elevators cannot lift the nose|elevators are weak"), ("leans to the", "unevenly"), ("ailerons are weak", "ailerons are weak"), ("no engine", "no engine|cannot fly this aircraft|None of the"), (r"only \d+ wheel", r"only \d+ wheel")]
+
+
+def both(A, F):
+    """The findings of the analysis and of the tuner in one list. What both say stands there once, in the tuner's words (its numbers are those of the cards and of the test flights) but as serious as the graver of the two"""
+    G = list(A.get("findings") or [])
+    if A.get("liftOpen"):      # every speed of the tuner hangs on the lift, and that is not known: the analysis has already said so
+        F = [f for f in F if f["text"].startswith("It has no ") and "wings" not in f["text"]]
+    if any("no wings that lift" in g["text"] for g in G):      # (without a lift-off speed nothing can be said about the engines)
+        F = [f for f in F if "engines are too weak" not in f["text"]]
+    F = [f for f in F if not any(f["text"][:25] == g["text"][:25] for g in G)]
+    for a, b in AGAIN:
+        mine, theirs = [f for f in F if re.search(a, f["text"])], [g for g in G if re.search(b, g["text"]) and g["level"] != "info"]
+        if mine and theirs:
+            if a.startswith(("leans", "no ", "ailerons", "only")):      # (here the analysis knows more: how much, which blocks)
+                F = [f for f in F if f not in mine]
+            else:
+                G = [g for g in G if g not in theirs]
+                if any(g["level"] == "error" for g in theirs):
+                    F = [dict(f, level="error") if f in mine else f for f in F]
+    return G + F
+
+
 def kind_of(w):
     if w.get("facing") not in ("up", "down"):
         return "stands upright: steadies, carries nothing"
@@ -236,7 +260,7 @@ def everything(src, fix=None, line=None):
     view["liftCentre"] = lift_centre(A)
     if R["kind"] in ("plane", "unknown"):
         K, F = quick(A)
-        A2 = dict(A, findings=(A.get("findings") or []) + [f for f in F if not any(f["text"][:25] == g["text"][:25] for g in A.get("findings") or [])])
+        A2 = dict(A, findings=both(A, F))
         view["cards"], view["numbers"] = check.plane(A2, {"quick": K}) + check.equipment(A, "plane"), {k: v for k, v in K.items() if v == v and abs(v) < 1e6}
         if R["kind"] == "unknown":
             t = R.get("thing") or {}

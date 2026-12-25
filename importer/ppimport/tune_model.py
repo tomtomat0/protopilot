@@ -17,6 +17,8 @@ def build(mass, I, fixed, flaps, engines, wheels, profile, size, fwd, q, router)
     b = ta.body(every, mass, I)
     slope = max(b["slope"], 1e-3)
     K0 = max(b["lift"] / ta.L0, 0.02 * slope / ta.KP0)      # (a wing of symmetric sails carries nothing without an angle)
+    if b["lift"] < 0:      # more wing blocks face down than up: K0 cannot say that, so the slope is made smaller until the lift 8 degrees nose up is right
+        slope = max(slope - (K0 * ta.L0 - b["lift"]) / math.sin(math.radians(8)), 0.02 * slope)
     Ma = b["Ma"] if abs(b["Ma"]) > 1e-5 else 1e-5
     sf = profile.get("surfaces") or {}
     B = []
@@ -142,6 +144,8 @@ def from_analysis(a):
     else:
         q, router = 0, [0.0, 0.0, 0.0]
     m = build(M, I, fixed, flaps, eng, whl, prof, size, {"west": 0, "south": 1, "east": 2, "north": 3}[a["forward"]], q, router)
+    if m["aero"]["lift"] < 0 and m["aero"]["lift"] + m["aero"]["slope"] * math.sin(math.radians(8)) <= 0 and not a.get("liftOpen"):      # (more wing in the model would promise a flight that cannot be)
+        raise Missing("Its wing blocks push it down more than they carry, so no flight can be worked out.", "Turn the wing blocks that face down.")
     st = a.get("stand") or {}
     if st.get("tailStrike"):
         m["P"]["tailStrike"] = max(float(st["tailStrike"]), 0.6)
@@ -360,7 +364,7 @@ def quick(m):
     """Numbers and plain checks before any simulated flight."""
     P, k = m["P"], {}
     aLift = min(P["tailStrike"] - 1.0, 8.0) if not m["tail"] else max(m["profile"].get("parkPitch") or 4, 2)
-    k["alphaLift"] = max(aLift, 0.5)
+    k["alphaLift"] = max(aLift, 0.5) if m["wheels"] else 8.0      # (without wheels nobody knows yet when the tail touches)
     k["vLift"] = level_speed(m, k["alphaLift"])
     k["vStall"] = level_speed(m, 15.0)
     k["vGround"], k["vTop"] = ground_top(m), air_top(m)

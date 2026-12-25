@@ -146,7 +146,7 @@ local function meet(q)      -- comes q near within 40 s, seen from above? { t1, 
     if d < (300 + 5 * t) * (Q.res and 1.7 or 1) + 8 * max(age - 3, 0) then r.t1 = r.t1 or t; r.t2 = t end
     ax, az = bx, bz
   end
-  if not r.t1 then return end
+  if not r.t1 then return end; r.oy = p.y + p.vy * age
   for t = max(0, r.t1 - 2), r.t2 + 2, DT do local y = yAt(p.y + p.vy * age, p.vy, p.ty, t); r.lo, r.hi = min(r.lo or y, y), max(r.hi or y, y) end
   return r
 end
@@ -162,7 +162,7 @@ local function share(c, plan, fl, top)
   local q, p, t = c.q, c.q.p, now(); Q.ra = Q.ra or {}; local b = Q.ra[q.id]; if b and t - b.t > 6 then b = nil end
   local w = p.ra; if w and w.mid and (not b or q.id < R.id) then if not b or b.below ~= w.above or b.mid ~= w.mid then b = { below = w.above, mid = w.mid, t0 = b and b.t0 or t } end end
   if not b then
-    local age = t - q.t; local tm = max(c.t1, min(c.t2, c.tc or c.t1)); local a, o = yAt(S.y, S.vs, plan, tm), yAt(p.y + p.vy * age, p.vy, p.ty, tm); local dy, dp = S.y - (p.y + p.vy * age), a - o
+    local age = t - q.t; local tm = max(c.t1, min(c.t2, c.tc or c.t1)); local a, o = yAt(S.y, S.vs, Q.res and Q.res.y or plan, tm), yAt(p.y + p.vy * age, p.vy, p.ty, tm); local dy, dp = S.y - (p.y + p.vy * age), a - o
     local below = R.id < q.id; if abs(dy) > 6 then below = dy < 0 elseif abs(dp) > 6 then below = dp < 0 end      -- whoever is higher stays higher; the same height: the higher number climbs
     local mid = (a + o) / 2; if below then mid = max(mid, fl + SEP / 2) else mid = min(mid, top - SEP / 2) end
     b = { below = below, mid = round(mid), t0 = t } end
@@ -201,8 +201,10 @@ local function avoid()
       if c.t1 < 25 and close(c, r and r.y or plan, 25) and (not near or c.t1 < near.t1) then near = c end
     end end end
   Q.near = near
-  if near and not r and (not can or #L == 0) and near.t1 < 15 and near.d < 250 then say(fmt("TRAFFIC %s CLOSE, %d M", near.q.name, round(near.d))) end
+  if near and not r and (not can or #L == 0) and near.t1 < 15 and near.d < 250 and now() - (Q.clT or 0) > 5 then Q.clT = now(); say(fmt("TRAFFIC %s CLOSE, %d M", near.q.name, round(near.d))) end
   if not can then if r then back() end; return end
+  if r and r.y then local fl, top = room()      -- the ground (or its line) has come up meanwhile: out of there at once, whatever the other one does. It hears of it and makes room
+    if r.y < fl - 4 and r.y < top then act("ap alt " .. min(math.ceil(fl) + 4, floor(top))); r.y, r.up, r.quiet = M.altSel, true, nil; say(fmt("TRAFFIC %s: CLIMBING TO %d", T[r.q] and T[r.q].name or "", r.y)) end end
   local hit; for _, c in ipairs(L) do if close(c, plan, r and SEP - 4 or NEARV) then hit = hit or c end end
   if r and r.h then if not hit and now() - r.t > 6 then back(true) end; return end
   if not hit then if r and now() - r.t > 5 then back(true) end; return end
@@ -213,15 +215,19 @@ local function avoid()
     local k = abs(y - S.y) + (y < S.y and 5 or 0) - (r and y == r.y and 30 or 0); local ok = true
     for _, c in ipairs(K) do if c.sh then if c.sh.short or c.sh.below and y > c.sh.lim + 3 or not c.sh.below and y < c.sh.lim - 3 then ok = false end
       elseif not c.y and c.t1 > 15 then k = k + (y > c.lo - SEP + 3 and y < c.hi + SEP - 3 and 40 or 0)      -- (it will give way to us)
-      elseif y > c.lo - SEP + 3 and y < c.hi + SEP - 3 then ok = false elseif (S.y > c.hi and y < c.lo or S.y < c.lo and y > c.hi) and c.t1 < 20 then k = k + 80 end end
+      elseif y > c.lo - SEP + 3 and y < c.hi + SEP - 3 or c.t1 < 12 and (S.y > c.oy + 5 and y < c.lo or S.y < c.oy - 5 and y > c.hi) then ok = false      -- (never through the height of one that is close: nobody climbs or sinks as soon and as fast as worked out here)
+      elseif (S.y > c.hi and y < c.lo or S.y < c.lo and y > c.hi) and c.t1 < 20 then k = k + 80 end end
     if y > S.y + 5 and hit.low then ok = false end
     if ok and (not cost or k < cost) then best, cost = y, k end end end
   local n = hit.q.name
   if best then
     if r and r.y == best then return end
+    if r and r.y and r.q == hit.q.id and r.up == not (best > S.y) and abs(best - S.y) > 8 then local bad      -- "climb" and two seconds later "descend" because of the same one: only when the first height is not good enough any more
+      for _, c in ipairs(L) do if c.sh and (c.sh.below and r.y > c.sh.lim + 3 or not c.sh.below and r.y < c.sh.lim - 3) or not c.sh and close(c, r.y, 20) then bad = true end end; if not bad then return end end
     Q.res = { y = best, t = now(), alt = r and r.alt or not r and M.vert == "ALT" and M.altSel or nil, plan = r and r.plan or plan, q = hit.q.id }
-    local up = best > S.y; local lev = abs(best - S.y) < 8 or up and best < plan - 5 or not up and best > plan + 5      -- (it only stops earlier than planned)
-    act("ap alt " .. best); Q.res.y = M.altSel; if abs(best - plan) < 6 then Q.res.quiet = not r or r.quiet else say(fmt("TRAFFIC %s: %s %d", n, lev and "LEVEL AT" or up and "CLIMBING TO" or "DESCENDING TO", best)) end; return      -- (quiet: it has no room itself and leaves it to the other one)
+    local up = best > S.y; local lev = abs(best - S.y) < 8 or (up and best < plan - 5 or not up and best > plan + 5) and not (r and r.up == not up)      -- (it only stops earlier than planned; after "climbing" the way down is said as such)
+    act("ap alt " .. best); Q.res.y = M.altSel; if r then Q.res.up = r.up end
+    if abs(best - plan) < 6 and (not r or r.quiet or lev) then Q.res.quiet = not r or r.quiet else if not lev then Q.res.up = up end; say(fmt("TRAFFIC %s: %s %d", n, lev and "LEVEL AT" or up and "CLIMBING TO" or "DESCENDING TO", best)) end; return      -- (quiet: it has no room itself and leaves it to the other one)
   end
   if hit.sh and R.id < hit.q.id and hit.t1 > 12 and now() - hit.q.t < 4 then return end      -- (neither has room: only the higher number turns, else both would come back into each other's way)
   -- no room above or below (thin air over high land, or another one is there): round it, to the side where it stays further away
@@ -272,7 +278,7 @@ local function queue(me)
   if FR.fuel and FR.fuel.low or Q.ovr then wait = nil end
   if Q.hold then
     if M.hold and Q.hold.hold.legT > 20 then act("hold leg 20") end
-    if wait then Q.txt = "CIRCLING: " .. wait elseif not Q.cl then Q.cl = floor(now()); Q.hs = nil; Q.txt = nil; if M.holdExit ~= true then act("hold exit") end; say("RUNWAY FREE: GOING IN") end
+    if wait then Q.txt = "CIRCLING: " .. wait elseif not Q.cl then Q.cl = floor(now()); Q.hs = nil; Q.txt = nil; if not (M.hold and M.holdExit) then act("hold exit") end; say("RUNWAY FREE: GOING IN") end
     if wait and Q.cl and M.hold then Q.cl = nil; Q.hs = Q.h0; if M.holdExit then act("hold resume") end end
     return
   end

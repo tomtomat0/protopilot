@@ -59,13 +59,26 @@ def equipment(A, kind):
     return out
 
 
+ABOUT = [("fuel", r"^fuel|no fuel|in the tanks"),      # which card a finding of a plane belongs to: the first that fits (many texts name other parts as well: "the balance point lies behind all wheels")
+         ("thrust", r"cannot fly this aircraft|no engine|thrust|exhaust|engines? push|engines are too weak|engines have little to spare|propellers are too weak"),
+         ("more", r"flap bearing at|^the flap at|^the bearing at"),
+         ("flaps", r"landing flap"),
+         ("wheels", r"wheel|tyre|\btires?\b|tail strike|scrape|touches the ground"),
+         ("balance", r"^the balance point|centre of mass|nose is very heavy|not in the middle|tail-heavy|leans|uneven"),
+         ("pitch", r"elevator|nose up"), ("roll", r"aileron|rolls it"), ("yaw", r"rudder|yaw"), ("wings", r"wing|lift")]
+
+
+def about(text):
+    return next((k for k, w in ABOUT if re.search(w, text.lower())), "more")
+
+
 def plane(A, view):
     """Findings of the analysis and the numbers of the tuner -> cards"""
     K, out, used = view.get("quick") or {}, [], []
     F = A.get("findings") or []
 
-    def take(*w):
-        L = [f for f in F if any(x in f["text"].lower() for x in w) and f not in used]
+    def take(*w, card=None):
+        L = [f for f in F if (about(f["text"]) == card if card else any(x in f["text"].lower() for x in w)) and f not in used]
         used.extend(L)
         return L
 
@@ -78,38 +91,39 @@ def plane(A, view):
     # what is not there at all: the analysis and the tuner both say it. It belongs to its own card and stands there once (with the block names of the first)
     def once(L):
         n = next((m for f in L[1:] for m in [re.search(r"\b(\d+) symmetric sails", f.get("fix") or "")] if m), None)      # (the tuner knows how many)
-        return [dict(L[0], fix="%s About %s such sails are enough." % (L[0]["fix"], n.group(1)) if n and L[0].get("fix") and "symmetric sails" in L[0]["fix"] else L[0].get("fix"))] if L else []
+        return [dict(L[0], fix="%s About %s such sails%s are enough." % (L[0]["fix"], n.group(1), " on each side" if "ailerons" in L[0]["text"] else "") if n and L[0].get("fix") and "symmetric sails" in L[0]["fix"] else L[0].get("fix"))] if L else []
     none = {k: once(take(w)) for k, w in (("pitch", "no elevator"), ("roll", "no ailerons"), ("yaw", "no rudder"), ("wheels", "no wheels"))}
-    L = take("cannot fly this aircraft", "no engine", "thrust", "exhaust")
+    L = take(card="thrust")
+    if any("too weak" in f["text"] for f in L):      # the analysis and the tuner both looked at it: the stronger word is enough
+        L = [f for f in L if "little to spare" not in f["text"]]
     T, W = A.get("thrust") or 0, (A.get("mass") or 0) * G
     t, fx = join(L, "The engines push %.1f times its weight." % (T / W if W else 0))
-    weak = K.get("margin") is not None and K["margin"] < 0
-    out.append(card("thrust", "red" if not T else "yellow" if weak and light(L) == "green" else light(L), "Engines", t, "%.2f x weight" % (T / W) if W and T else "none", fx, [e["pos"] for e in A.get("engines") or []]))
-    L = take("wing", "lift")
+    out.append(card("thrust", "red" if not T else light(L), "Engines", t, "%.2f x weight" % (T / W) if W and T else "none", fx, [e["pos"] for e in A.get("engines") or []]))
+    L = take(card="wings")
     v = K.get("vLift")
     t, fx = join(L, "They carry it from %.0f m/s on." % v if v and v < 300 else "Too few sails to carry it.")
-    out.append(card("wings", light(L, "green" if v and v < 130 else "yellow" if v and v < 200 else "red"), "Wings", t, "%.0f m/s to lift off" % v if v and v < 300 else "too small", fx, [w["blocks"][0] for w in A.get("wings") or [] if w.get("lift") and w.get("blocks")][:12]))
-    L = take("balance", "centre of mass", "leans", "uneven")
+    out.append(card("wings", light(L, "green" if v and v < 130 else "yellow" if v and v < 200 else "red"), "Wings", t, "not known" if A.get("liftOpen") else "%.0f m/s to lift off" % v if v and v < 300 else "too small", fx, [w["blocks"][0] for w in A.get("wings") or [] if w.get("lift") and w.get("blocks")][:12]))
+    L = take(card="balance")
     t, fx = join(L, "The centre of mass is in a good place.")
     out.append(card("balance", light(L), "Balance", t, "ok" if light(L) == "green" else "check", fx))
     C = A.get("control") or {}
-    for key, ax, name, w in (("pitch", "pitch", "Elevator (nose up and down)", ("elevator", "nose up")), ("roll", "roll", "Ailerons (lean left and right)", ("aileron", "rolls it")), ("yaw", "yaw", "Rudder (nose left and right)", ("rudder", "yaw"))):
-        L = none[key] + take(*w)
+    for key, ax, name in (("pitch", "pitch", "Elevator (nose up and down)"), ("roll", "roll", "Ailerons (lean left and right)"), ("yaw", "yaw", "Rudder (nose left and right)")):
+        L = none[key] + take(card=key)
         have = C.get(ax)
         t, fx = join(L, "Found." if have else "None found.")
         out.append(card(key, light(L, "green" if have else "yellow"), name, t, "ok" if have and light(L) == "green" else "weak" if have else "missing", fx, [s["pos"] for s in A.get("surfaces") or [] if ax in (s.get("group") or [])]))
     lf = [s["pos"] for s in A.get("surfaces") or [] if s.get("group") == ["flap"]]
     if lf:
-        L = take("landing flap")
+        L = take(card="flaps")
         t, fx = join(L, "Found.")
         out.append(card("flaps", light(L), "Landing flaps", t, words(len(lf), "flap"), fx, lf))
-    L = none["wheels"] + take("wheel", "tyre", "tire", "tail strike", "scrape", "ground")
+    L = none["wheels"] + take(card="wheels")
     t, fx = join(L, "%s, and it stands well." % words(len(A.get("wheels") or []), "wheel"))
     out.append(card("wheels", light(L, "green" if A.get("wheels") else "red"), "Wheels", t, str(len(A.get("wheels") or [])), fx, [w["pos"] for w in A.get("wheels") or []]))
     m = A.get("fuelMinutes")
-    L = take("fuel", "tank")
+    L = take(card="fuel")
     t, fx = join(L, "Enough for about %.0f minutes at full power." % m if m else "The tanks look empty.")
-    if T:
+    if T and (m or L):      # (propellers and electric engines burn nothing from tanks)
         out.append(card("fuel", light(L, "green" if m and m > 5 else "yellow"), "Fuel", t, "%.0f min" % m if m else "?", fx))
     take("computer", "router", "monitor", "screen")
     for f in F:
@@ -374,4 +388,4 @@ def verdict(cards):
         return {"light": "red", "title": "Not yet", "text": "%s must be changed first. Begin at the top of the list." % words(len(red), "thing") if len(red) > 1 else "One thing must be changed first."}
     if yellow:
         return {"light": "yellow", "title": "Yes, with care", "text": "It should fly. %s." % ("One thing could be better" if len(yellow) == 1 else "%d things could be better" % len(yellow))}
-    return {"light": "green", "title": "Yes", "text": "Everything it needs is there."}
+    return {"light": "green", "title": "Yes", "text": "Everything it needs is there. The test flights in step 4 show how well it flies."}

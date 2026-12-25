@@ -359,7 +359,7 @@ def tune(analysis, progress=None, stop=None, flights=True, workers=4, wish=None,
     if m.get("liftOpen"):
         for f in F:
             if f["level"] == "error" and ("wings" in f["text"] or not f["text"].startswith("It has no ")):      # (all speeds hang on the lift)
-                f["level"], f["text"] = "warn", "Without the blocks whose lift is not known: " + f["text"]
+                f["level"], f["text"], f["fix"] = "warn", "Without the blocks whose lift is not known: " + f["text"], None
         return no_flights(m, k, F, "the lift of some wing blocks is not known", log)
     if not flights or os.environ.get("PPIMPORT_NO_FLIGHTS"):
         return no_flights(m, k, F, "you asked for it", log)

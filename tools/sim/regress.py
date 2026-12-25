@@ -47,7 +47,7 @@ J = [  # name, scenario, environment, text that must appear, text that must not
  ('fdwob', 'scen_power', {'WHEN': 'crz', 'KIND': 'wob', 'DEAD': 'all', 'MEMFS': '1'}, 'ARRIVED SIM', 'FADING'), ('fddip', 'scen_power', {'WHEN': 'clb', 'KIND': 'dip10', 'DEAD': 'all', 'MEMFS': '1'}, 'ARRIVED SIM', 'FADING'),
  ('engga', 'scen_eng', {'WHEN': 'crz', 'BACK': '4'}, 'RUNNING AGAIN', 'crashed=true'),
  ('engall', 'scen_eng', {'WHEN': 'crz', 'DEAD': 'all', 'BACK': '8'}, 'ARRIVED SIM', 'crashed=true'), ('engnone', 'scen_eng', {'WHEN': 'none'}, 'ARRIVED SIM', 'ENGINE'),
- ('hmap', 'scen_hmap', {'MEMFS': '1'}, 'ALL PASS', None), ('zone', 'scen_zone', {'MEMFS': '1'}, 'ALL PASS', 'FAIL'), ('ezzone', 'scen_ezzone', {'MEMFS': '1'}, 'ALL PASS', ' FAIL'), ('zfly', 'scen_zfly', {'MEMFS': '1', 'SEED': '80'}, 'ARRIVED inside 0 s', 'ERR'), ('zflysmall', 'scen_zfly', {'MEMFS': '1', 'SEED': '9', 'SMALL': '1'}, 'ARRIVED inside 0 s', 'ERR'), ('zflypk', 'scen_zfly', {'MEMFS': '1', 'SEED': '21', 'PK': '1'}, 'ARRIVED inside 0 s', 'ERR'), ('mapctl', 'scen_mapctl', {'MEMFS': '1'}, 'ALL PASS', 'FAIL|ERR'), ('zflystale', 'scen_zfly', {'MEMFS': '1', 'FIX': '1', 'STALE': '1'}, 'FLOWN 1 30', 'ERR'), ('zflyin', 'scen_zfly', {'MEMFS': '1', 'SEED': '3', 'WHAT': 'in'}, 'ARRIVED inside', 'ERR'), ('hmapfly', 'scen_real', {'MEMFS': '1', 'HM': '64', 'SEED': '11', 'LEN': '1500', 'KIND': 'mountains'}, 'PARKED lowest', 'OFF THE'), ('turnround', 'scen_turn', {}, 'ALL PASS', None), ('turnrw', 'scen_turnrw', {}, 'ALL PASS', None), ('bootroll', 'scen_reboot', {'WHEN': 'roll60'}, 'crashed=false phase=PARKED', None),
+ ('hmap', 'scen_hmap', {'MEMFS': '1'}, 'ALL PASS', None), ('zloop43', 'scen_zoneloop', {'MEMFS': '1', 'SEED': '43'}, 'PASS ZLOOP', 'FAIL ZLOOP'), ('zloop114', 'scen_zoneloop', {'MEMFS': '1', 'SEED': '114'}, 'PASS ZLOOP', 'FAIL ZLOOP'), ('diskfull', 'scen_diskfull', {'MEMFS': '1'}, 'ALL PASS', 'FAIL'), ('zone', 'scen_zone', {'MEMFS': '1'}, 'ALL PASS', 'FAIL'), ('ezzone', 'scen_ezzone', {'MEMFS': '1'}, 'ALL PASS', ' FAIL'), ('zfly', 'scen_zfly', {'MEMFS': '1', 'SEED': '80'}, 'ARRIVED inside 0 s', 'ERR'), ('zflysmall', 'scen_zfly', {'MEMFS': '1', 'SEED': '9', 'SMALL': '1'}, 'ARRIVED inside 0 s', 'ERR'), ('zflypk', 'scen_zfly', {'MEMFS': '1', 'SEED': '21', 'PK': '1'}, 'ARRIVED inside 0 s', 'ERR'), ('mapctl', 'scen_mapctl', {'MEMFS': '1'}, 'ALL PASS', 'FAIL|ERR'), ('zflystale', 'scen_zfly', {'MEMFS': '1', 'FIX': '1', 'STALE': '1'}, 'FLOWN 1 30', 'ERR'), ('zflyin', 'scen_zfly', {'MEMFS': '1', 'SEED': '3', 'WHAT': 'in'}, 'ARRIVED inside', 'ERR'), ('hmapfly', 'scen_real', {'MEMFS': '1', 'HM': '64', 'SEED': '11', 'LEN': '1500', 'KIND': 'mountains'}, 'PARKED lowest', 'OFF THE'), ('turnround', 'scen_turn', {}, 'ALL PASS', None), ('turnrw', 'scen_turnrw', {}, 'ALL PASS', None), ('bootroll', 'scen_reboot', {'WHEN': 'roll60'}, 'crashed=false phase=PARKED', None),
  ('bootroll5', 'scen_reboot', {'WHEN': 'roll60', 'PLANE': 'tools/sim/planes40/5.lua', 'MEMFS': '1'}, 'crashed=false phase=PARKED', None), ('bootro', 'scen_reboot', {'WHEN': 'ro'}, 'crashed=false phase=PARKED', None),
  ('bootlift', 'scen_reboot', {'WHEN': 'lift'}, 'crashed=false phase=PARKED', None), ('bootfield', 'scen_wrap', {'WRAP': 'tools/sim/scen_eng.lua', 'OFFWHEN': 'F.PLAN.dest=="FIELD" and S.ra<60', 'WHEN': 'none', 'FUEL0': '1500', 'FAR': '1', 'DUR': '700'}, 'crashed=false phase=PARKED', None),
  ('easy2stops', 'scen_easy2', {'CASE': 'stops'}, 'ALL PASS', None), ('easy2abort', 'scen_easy2', {'CASE': 'abort'}, 'ALL PASS', None), ('easy2speed', 'scen_easy2', {'CASE': 'speed'}, 'ALL PASS', None), ('easy2dest', 'scen_easy2', {'CASE': 'dest'}, 'ALL PASS', None),
@@ -65,6 +65,10 @@ J = [  # name, scenario, environment, text that must appear, text that must not
  ('slam', 'scen_slam', {'DLAG': '0.1', 'SEED': '3'}, 'alarms=0', 'attempt'), ('slam4', 'scen_slam', {'DLAG': '0.4', 'SEED': '2'}, 'alarms=0', 'attempt'),
  ('fuelscr', 'scen_fuelscr', {}, 'PASS FUELSCR', None),
  ('drill', 'scen_drill', {'RUD': '12'}, 'PASS DRILL', 'crashed=true'),
+ ('engoff_keep', 'scen_engoff', {'MODE': 'keep'}, 'PASS ENGOFF', 'crashed=true'),
+ ('engoff_false', 'scen_engoff', {'MODE': 'false'}, 'PASS ENGOFF', 'crashed=true'),
+ ('engoff_em', 'scen_engoff', {'MODE': 'em'}, 'PASS ENGOFF', 'crashed=true'),
+ ('engoff_roll', 'scen_engoff', {'MODE': 'roll'}, 'PASS ENGOFF', 'crashed=true'),
  ('boot3m', 'scen_resume', {'KIND': 'rwy', 'Z': '-21900', 'AGL': '3'}, 'RESTARTED: STILL LANDING', 'TAILSTRIKE'),
  ("handmanlnav", "scen_hand", {"KIND": "man", "BACK": "lnav"}, "PASS", "FAIL"), ("handoffvnav", "scen_hand", {"KIND": "off", "BACK": "vnav"}, "PASS", "FAIL"), ("handaltlnav", "scen_hand", {"KIND": "alt", "BACK": "lnav"}, "PASS", "FAIL"), ("frozen", "scen_resume", {"KIND": "wp", "FREEZE": "8"}, "PASS", "FAIL"), ("resume_rwy", "scen_resume", {"KIND": "rwy", "Z": "-20500", "AGL": "45"}, "PASS", "FAIL"), ("resume_hold", "scen_resume", {"KIND": "hold"}, "PASS", "FAIL"),
  ("circlow", "scen_circlow", {"LOW": "20"}, "PASS", "FAIL"), ("circ70", "scen_circlow", {"LOW": "70"}, "PASS", "FAIL"),
@@ -172,10 +176,20 @@ def run(j):
     L = [l for l in t.splitlines() if re.search(r"END|AIRBOOT|TWICE|askew|lowest|leg 1:|ground at|CRUISE|CONTROLS|CRASH|RESTART|RTO|GO AROUND|HILL|FAIL", l)]
     if ok and "-v" not in sys.argv: shutil.rmtree(box, ignore_errors=True)
     return n, ok, (" !" + ",".join(bad) if bad else "") + " | ".join(x[:230] for x in L[-3:]), box
+PUBLIC = not os.path.isdir(os.path.join(D, "proofs"))      # the copy on GitHub: without the real landscapes and the data of other people's aircraft
+def gone(box):      # -> the file a test needs and that is not in this copy
+    m = PUBLIC and box and re.search(r"cannot open (?:file )?'?([^\s'()]+)|([^\s:'()]+): No such file", open(os.path.join(box, "out.txt"), encoding="utf8", errors="replace").read())
+    return os.path.basename(m[1] or m[2]).strip(":") if m else None
 js = [j for j in J if not only or j[0] in only]
 with ThreadPoolExecutor(int(os.environ.get("J") or max(4, (os.cpu_count() or 8) // 2))) as ex: res = list(ex.map(run, js))
 V = "-v" in sys.argv
+skip = {r[0]: gone(r[3]) for r in res if not r[1] and r[3]}; skip = {n: f for n, f in skip.items() if f}
+for r in res:
+    if r[0] in skip: shutil.rmtree(r[3], ignore_errors=True)
+res = [r for r in res if r[0] not in skip]
+if skip: print("skipped, they need files that are not in this copy (%s): %s" % (", ".join(sorted(set(skip.values()))), " ".join(skip)))
 print("ok: " + " ".join(r[0] for r in res if r[1]))
 for n, ok, info, box in res:
     if not ok or V: print("%-5s %-10s %s%s" % ("ok" if ok else "FAIL", n, info[:430], "  [" + box + "/out.txt]"))
 print("%d of %d passed" % (sum(r[1] for r in res), len(res)))
+sys.exit(not all(r[1] for r in res))

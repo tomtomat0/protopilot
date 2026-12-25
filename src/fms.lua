@@ -34,8 +34,9 @@ local function saveT(path, t)
   local txt = textutils.serialize(t)
   local function put() local f = fs.open(path .. ".tmp", "w"); f.write(txt); f.close() end
   -- the disk is full: the flight recorder goes first. If that does not help the old file stays (an error here would stop the control loop)
-  if not pcall(put) then pcall(fs.delete, "/log.old"); pcall(fs.delete, "/log.csv"); if not pcall(put) then LOST.full = LOST.full or 1; pcall(fs.delete, path .. ".tmp"); return end end
-  LOST.full = nil
+  if not pcall(put) then pcall(fs.delete, "/log.old"); pcall(fs.delete, "/log.csv"); if not pcall(put) then LOST.full = LOST.full or {}; LOST.full[path] = true; pcall(fs.delete, path .. ".tmp"); return end end
+  -- (a small file that still fits says nothing about the big one that did not: the two took turns, and filled the message page)
+  local q = LOST.full; if q then q[path] = nil; if next(q) == nil or fs.getFreeSpace and (tonumber(fs.getFreeSpace("/")) or 0) > 25000 then LOST.full = nil end end
   if fs.exists(path) then if fs.exists(path .. ".bak") then fs.delete(path .. ".bak") end; fs.move(path, path .. ".bak") end
   fs.move(path .. ".tmp", path)
 end
@@ -1886,6 +1887,7 @@ FR.WORDS = {
   { "^ONE ENGINE CANNOT", 3, "TOO WEAK TO STAY UP: LANDING STRAIGHT AHEAD", function() return FR.em ~= nil end },
   { "^THRUST IS BACK", 1, "THE ENGINES ARE BACK: FLYING ON" }, { "^FLYING ON", 1 },
   { "^LANDED: ENGINE OUT", 2, "LANDED: AN ENGINE STOPPED IN FLIGHT" },
+  { "^NO DRILL: THE ENGINE", 1, "PRACTICE NEEDS THE ENGINE CHECK: SWITCH IT ON" }, { "^ENGINE CHECK", 0 },
   { "^NO DRILL", 1, "NO PRACTICE WITH PROPELLERS" }, { "^DRILL ENDED", 2, "PRACTICE ENDED: TOO WEAK TO STAY UP" }, { "^DRILL: ENGINE (%d+) OFF", 1, "PRACTICE: ENGINE %1 IS OFF" },
   { "TAKE OFF AGAIN = GO ANYWAY$", 0, nil, nil, "warn" }, { " MISSING: ", 2 }, { "^PLANE WAS CHANGED", 2 }, { "^STILL CHECKING", 0 }, { "^NOTED: ", 0 }, { "^PARTS OK", 0 },
   { "^ENGINE THRUST IS", 0 }, { "^ENGINES WEIGHED", 0 },
@@ -3119,6 +3121,9 @@ function FR.holdTick()
   if lost then FR.em = { t0 = S.clk, st = false, trk = S.trk, no = true, lv = lost:find("LEVEL") ~= nil }; FR.emNo2 = 9; FR.emOk, FR.emF = 0, 0; M.hold = nil; M.gaT = nil; M.liftT = nil; if FR.yf then FR.yf.capH = nil end; msg("ONE ENGINE: " .. lost .. " - LANDING AHEAD"); return end
   FR.emT = (av < 0.93 * nd) and (FR.emT or 0) + S.dt or max((FR.emT or 0) - S.dt, 0)
   -- low: at once. High up there is time to be sure
+  -- (not measured yet, only guessed what the rudder holds: up to two seconds for that, as long as it is high and fast enough. A light twin that could have flown on
+  -- dived at 23 degrees in the first second and came out of it too low)
+  if FR.emO() and not all and FR.capOn and FR.yf and FR.yf.n <= 0.35 and FR.emT > 0 and FR.emT < 2 and S.ra > 40 and S.V > 1.1 * FR.vMin() then return end
   if (FR.emT > clamp(S.ra / 100 - 0.3, 0.1, 4) or FR.emO() and FR.emT > 0 and av < 0.7 * nd) and (M.phase ~= "FLARE" or S.ra > 5) then
     -- only a drill: the engine is fine, so give it back instead of landing in a field (it needs a moment to show its thrust again)
     if FR.drill then FR.drill.over = true; FR.drillT = S.clk; FR.emT = 0; msg("DRILL ENDED: CANNOT HOLD THE HEIGHT"); return end
@@ -3323,6 +3328,9 @@ function FR.emOwn(E, phase, all)      -- wings level, plan, thrust, nose: every 
     E.th = th; local x0 = FR.emK.x0; local yE = FR.emK.yE; if FR.emK.pr then yE = yE * max(1 - S.V / FR.emK.va, 0.05) end; local c = min(x0 + (1 - x0) * E.p.w * FR.emK.yR / max(yE, 1) * vk * clamp(1 - (abs(S.roll) - P.r1) * E.p.a, 0, 1), 1)
     if S.ra - over < E.p.t and S.vs < 0 then E.on = true end
     if E.on and FR.emK.b + 0.4 * FR.emK.v < P.bx then c = max(c * clamp(-S.vs / P.vb, 0, 1), clamp(-S.vs / P.vb - 0.5, 0, 1)) end      -- (no more than it takes: with full thrust it bounced off and flew on sideways)
+    -- What is left can be enough to climb for ever: 23 km high at 990 m/s, and never down. Faster than twice the approach speed no thrust, at 1.5 times all of it. Below 160 m a little more is
+    -- allowed (the flare needs speed), but not everything: with full thrust again it dived at the ground, too fast to be held level in gusts
+    local v2 = 2 * S.V * FR.vk() / max(CFG.Vapp, 1); c = c * max(clamp(4 - v2, 0, 1), clamp((160 - S.ra) / 40, 0, 1) * clamp(4.5 - v2, 0, 1))
     setThrust(c, true)
   end
   T.fpa, T.alpha = S.fpa, clamp(th - S.fpa, -8, 20); pitchLaw(th, T.alpha)
@@ -3699,6 +3707,10 @@ function FR.bankLim()
   local V = max(CFG.Vcrz, 10); local q = 0.35 * CFG.elEff * V * 0.85 / CFG.qDamp      -- pitch rate from a third of the elevator
   return round(clamp(deg(sqrt(q * V / (11 * 57.3))), 8, CFG.maxBank0))
 end
+function FR.bankTop()      -- the most that can be asked for by hand
+  local t = FR.set.ext and FR.ext.bank or 30; if not CFG.profile then return t end
+  local b = CFG.maxBank0; CFG.maxBank0 = t; t = max(FR.bankLim() or t, min(15, FR.nrm.bank)); CFG.maxBank0 = b; return t
+end
 -- An elevator that stays near its stop cannot turn the nose any further: this is the angle of attack it can hold, whatever was
 -- assumed about its strength. The speed keeps the plane inside these angles (nose-up stop: faster, nose-down stop: slower).
 -- What was seen fades away again within a minute, so a moment of full elevator costs nothing.
@@ -3821,6 +3833,8 @@ function FR.fit()
     CFG.ifDist = max(CFG.ifDist, round(CFG.fafDist + 2.2 * D)) end
   FR.dkFit(ac)
   FR.gains(); thrApply(CFG.thrScale); if FR.prop then FR.propFit(ac) end
+  -- (a choice made for another weight, or before the first flight with the speeds of another aircraft: 5 less than 17 was shown as 12, and the step back was refused)
+  if FR.set.dVapp then local lo, hi = FR.vapLim(); local d = clamp(FR.set.dVapp, lo, hi); if d ~= FR.set.dVapp then FR.set.dVapp = d ~= 0 and d or nil; FR.vapSync() end end
   -- distances never flown on this aircraft: those of the first one, scaled with the speed
   for k in pairs(LPERF.def or {}) do
     local f = (k == "roll" or k == "rollS") and FR.sv or FR.sv ^ 2
@@ -4647,7 +4661,7 @@ function FR.worldInfo()
   end)
 end
 function FR.mapLoad()
-  local f = fs.exists("/ground.txt") and fs.open("/ground.txt", "r"); if not f then return end
+  local p = fs.exists("/ground.txt") and "/ground.txt" or "/ground.txt.tmp"; local f = fs.exists(p) and fs.open(p, "r"); if not f then return end
   for l in (f.readAll() or ""):gmatch("([^\n]+)\n") do      -- (a line without its end was cut off: 120 had become 12)
     local k, h = l:match("^(%-?%d+,%-?%d+)=(%-?%d+)$"); if k then FR.map[k] = tonumber(h); FR.mapN = FR.mapN + 1 end end
   f.close()
@@ -4655,7 +4669,10 @@ end
 function FR.mapSave()
   if not FR.mapDirty then return end; FR.mapDirty = nil
   local t = {}; for k, h in pairs(FR.map) do t[#t + 1] = k .. "=" .. h end
-  local f = fs.open("/ground.txt", "w"); if f then pcall(function() f.write(table.concat(t, "\n") .. "\n"); f.close() end) end
+  -- (written beside it first: on a full disk the old heights stay, they were all lost)
+  local p = "/ground.txt.tmp"; local function put() local f = fs.open(p, "w"); f.write(table.concat(t, "\n") .. "\n"); f.close() end
+  if not pcall(put) then pcall(fs.delete, "/log.old"); if not pcall(put) then pcall(fs.delete, p); return end end
+  pcall(function() if fs.exists("/ground.txt") then fs.delete("/ground.txt") end; fs.move(p, "/ground.txt") end)
 end
 function FR.mapPut(x, z, y)
   local k = floor(x / 128) .. "," .. floor(z / 128); y = floor(y + 0.5)
@@ -5234,14 +5251,24 @@ function FR.hmLate()
   local C = {}; for i, w in ipairs(R) do C[i] = w end
   FR.hmJob(C, function(ok, v) if FR.hmTake(ok, v, -1e9) and FR.hmWay then msg(FR.hmWay) end end)
 end
+-- From far away there is a way, from close by there is none, a little further on there is one again: like this it went round and round for 35 minutes before a runway with a no-fly zone
+-- on its final. Four times nothing, for more than 4 minutes, and never 2 km nearer to the place than before: that is no way
+function FR.hmLoop(no)
+  local rw = PLAN.dest and AIRPORTS[PLAN.dest]; if not rw then FR.hmLp = nil; return false end
+  local L, d = FR.hmLp, sqrt((rw.x - S.x) ^ 2 + (rw.z - S.z) ^ 2)
+  if not L or L.dest ~= PLAN.dest or S.t < L.t or d < L.d - 2000 then L = { dest = PLAN.dest, t = S.t, d = d, n = 0 }; FR.hmLp = L end
+  if no and S.t - (L.tn or -99) > 15 then L.n, L.tn = L.n + 1, S.t; L.go = L.n >= 4 and S.t - L.t > 240 end
+  return L.go
+end
 function FR.hmStop()
-  if not FR.hmWw or FR.fuel.low or (FR.hmSee or 99) >= 3 or FR.hmSt == ROUTE or not FR.hmFree(ROUTE[legIdx]) then return end      -- (only for a peak that is really hit, not for the warning)
-  local w = ROUTE[legIdx]; local R = S.gs * S.gs / (11 * math.tan(rad(max(CFG.maxBank - 6, 6)))); if (FR.hmSeeD or 0) > 3 * R + 2500 or S.t - (FR.hmSt0 or -99) < 5 then return end
+  local lp = FR.hmLoop()
+  if not (FR.hmWw or lp) or FR.fuel.low or not lp and ((FR.hmSee or 99) >= 3 or FR.hmSt == ROUTE) or not FR.hmFree(ROUTE[legIdx]) then return end      -- (only for a peak that is really hit, not for the warning)
+  local w = ROUTE[legIdx]; local R = S.gs * S.gs / (11 * math.tan(rad(max(CFG.maxBank - 6, 6)))); if (FR.hmSeeD or 0) > 3 * R + 2500 and not lp or S.t - (FR.hmSt0 or -99) < 5 then return end
   local ar = FR.arCur(); local at = FR.arRec(ar); if at then      -- a lane of an area with something in the way: the next one
     if (FR.hmWt or -99) <= (FR.hmNo or -99) then return end      -- (the search took a while, and the plane has climbed since: look once more first)
     FR.hmSt0 = S.t; at.k = ar.ar + 1 - (at.nd or 0); at.done = at.k > at.n; at.fly = nil; FR.hmWw, FR.hmBad = nil, 0; FR.hmSl = true; buildRoute(S.x, S.z, ar.pi); FR.hmSl = nil; msg("LANE " .. ar.ar .. " BLOCKED: " .. (at.done and "AREA FLOWN" or "NEXT ONE")); return end
   FR.hmSt0 = S.t; local _, b = FR.hmPlace(1, S.y); if b < 12 then return end      -- (no room for the circle here: on, and look again)
-  FR.hmSt = ROUTE; local k = w.kind; if k == "faf" then w.kind = "fax" end; FR.cmd("hold here force"); FR.askH = ROUTE[legIdx]; w.kind = k; FR.hmHeld = { r = ROUTE, t = S.t, k = 0, dest = PLAN.dest }; msg("NO WAY ROUND THE PEAKS: CIRCLING. WHERE TO?")
+  FR.hmSt = ROUTE; local k = w.kind; if k == "faf" then w.kind = "fax" end; FR.cmd("hold here force"); FR.askH = ROUTE[legIdx]; w.kind = k; FR.hmHeld = { r = ROUTE, t = S.t, k = 0, dest = PLAN.dest, lp = lp, n0 = lp and 18 or nil }; FR.hmLp = nil; msg("NO WAY ROUND THE PEAKS: CIRCLING. WHERE TO?")
 end
 -- nobody answered for 5 minutes: is there a clear way to the first straight leg of another runway? Then there (the fuel does not last for ever)
 function FR.hmElse(H)
@@ -5259,7 +5286,7 @@ end
 function FR.hmBack()
   local H = FR.hmHeld; if H.r ~= ROUTE or H.dest ~= PLAN.dest or M.phase ~= "AIR" or not M.ap or M.lat ~= "LNAV" or FR.em or not ROUTE[legIdx] or ROUTE[legIdx].kind ~= "hold" then FR.hmHeld = nil; return end
   if not M.hold or S.t - H.t < 8 then return end
-  H.t = S.t; H.k = H.k + 1; H.n0 = (H.n0 or 0) + 1; if H.n0 > 37 and H.k % 3 == 0 and FR.hmElse(H) then return end; local o, oi = ROUTE, legIdx; local T = { { x = S.x, z = S.z, name = "PPOS", kind = "ppos" } }
+  H.t = S.t; H.k = H.k + 1; H.n0 = (H.n0 or 0) + 1; if H.n0 > 37 and H.k % 3 == 0 and FR.hmElse(H) then return end; if H.lp then return end; local o, oi = ROUTE, legIdx; local T = { { x = S.x, z = S.z, name = "PPOS", kind = "ppos" } }
   if H.k % 2 == 0 then local R = S.gs * S.gs / (11 * math.tan(rad(max(CFG.maxBank - 2, 8)))); local d = ({ 0, 60, -60, 100, -100 })[floor(H.k / 2) % 5 + 1]; local f = ({ 1.5, 3, 5 })[floor(H.k / 2) % 3 + 1]; local c = rad(S.trk + d)
     T[2] = { x = S.x + sin(c) * R * f, z = S.z - cos(c) * R * f, name = "RND0", kind = "avd", pi = o[oi + 1] and o[oi + 1].pi }; if FR.hmFly({ T[1], T[2], o[oi + 1] or T[2] }, 2, 2, S.x, S.z, S.trk) < 20 then return end end
   for i = oi + 1, #o do if not (o[i].name or ""):find("^RND") and not (o[i].name or ""):find("^OUT") then T[#T + 1] = o[i] end end
@@ -5291,7 +5318,7 @@ function FR.hmSeek()
     FR.hmUp = FR.hmUpNow(); local okq, lq = pcall(FR.hmFly, T, 2, 2, S.x, S.z, S.trk); FR.hmUp = nil; if not okq then error(lq, 0) end; if lq >= FR.hmNeed(K) then
       FR.hmJob(T, function(ok, v) if FR.hmTake(ok, v, FR.hmNeed(K)) then FR.hmK, FR.hmWw, FR.hmBad = nil, nil, 0; msg("ROUTE GOES ROUND THE PEAKS") end end)
       return end end
-  FR.hmK = nil; if K.l < 3 then FR.hmWay, FR.hmWw = "NO WAY ROUND THE PEAKS", true end; FR.hmNo = S.t      -- (nothing: FR.hmStop circles)
+  FR.hmK = nil; if K.l < 3 then FR.hmWay, FR.hmWw = "NO WAY ROUND THE PEAKS", true; FR.hmLoop(true) end; FR.hmNo = S.t      -- (nothing: FR.hmStop circles)
 end
 function FR.hmWatch()
   if FR.hmCo then return end
@@ -5310,7 +5337,7 @@ function FR.hmWatch()
     local rw = PLAN.dest and AIRPORTS[PLAN.dest]; if not R[2] and rw then local A = APP(rw); local dx, dz = rwyDir(rw); R[2] = { x = rw.x - dx * A.ifDist, z = rw.z - dz * A.ifDist, name = "IF", kind = "if", alt = A.hiAlt, altType = "@" } end; if not R[2] then return end end
   for i = oi, #o do if not (o[i].name or ""):find("^RND") and not (o[i].name or ""):find("^OUT") then R[#R + 1] = o[i] end end
   FR.hmJob(R, function(ok, v)
-    local got, l2 = FR.hmTake(ok, v, l + 5); if got then if FR.hmWay then msg(FR.hmWay) end else FR.hmSt = nil end
+    local got, l2 = FR.hmTake(ok, v, l + 5); if got then if FR.hmWay then msg(FR.hmWay); if FR.hmWay:find("^NO WAY") then FR.hmLoop(true) end end else FR.hmSt = nil end
     if not got or l2 < 15 then local q = {}; for i = 2, #R do q[#q + 1] = R[i] end; FR.hmK = { o = ROUTE, oi = legIdx, i = 0, t = S.t, l = l, rest = q, d = FR.hmSeeD } end end)
 end
 -- clearance of a turn by d degrees at the bank b (from the roll it has now, the ailerons give pr deg/s2), then straight on
@@ -6306,7 +6333,8 @@ local function control()
       if P and distThr + APP(rw).aim < P.X + 100 and S.ra > 60 and ((FR.syW and not FR.syW.ga and FR.syW.st ~= "E" and (S.fpa < -FR.syW.L.g - 9 or abs(FR.syW.dx or 0) > 350 or FR.syW.st == "D" and (FR.syW.dx or 0) > (APP(rw).obsD and 120 or 260)) or not (FR.syW and FR.syW.st ~= "E") and NAV.dtg < P.X - 50 and abs(NAV.gsDev or 0) > 45) or abs(NAV.xtk or 0) > 60) then FR.nearNo, FR.near = rw, nil; FR.missN = (FR.missN or 0) + 1; goAround("OFF THE STEEP PATH"); return end
       -- the flare starts where its first sink rate equals the sink on the glideslope: higher on a steep approach
       local _, hF = FR.flCurve(-S.vs, FR.flV0(APP(rw)))
-      if S.ra <= hF * (CFG.profile and 1.3 or 1.1) + (distThr < 700 and not APP(rw).stp and clamp(-S.vs - 6, 0, 6) * 5 or 0) and not (FR.syOn and S.ra > 40) then
+      -- (a very slow one with lift to spare: its nose floor held it level at 3 m, no sink = no flare, and it flew over the whole runway, again and again)
+      if CFG.profile and distThr < 0 and S.ra < 6 and S.vs > -0.3 and not FR.syOn or S.ra <= hF * (CFG.profile and 1.3 or 1.1) + (distThr < 700 and not APP(rw).stp and clamp(-S.vs - 6, 0, 6) * 5 or 0) and not (FR.syOn and S.ra > 40) then
         -- a big one that came over the hill late: far above the glideslope it dives at the runway and cannot catch the sink any more (seen: 40 m above, others 18)
         if CFG.profile and not rw.tmp and not FR.prop and not FR.em and FR.deadN == 0 and not APP(rw).stp and S.ra > 40 and S.ra - CFG.gearOffset - (distThr + APP(rw).aim) * APP(rw).tan > (APP(rw).obsBad and 30 - CFG.gearOffset or 30) then FR.hotNo = S.V > 1.2 * APP(rw).vapp and PLAN.dest or nil; goAround("TOO HIGH"); return end
         -- the round-out would begin high up because it comes down fast, and it is still far too fast: the sink grows while it pushes over to the slope, that is no flare any more
@@ -6561,6 +6589,20 @@ function FR.canStop()
   end
   return not M.rotate
 end
+-- The pilot may switch the watch over the engines off (SYSTEMS, or /engcheck off): then nothing is ever taken for a stopped or fading engine, no takeoff is stopped and no
+-- landing begun for one. Switched off in flight it also forgets what it believed until now, and flies on.
+function FR.engForget()
+  if FR.drill then FR.drill.over = true end; FR.fd = nil
+  for _, o in ipairs(FR.prOut or {}) do o.dead, o.bad, o.good = nil, nil, nil end
+  if FR.deadN == 0 and not FR.em then return end
+  for _, e in ipairs(ENG) do e.lv = nil end
+  FR.dead, FR.deadN, FR.eng, FR.prSaw, FR.prNo, FR.lgNo = {}, 0, {}, nil, nil, nil; thrApply(CFG.thrScale); FR.capStart()
+  if FR.em then FR.em, FR.emT, FR.emB, FR.emOk, M.fpaS, I.gam.i = nil, nil, 0, 0, S.fpa, 0 end
+end
+function FR.setEng(on)
+  FR.set.noEng = not on or nil; saveT("/apset.txt", FR.set); if not on then FR.engForget() end
+  return on and "ENGINE CHECK ON" or "ENGINE CHECK OFF: A STOPPED ENGINE IS NOT NOTICED"
+end
 function FR.engTick()
   if FR.drill and (S.clk > FR.drill.till or M.phase == "PARKED") then FR.drill.over = true end
   if M.phase == "PARKED" then
@@ -6570,6 +6612,7 @@ function FR.engTick()
     FR.eng, FR.em, FR.emLift, FR.capOn, FR.thrCap, FR.capQ, FR.arm, FR.bkO, FR.bA, FR.wideD = {}, nil, nil, nil, nil, nil, nil, nil, nil, nil
     return
   end
+  if FR.set.noEng then return end
   for i, e in ipairs(ENG) do
     local E = FR.eng[i] or { t = 0, bad = 0, good = 0 }; FR.eng[i] = E
     local lv = thrOut[i] or 0
@@ -6624,6 +6667,7 @@ function FR.propRead()      -- asks all of them (many: twelve at a time)
   end
 end
 function FR.propSense()      -- every tick: is each of them doing what its control asks for?
+  if FR.set.noEng then return end
   local clk, dt, fresh = S.clk, clamp(S.dt or 0.05, 0.01, 0.5), 0
   for _, o in ipairs(FR.prOut) do if clk - (o.tT or -99) < 0.6 then fresh = fresh + 1 end end
   local known, change = 0, false
@@ -6714,7 +6758,8 @@ function FR.propWatch()
     if S.clk - W.t > 0.5 and S.clk > (W.hole or -1) then W.i = (W.i or 0) + T * dt; W.d = (W.d or 0) + ((V - (W.v or V)) + 0.25 * V * dt) * m end; W.v = V
     if not W.said and (W.i or 0) > 0.28 * CFG.V2 * m and thrCmd > 0.6 then W.said = true; local q = W.d / W.i
       -- several controls and about one of them missing: more likely a propeller that stands still than a wrong profile, and with that one side pulls the plane round
-      if #ENG > 1 and q < min(1 - 0.75 / #ENG, 0.72) and not FR.prSen and FR.canStop() then
+      if #ENG > 1 and q < min(1 - 0.75 / #ENG, 0.72) and FR.set.noEng then      -- (nobody checks: this may be a propeller that stands still, so nothing is learned from it)
+      elseif #ENG > 1 and q < min(1 - 0.75 / #ENG, 0.72) and not FR.prSen and FR.canStop() then
         M.phase = "ROLLOUT"; M.tdT = now() - 2; M.td = nil; M.auto = false; setThrust(0); msg(("RTO: ONLY %d%% OF THE THRUST"):format(round(q * 100)))
       elseif q < 0.7 or q > 1.45 or abs(CFG.thrScale - 1) > 0.15 and abs(q * CFG.thrScale - 1) < 0.12 then q = clamp(q, 0.2, 5); if abs(q * CFG.thrScale - 1) < 0.12 then q = 1 / CFG.thrScale end      -- (the profile was right after all: what an earlier takeoff had weighed was wrong)
         thrApply(CFG.thrScale * q); saveT("/thrust.txt", { scale = CFG.thrScale, known = true, prop = true }); FR.prC = nil; W.f0, W.E = 0, nil; msg(("PROPELLERS WEIGHED: THRUST x%.2f"):format(CFG.thrScale)) end end
@@ -6722,7 +6767,7 @@ function FR.propWatch()
   if S.clk - W.t < (gnd and 1 or 2) then return elseif S.clk - W.t < (gnd and 1.6 or 3.5) then W.f0 = W.f0 + (clamp(W.f, -0.3, 0.3) - W.f0) * min(1, dt / 0.4); return end
   local x = W.f - W.f0; if FR.deadN == 0 then W.hi = max(W.hi or 0, x); if #ENG > 1 then W.hs = max(W.hs or 0, x / max(small / max(T, 1), 0.05)) end end
   W.b = (W.b or 0) + (S.beta - (W.b or 0)) * min(1, dt)
-  if FR.prSen then if FR.deadN == 0 and abs(x) < 0.25 then W.f0 = clamp(W.f0 + x * min(1, dt / 6), -0.4, 0.4) end; W.n, W.g, W.k = 0, 0, 0; return end      -- (all of them can be read: FR.propSense knows better)
+  if FR.prSen or FR.set.noEng then if FR.deadN == 0 and abs(x) < 0.25 then W.f0 = clamp(W.f0 + x * min(1, dt / 6), -0.4, 0.4) end; W.n, W.g, W.k = 0, 0, 0; return end      -- (all of them can be read: FR.propSense knows better)
   if FR.deadN == 0 then
     if abs(x) < 0.25 then W.f0 = clamp(W.f0 + x * min(1, dt / 6), -0.4, 0.4) end
     W.n = (x > 0.55 and W.f > 0.6) and W.n + dt or 0
@@ -7148,6 +7193,7 @@ local function cmd(line)
   elseif c == "drill" then      -- drill ENGINE [SECONDS]
     local i = tonumber(a[2])
     if a[2] == "off" then if FR.drill then FR.drill.over = true end
+    elseif FR.set.noEng then msg("NO DRILL: THE ENGINE CHECK IS OFF")
     elseif FR.prop then msg("NO DRILL: PROPELLERS ARE NOT STOPPED IN FLIGHT")      -- (they show no thrust: it could not be told from a real failure)
     elseif not i or not ENG[i] or #ENG < 2 then msg("DRILL: ENGINE 1-" .. #ENG)
     elseif M.phase ~= "AIR" or S.ra - FR.hillOver() < 60 then msg("DRILL: ONLY 60 M ABOVE THE HIGHEST GROUND")
@@ -7324,9 +7370,12 @@ local function cmd(line)
   elseif c == "radar" then
     if M.phase ~= "PARKED" then msg("RADAR SEARCH: ONLY PARKED") else msg("LOOKING FOR RADARS"); FR.radarWant = true end
   elseif c == "ground" and a[2] == "clear" then FR.map, FR.mapN, FR.mapDirty = {}, 0, true; FR.mapSave(); msg("GROUND HEIGHTS FORGOTTEN")
+  elseif c == "engcheck" then      -- engcheck on | off
+    if a[2] ~= "on" and a[2] ~= "off" then msg("ENGINE CHECK: " .. (FR.set.noEng and "OFF" or "ON")) else msg(FR.setEng(a[2] == "on")) end
   elseif c == "limits" then msg(FR.setExt(a[2] == "ext" or a[2] == "extended"))
   elseif c == "bank" then
-    if n2 then CFG.maxBank = clamp(round(n2), min(15, FR.nrm.bank), FR.set.ext and FR.ext.bank or 30);      -- (12 degrees: the turns get so wide that it misses the final)
+    if n2 then CFG.maxBank = clamp(round(n2), min(15, FR.nrm.bank), FR.bankTop());      -- (12 degrees: the turns get so wide that it misses the final)
+      if CFG.profile then CFG.maxBank0 = max(FR.nrm.bank, CFG.maxBank) end      -- (30 came back as 22 at the next fit, and as 30 after a restart)
       FR.set.maxBank = CFG.maxBank; saveT("/apset.txt", FR.set)
     elseif a[2] == "auto" then FR.set.maxBank = nil; CFG.maxBank = FR.nrm.bank; saveT("/apset.txt", FR.set); if CFG.profile then CFG.maxBank0 = FR.nrm.bank; FR.fit() end end
     msg("BANK LIMIT " .. CFG.maxBank)
@@ -7633,8 +7682,7 @@ local function uiLoop()
         for _, fl in ipairs(ev[2].getFiles()) do
           local txt = fl.readAll(); fl.close()
           if (txt or ""):sub(1, 5) == "PPH1 " then      -- the terrain map, dragged onto the screen
-            FR.del("/heights.dat"); local free = fs.getFreeSpace("/"); local f = free - #txt > 15000 and fs.open("/heights.dat", "wb")
-            if f then f.write(txt); f.close(); FR.hmLoad(); FR.hmC = nil; msg("TERRAIN MAP LOADED: " .. (FR.hm[1] and FR.hm[1].name or "?"):sub(1, 20)) else msg("NO ROOM ON THE DISK FOR THE TERRAIN MAP") end
+            FR.hmFile(txt)
             return end
           local n, e = airImport(fl.getName and fl.getName() or "CUSTOM", txt)
           msg(n and airUse(n) or tostring(e))
@@ -7656,6 +7704,18 @@ end
 -- ---------------------------------------------------------- main loop ---
 -- The computer was switched off or restarted in the air: go on with the trip it was flying. (Owner switched it off by
 -- accident on 2026-12-21.) What it was doing is written down on every change and every 20 s, and forgotten when parked.
+-- A new terrain map. First look whether it fits: the old one was deleted before, and when the new one had no room the plane had none at all. Old flight logs make room for it.
+function FR.hmFile(txt)
+  local p = "/heights.dat"; local function room() return (fs.getFreeSpace and tonumber(fs.getFreeSpace("/")) or 1e9) + (fs.exists(p) and fs.getSize(p) or 0) - #txt > 15000 end
+  if not room() then pcall(fs.delete, "/log.old") end
+  if not room() then msg("NO ROOM ON THE DISK FOR THE TERRAIN MAP"); return end
+  local o = #FR.hm > 0 and fs.open(p, "rb"); local was = o and o.readAll(); if o then o.close() end
+  FR.del(p); local f = fs.open(p, "wb"); if f then f.write(txt); f.close(); FR.hmLoad(); FR.hmC = nil end
+  if f and #FR.hm == 0 then      -- (damaged: the one before stays)
+    FR.del(p); if was then f = fs.open(p, "wb"); f.write(was); f.close(); FR.hmLoad() end
+    msg("TERRAIN MAP DAMAGED: " .. (was and "KEEPING THE OLD ONE" or "MAKE IT AGAIN")); return end
+  msg(f and "TERRAIN MAP LOADED: " .. (FR.hm[1] and FR.hm[1].name or "?"):sub(1, 20) or "NO ROOM ON THE DISK FOR THE TERRAIN MAP")
+end
 function FR.stor() return LOST.full and "save" or FR.lw and FR.lw.low and "log" or nil end      -- storage full: "save" = settings cannot be saved, "log" = no room for flight logs
 function FR.resumeTick()
   local t = now()
@@ -7700,7 +7760,7 @@ function FR.resumeTick()
   FR.rsKey = key; FR.rsT = t
   saveT("/resume.txt", { t = t, on = on, kind = cur and cur.kind or "wp", pi = cur and cur.pi, dest = PLAN.dest, circ = h, seek = FR.hmHeld and true or nil, short = FR.short and FR.short == AIRPORTS[PLAN.dest] or nil, fld = fld, ar = FR.arM })
 end
-function FR.del(p) for _, x in ipairs({ "", ".tmp", ".bak" }) do pcall(function() if fs.exists(p .. x) then fs.delete(p .. x) end end) end end      -- (an older copy must not come back)
+function FR.del(p) if LOST.full then LOST.full[p] = nil; if next(LOST.full) == nil then LOST.full = nil end end; for _, x in ipairs({ "", ".tmp", ".bak" }) do pcall(function() if fs.exists(p .. x) then fs.delete(p .. x) end end) end end      -- (an older copy must not come back)
 -- The computer was switched on while the plane rolls fast: stop it like after a landing, straight along the runway. It used to count as
 -- parked: no steering, no elevator, and a plane still fast enough left the ground again with the engines off (simulated: crash).
 function FR.rollStart(r)
@@ -7860,6 +7920,7 @@ end
 -- The supply all engines share gets weaker and weaker (each second): what they show for their setting falls steadily, faster than any gust and for longer than a step or a dip. Then
 -- the runway that is reached soonest, and if none is reached in time, the field ahead while there is still thrust for a landing. A lasting drop alone is no reason: it flies on with that
 function FR.fadeTick()
+  if FR.set.noEng then FR.fd = nil; return end
   if M.phase ~= "AIR" and M.phase ~= "TAKEOFF" or FR.deadN > 0 or FR.prop then if M.phase == "PARKED" or FR.deadN > 0 then FR.fd = nil end; return end
   if M.phase == "TAKEOFF" then FR.fdL = nil end; local k, w = 0, 0; for i, e in ipairs(ENG) do local lv = thrOut[i] or 0; if not e.getDisplayedThrustKN or lv < 4 then return end
     local ok, v = pcall(e.getDisplayedThrustKN); if not ok or type(v) ~= "number" then return end; k, w = k + abs(v), w + lv / 15 end

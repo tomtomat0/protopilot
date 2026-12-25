@@ -617,17 +617,18 @@ function MC.perfLim(k)      -- what this aircraft can fly, not what the first on
   local FR = A.FR; if MC.PF[k] then return FR.spdLo(), round(CFG.Vmo or 130) end
   local q = FR.TOS[k]; if q then return round(FR.nrm[k] * q[2]), round(FR.nrm[k] * q[3]) end
   q = FR.ANG[k]; if q then return q[2], q[3] end
-  if k == "maxBank" then return min(15, FR.nrm.bank), FR.set.ext and FR.ext.bank or 30 elseif k == "crzAlt" then return CLO(), max(CHI(), CLO()) end
+  if k == "maxBank" then return min(15, FR.nrm.bank), FR.bankTop() elseif k == "crzAlt" then return CLO(), max(CHI(), CLO()) end
   local lo, hi = FR.vapLim(); local n = round(FR.nrm.Vapp - (FR.lfSub or 0)); return n + lo, n + hi
 end
 function MC.perfSet(k, s)      -- the same settings as in Easy mode; CLR = automatic
   if s == "" then return nil end
   local FR = A.FR; local v = tonumber(s); if s ~= "CLR" and not v then return "FORMAT ERROR" end
+  if v and FR.first and (MC.PF[k] or k == "Vapp") then return "FIRST FLIGHT: AUTOMATIC" end      -- (how fast it must be is not known yet: 77 was taken for one that flies at 16)
   if v then local lo, hi = MC.perfLim(k); if v < lo or v > hi then return fmt("OUT OF RANGE: %g-%g", lo, hi) end end
   if k == "maxBank" then F.cmd("bank " .. (v or "auto"))
   elseif k == "crzAlt" then if not v then return "NOT ALLOWED" end; CFG.crzAlt = v; A.savePerf()
-  elseif k == "Vapp" then local d = v and v - round(FR.nrm.Vapp - (FR.lfSub or 0)); if d == 0 then d = nil end; local m = FR.setFly("dVapp", d); if FR.set.dVapp ~= d then return tostring(m):sub(1, 24) end
-  else local w = MC.PF[k] or k; if v and FR.TOS[k] then v = round(v) end; local m = tostring(FR.setFly(w, v)); if m:find("^ONLY BEFORE") or m:find("^FIRST FLIGHT") then return m:sub(1, 24) end end
+  elseif k == "Vapp" then local d = v and v - round(FR.nrm.Vapp - (FR.lfSub or 0)); if d == 0 then d = nil end; local m = FR.setFly("dVapp", d); if FR.set.dVapp ~= d then return FR.late() and "TOO LATE: ON FINAL" or tostring(m):sub(1, 24) end
+  else local w = MC.PF[k] or k; if v and FR.TOS[k] then v = round(v) end; local m = tostring(FR.setFly(w, v)); if m:find("^ONLY BEFORE") then return "ONLY BEFORE THE TAKEOFF" elseif m:find("^FIRST FLIGHT") then return "FIRST FLIGHT: AUTOMATIC" end end
   return true
 end
 function P.PERF()
@@ -1178,7 +1179,7 @@ local function hereApt()          -- airport we are parked at (if any)
   local l = aptList()
   if S.onGround and l[1] and l[1].d < 3000 then return l[1].apt end
 end
-function MC.keepCfg() pcall(function() local f = fs.open("/mcdu_cfg.txt", "w"); f.write(textutils.serialize({ easy = EASY, icon = EZ.icon })); f.close() end) end
+function MC.keepCfg() local p = "/mcdu_cfg.txt"; if not pcall(function() local f = fs.open(p .. ".tmp", "w"); f.write(textutils.serialize({ easy = EASY, icon = EZ.icon })); f.close(); if fs.exists(p) then fs.delete(p) end; fs.move(p .. ".tmp", p) end) then pcall(fs.delete, p .. ".tmp") end end      -- (a full disk: the old one stays)
 function EZ.go(p) EZ.bk = EZ.scr or nil; EZ.scr = p end      -- opens a page that several others lead to; its BACK goes back there
 local function rwyNm(id) return id and (id:match("/(.*)$") or id) or "" end
 local function autoCrz(d, r) return A.FR.autoCrz(d, r) end
@@ -2481,6 +2482,10 @@ local function scrAuto(t)
     local v = clamp((floor((fl or A.flap()) / 3 + 0.5) + d) * 3, 0, 15); F.cmd("flap " .. v .. " ez"); return "FLAPS " .. v .. " OF 15. AUTOMATIC AGAIN FOR THE LANDING" end end
   if CFG.surfaces.flap then tx(t, 2, 6, "Flaps", colors.lightGray, colors.black); btn(t, 10, 6, 25, 6, "LANDING FLAPS \16", colors.blue, colors.white, function() EZ.scr = "flaps" end)
   else EZ.setRow(t, 6, "Flaps", fl or A.flap(), fl ~= nil, flap(-1), flap(1), function() F.cmd("flap"); return "FLAPS: AUTO" end) end
+  local off = set.noEng      -- (the watch over the engines: with it off a stopped engine is not noticed)
+  tx(t, 2, 7, "Engines", colors.lightGray, colors.black)
+  btn(t, 10, 7, 25, 7, ezArmed("eng") and "TAP AGAIN: OFF" or off and "CHECK OFF" or "CHECK ON", ezArmed("eng") and colors.orange or off and colors.gray or colors.green, colors.white, function()
+    if not off and not ezArm("eng") then return "A STOPPED ENGINE IS THEN NOT NOTICED. TAP AGAIN" end; return FR.setEng(off) end); EZ.hits[#EZ.hits][6] = "ENGINE CHECK"
   if S.onGround then
     tx(t, 2, 8, "CONTROLS CHECK: a short", colors.lightGray, colors.black); tx(t, 2, 9, "roll ahead that tests", colors.lightGray); tx(t, 2, 10, "every flight control.", colors.lightGray)
   else
@@ -2492,7 +2497,7 @@ local function scrAuto(t)
     b[#b + 1] = { "LEVEL OFF", colors.orange, colors.black, function() F.cmd("level"); return tostring(M.msg) end }
     b[#b + 1] = { FR.tune and "TUNING..." or (ezArmed("tune") and "TAP AGAIN" or "TUNE"), ezArmed("tune") and colors.orange or colors.blue, nil,
       function() if not FR.tune and not ezArm("tune") then return "ROCKS THE PLANE FOR 30 S TO LEARN - TAP AGAIN" end; F.cmd("tune"); return tostring(M.msg) end }
-    if #(CFG.engines or { 1, 2 }) > 1 then b[#b + 1] = { "ENG. DRILL", colors.gray, nil, function() EZ.scr = "drill" end } end
+    if #(CFG.engines or { 1, 2 }) > 1 and not off then b[#b + 1] = { "ENG. DRILL", colors.gray, nil, function() EZ.scr = "drill" end } end
   elseif M.phase == "PARKED" then
     b[#b + 1] = { ezArmed("chk") and "TAP AGAIN" or "CONTROLS CHECK", ezArmed("chk") and colors.orange or colors.blue, nil,
       function() if not ezArm("chk") then return "ROLLS 600 m STRAIGHT AHEAD - ALL FREE? TAP AGAIN" end; F.cmd("ctlchk"); return tostring(M.msg) end }
@@ -3801,7 +3806,7 @@ function MC.key(k)
       local w = {}
       for x in sp:sub(2):gmatch("%S+") do w[#w + 1] = x end
       if w[1] then w[1] = w[1]:lower() end
-      if w[2] and not w[2]:find("/") and not tonumber(w[2]) and (({ ap = 1, athr = 1, spd = 1, rwy = 1, wp = 1, air = 1, land = 1, ground = 1, drill = 1, sound = 1, fastcrz = 1, terrain = 1, flap = 1 })[w[1]]
+      if w[2] and not w[2]:find("/") and not tonumber(w[2]) and (({ ap = 1, athr = 1, spd = 1, rwy = 1, wp = 1, air = 1, land = 1, ground = 1, drill = 1, engcheck = 1, sound = 1, fastcrz = 1, terrain = 1, flap = 1 })[w[1]]
         or (w[1] == "hold" and not WPDB[w[2]] and ({ EXIT = 1, HERE = 1, CANCEL = 1, RESUME = 1, OFF = 1 })[w[2]:upper()])) then w[2] = w[2]:lower() end
       local c = table.concat(w, " "); sp = ""
       local ok, e = pcall(F.cmd, c); if not ok then flash(tostring(e):sub(1, 24)) end

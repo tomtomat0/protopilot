@@ -160,7 +160,8 @@ def up(r, k): return next((q[0] for q in next(a for a in r["ps"] if a["id"] == s
 def both(r): return all(a["moved"] > 10 for a in r["air"])
 # what has to be true with the radio on, besides: no hit, no crash, no error
 EXPECT = {
- "land20": lambda r: landed(r, 2) and landed(r, 2) - landed(r, 1) > 60, "tofinal": lambda r: up(r, 1) and landed(r, 2) and up(r, 1) > landed(r, 2) + 5, "tosame": lambda r: up(r, 1) and landed(r, 2) and up(r, 1) > landed(r, 2) + 5,
+ "land20": lambda r: landed(r, 2) and landed(r, 2) - landed(r, 1) > 60, "tofinal": lambda r: up(r, 1) and landed(r, 2) and up(r, 1) > landed(r, 2) + 5, "tosame": lambda r: up(r, 1) and landed(r, 2) and (up(r, 1) > landed(r, 2) + 5 or landed(r, 2) > up(r, 1) + 60),      # (it stands on that runway already: the one that arrives circles until it is gone)
+    
  "tobehind": lambda r: up(r, 1) and up(r, 2) and up(r, 2) - up(r, 1) > 12, "blocked": lambda r: landed(r, 2) and landed(r, 2) > 420 and queue(r) > 30, "far": lambda r: landed(r, 2) and landed(r, 2) < 215,
  "just": lambda r: landed(r, 2) and landed(r, 2) > 420,
  "beside": lambda r: landed(r, 2) and landed(r, 2) < 215, "wing": lambda r: landed(r, 2) and landed(r, 2) > 420, "enters": lambda r: r["air"][1]["ga"] >= 1 and not landed(r, 2), "lostland": lambda r: not landed(r, 2) and queue(r) > 300,

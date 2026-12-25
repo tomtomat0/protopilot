@@ -208,7 +208,9 @@ local function find()
     mon = ok2 and q or nil
   end
 end
-local function save() pcall(function() local f = fs.open("/hud.txt", "w"); f.write(textutils.serialize(set)); f.close() end) end
+local function save()      -- (written beside it first: on a full disk the old settings stay)
+  local p = "/hud.txt"; if not pcall(function() local f = fs.open(p .. ".tmp", "w"); f.write(textutils.serialize(set)); f.close(); if fs.exists(p) then fs.delete(p) end; fs.move(p .. ".tmp", p) end) then pcall(fs.delete, p .. ".tmp") end
+end
 function m.monitors()      -- those it can have: not the touch display
   local T, L = {}, {}; for _, r in ipairs(FR.mons or {}) do if r.touch then T[r.nm] = true end end
   local ok, N = pcall(peripheral.getNames); for _, n in ipairs(ok and N or {}) do if peripheral.getType(n) == "monitor" and not T[n] then L[#L + 1] = n end end; table.sort(L); return L
