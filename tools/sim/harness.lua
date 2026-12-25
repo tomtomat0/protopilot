@@ -877,7 +877,7 @@ if SPEC then
   local function ev(...) if #Qe < 256 then Qe[#Qe + 1] = table.pack(...) end end      -- the game keeps no more than 256
   local function screen(w, h, col) local o = { t = {}, x = 1, y = 1 }
     for y = 1, h do o.t[y] = (" "):rep(w) end
-    o.M = { blit = function(t, f, b) assert(#t == #f and #t == #b); if o.y >= 1 and o.y <= h and o.x >= 1 then o.t[o.y] = (o.t[o.y]:sub(1, o.x - 1) .. t .. o.t[o.y]:sub(o.x + #t)):sub(1, w) end; o.x = o.x + #t end,
+    o.M = { blit = function(t, f, b) assert(#t == #f and #t == #b); if o.y >= 1 and o.y <= h and o.x >= 1 then o.t[o.y] = (o.t[o.y]:sub(1, o.x - 1) .. t .. o.t[o.y]:sub(o.x + #t)):sub(1, w); if o.c then o.c[o.y] = o.c[o.y] or {}; for i = 1, #t do o.c[o.y][o.x + i - 1] = f:sub(i, i) .. ":" .. b:sub(i, i) end end end; o.x = o.x + #t end,
       setCursorPos = function(x, y) o.x, o.y = x, y end, getCursorPos = function() return o.x, o.y end, getSize = function() return w, h end, clear = function() for y = 1, h do o.t[y] = (" "):rep(w) end end, isColour = function() return col end, isColor = function() return col end,
       setBackgroundColor = noop, setTextColor = noop, setCursorBlink = noop, setTextScale = noop, getTextScale = function() return 1 end, write = noop }
     return o end
@@ -903,8 +903,10 @@ if SPEC then
   os.startTimer = function(t) id = id + 1; tm[id] = SIM.t + t; return id end; os.cancelTimer = function(i) tm[i] = nil end
   os.pullEventRaw = function(f) return cy(f) end; os.reboot = function() SIM.rebooted = true end
   local z, page0, since, last, tries, back = SPEC.size, nil, 0, 0, 0, false
+  local pics = 0; if E("SETUPSHOT") then face.c = {} end      -- SETUPSHOT=dir: every page as it was tapped, with its colours (tools/book/cells.py)
+  local function pic(k) pics = pics + 1; local o = assert(io0.open(("%s/shot_s%02d_%s"):format(E("SETUPSHOT"), pics, k), "w")); for y, l in ipairs(face.t) do local L = {}; for x = 1, #l do L[x] = l:byte(x) .. ":" .. (face.c[y] and face.c[y][x] or "0:f") end; o:write(table.concat(L, " "), "\n") end; o:close() end
   local function press(k)
-    taps = taps + 1; last = SIM.t; local s = "[" .. (k == "enter" and "Enter" or k:upper()) .. "]"
+    if face.c then pic(k) end; taps = taps + 1; last = SIM.t; local s = "[" .. (k == "enter" and "Enter" or k:upper()) .. "]"
     for y, l in ipairs(face.t) do local x = l:find(s, 1, true); if x then
       if E("GREY") then if k == "enter" then ev("key", keys.enter, false) else ev("key", 0, false); ev("char", k) end
       elseif mon then ev("monitor_touch", "top", x + 1, y) else ev("mouse_click", 1, x + 1, y); ev("mouse_up", 1, x + 1, y) end

@@ -18,10 +18,12 @@ An autopilot for your own aircraft in Minecraft with Create Aeronautics. For pla
 | **On the aircraft** | A computer, best an advanced (golden) one. A plane also needs a peripheral router and a redstone router. |
 | **PC** | Windows or Linux, with a browser such as Edge, Chrome or Firefox. The zip, also for Mac, needs Python 3.9 or newer. |
 
+**New here? Follow the [step-by-step tutorial with pictures](TUTORIAL.md)**: from the download to the first flight, also on a server.
+
 ## Start
 | | |
 |---|---|
-| **Windows** | Download `Protopilot.exe` and double-click it. Windows may warn about an unknown program: *More info*, then *Run anyway*. |
+| **Windows** | Download `Protopilot.exe` from the [latest release](../../releases/latest) and double-click it. Windows may warn about an unknown program: *More info*, then *Run anyway*. |
 | **Linux** | Unpack `Protopilot-linux.tar.gz` and double-click `Protopilot-linux`. |
 | **Mac, or with your own Python** | Unpack the zip and follow the `README.md` inside. |
 
