@@ -18,17 +18,10 @@ G = 11.0
 
 
 def kind(name):
-    """(L, Kp, Kd) of a block, or None if it has nothing to do with the air."""
-    n = name.split(":")[-1]
-    if n.endswith("symmetric_sail"):
-        return 0.0, 1.75, KD0
-    if n == "copycat_wing_8":
-        return 0.7125, KP0, KD0
-    if n == "copycat_wing_12":
-        return 0.95, KP0, KD0
-    if n in ("wing", "tempered_wing") or n.startswith("copycat_wing") or n.endswith("_sail") or n == "white_sail" or n == "sail_frame":
-        return L0, KP0, KD0
-    return None
+    """(L, Kp, Kd) of a block, or None if it has nothing to do with the air. (The numbers of all mods stand in analyze_lift.py.)"""
+    from .analyze_lift import lift_kind
+    k = lift_kind(name, {"facing": "up", "axis": "y"})
+    return k and k[:3]
 
 
 def forces(E, vf, vr, vu, q=0.0, p=0.0, w=0.0):

@@ -26,6 +26,8 @@ WORD = {"OK": "landed", "CRASH": "crashed", "NO TAKEOFF": "did not take off", "R
 # ------------------------------------------------------------------------------------------------ files for the plane's computer
 def lift_seen(m):
     """The lift number as the autopilot counts it (it takes a little less gain with the angle than most aircraft have)."""
+    if m.get("ab"):
+        return tm.seen(m)[2]
     P, s = m["P"], math.sin(math.radians(4))
     return P["K0"] * (0.475 + P.get("liftS", 0.75) * s) / (0.475 + 0.75 * s)
 
@@ -50,10 +52,14 @@ def start_files(m, fly=None, extra=None, final=False):
         a["qDamp"] = r(P["qDamp"])
     if P["ailEff"] > 1e-4:
         a["ailEff"], a["pDamp"] = r(P["ailEff"]), r(P["pDamp"])
+    if m.get("ab") and not m.get("liftOpen"):      # other wing blocks than ordinary ones: how much of the lift is there without an angle
+        a["liftA"], a["liftB"] = (r(v, 4) for v in tm.seen(m)[:2])
     a["check"] = True      # startup.lua then lets the setup look at the nose and every flap once, before the first flight
     a.update(extra or {})
     f = {"/aircraft.txt": ts.lua(a) + "\n", "/frame.txt": "{ k = %d }\n" % m["fwd"],
          "/fms_learn.txt": ts.lua({"NP": {i: r(min(max(lift_seen(m), 3), 20000)) for i in range(8, 21)}}) + "\n"}
+    if m.get("liftOpen"):      # blocks whose lift nobody knows: the first flight finds the flying speed and measures it, no number from here may mislead it
+        f["/fms_learn.txt"] = "{}\n"      # (empty and not left out: what an earlier aircraft on this computer learned must go)
     if m["engines"] and not tm.propellers(m):      # (how hard propellers push stands in the profile)
         f["/thrust.txt"] = "{ scale = %.4g }\n" % (sum(e["T"] for e in m["engines"]) / len(m["engines"]) / 14580)
     if fly:
@@ -350,6 +356,11 @@ def tune(analysis, progress=None, stop=None, flights=True, workers=4, wish=None,
     note("checks: " + ", ".join("%s %.4g" % (a, b) for a, b in k.items() if isinstance(b, (int, float))))
     for s in m.get("notes") or []:
         note(s)
+    if m.get("liftOpen"):
+        for f in F:
+            if f["level"] == "error" and ("wings" in f["text"] or not f["text"].startswith("It has no ")):      # (all speeds hang on the lift)
+                f["level"], f["text"] = "warn", "Without the blocks whose lift is not known: " + f["text"]
+        return no_flights(m, k, F, "the lift of some wing blocks is not known", log)
     if not flights or os.environ.get("PPIMPORT_NO_FLIGHTS"):
         return no_flights(m, k, F, "you asked for it", log)
     try:

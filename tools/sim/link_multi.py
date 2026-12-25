@@ -103,6 +103,7 @@ def ten(n=7, seed=5):
         L.append(dict(AIR=f"{x:.0f} {z:.0f} 150 {(math.degrees(b) + 180 + r.uniform(-20, 20)) % 360:.0f} 95", DEST="HOME/36" if r.random() < 0.7 else "HOME/18", CRZ=150, RWYS=W, VACATE=25, MINT=1500))
     for i in range(3): L.append(dict(GND=f"{300 + i * 100} -300 0", DEST=("FAR/36", "EAST/09", "WEST/27")[i], CRZ=150, RWYS=W, CMDS=f"{40 + 60 * i}:auto", MINT=1500))
     return L, 3600
+OLD = {"PPDIR": os.environ["OLDPP"]} if os.environ.get("OLDPP") else {}
 CASES = {
  # two courses that cross at the same height, both in the middle at the same time
  "cross": lambda: ([dict(AIR="0 0 150 0 95", DEST="FAR/36", CRZ=150, RWYS=W), dict(AIR="-20000 -20000 150 90 95", DEST="EAST/09", CRZ=150, RWYS=W)], 330),
@@ -131,6 +132,13 @@ CASES = {
  "three": lambda: ([dict(AIR="0 0 150 0 95", DEST="FAR/36", CRZ=150, RWYS=W), dict(AIR="-20000 -20000 150 90 95", DEST="EAST/09", CRZ=150, RWYS=W), dict(AIR="11250 -8750 150 315 95", HDGM=1, CRZ=150, RWYS=W, CMDS="8:ap hdg 315;8.2:ap alt 150")], 260),
  "high": lambda: ([dict(AIR="0 0 200 0 95", DEST="FAR/36", CRZ=200, RWYS=W), dict(AIR="-20000 -20000 200 90 95", DEST="EAST/09", CRZ=200, RWYS=W)], 260),
  "noroom": lambda: ([dict(AIR="0 0 215 0 95", DEST="FAR/36", CRZ=215, RWYS=W, LAND="land hills", CMDS="8:vnav"), dict(AIR="-20000 -20000 215 90 95", DEST="EAST/09", CRZ=215, RWYS=W, LAND="land hills", CMDS="8:vnav")], 260),
+ # one climbs, one descends (like TCAS). floor: the lower one may not go below the terrain line, the other one does it all; mixed*: one of them has the version before this rule (OLDPP = its folder);
+ # through: one climbs through the height of the other; under: 12 m between the planned heights, the higher number is the lower one
+ "floor": lambda: ([dict(AIR="0 0 150 0 95", DEST="FAR/36", CRZ=150, RWYS=W, CMDS="6:terrain 98"), dict(AIR="-20000 -20000 150 90 95", DEST="EAST/09", CRZ=150, RWYS=W, CMDS="6:terrain 98")], 260),
+ "mixed1": lambda: ([dict(AIR="0 0 150 0 95", DEST="FAR/36", CRZ=150, RWYS=W, **OLD), dict(AIR="-20000 -20000 150 90 95", DEST="EAST/09", CRZ=150, RWYS=W)], 260),
+ "mixed2": lambda: ([dict(AIR="0 0 150 0 95", DEST="FAR/36", CRZ=150, RWYS=W), dict(AIR="-20000 -20000 150 90 95", DEST="EAST/09", CRZ=150, RWYS=W, **OLD)], 260),
+ "through": lambda: ([dict(AIR="0 -540 100 0 95", DEST="FAR/36", CRZ=100, RWYS=W, CMDS="140:ap alt 200"), dict(AIR="-20000 -20000 150 90 95", DEST="EAST/09", CRZ=150, RWYS=W)], 300),
+ "under": lambda: ([dict(AIR="0 0 162 0 95", DEST="FAR/36", CRZ=162, RWYS=W), dict(AIR="-20000 -20000 150 90 95", DEST="EAST/09", CRZ=150, RWYS=W)], 260),
  # overtaking on the same way: 95 behind 75
  "overtake": lambda: ([dict(AIR="0 0 150 0 95", DEST="FAR/36", CRZ=150, RWYS=W), dict(AIR="0 -1500 150 0 78", DEST="FAR/36", CRZ=150, RWYS=W, CMDS="8:spd 84")], 260),
  # false alarms: a flight along the runway while others are parked clear of it; courses that cross with 60 m between the heights; passing 1.2 km beside
@@ -149,6 +157,7 @@ def moved(r): return sum(a["moved"] for a in r["air"])
 def queue(r): return sum(a["queue"] for a in r["air"])
 def closest(r): return min(max(q["h"] / 60, q["v"] / 25) if q["d"] < 1e8 else 9 for q in r["pairs"])
 def up(r, k): return next((q[0] for q in next(a for a in r["ps"] if a["id"] == str(k))["tr"] if not q[8]), None)
+def both(r): return all(a["moved"] > 10 for a in r["air"])
 # what has to be true with the radio on, besides: no hit, no crash, no error
 EXPECT = {
  "land20": lambda r: landed(r, 2) and landed(r, 2) - landed(r, 1) > 60, "tofinal": lambda r: up(r, 1) and landed(r, 2) and up(r, 1) > landed(r, 2) + 5, "tosame": lambda r: up(r, 1) and landed(r, 2) and up(r, 1) > landed(r, 2) + 5,
@@ -157,6 +166,7 @@ EXPECT = {
  "beside": lambda r: landed(r, 2) and landed(r, 2) < 215, "wing": lambda r: landed(r, 2) and landed(r, 2) > 420, "enters": lambda r: r["air"][1]["ga"] >= 1 and not landed(r, 2), "lostland": lambda r: not landed(r, 2) and queue(r) > 300,
  "toside": lambda r: up(r, 1) and up(r, 1) < 45, "apart": lambda r: moved(r) == 0, "past": lambda r: moved(r) == 0, "ten": lambda r: all(landed(r, k) for k in range(1, 11)),
  "facetake": lambda r: up(r, 1) and not up(r, 2), "facetake2": lambda r: up(r, 1) and up(r, 2) and up(r, 2) - up(r, 1) > 20, "facefinal": lambda r: landed(r, 1) and landed(r, 2),
+ "cross": both, "headon": both, "under": both, "mixed1": lambda r: moved(r) > 10, "mixed2": lambda r: moved(r) > 10, "floor": lambda r: min(a["low"] for a in r["air"]) > 140,
  "high": lambda r: moved(r) > 10, "noroom": lambda r: moved(r) > 10,
 }
 def main():

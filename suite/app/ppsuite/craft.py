@@ -332,7 +332,7 @@ def recognise(model, A, fix=None):
 
     # ---- wings and drag, without the blades
     air = A.get("aero") or {}
-    wings = {"A": round(air.get("liftA") or 0.0, 3), "B": round(air.get("liftB") or 0.0, 3), "area": sum(1 for _ in A.get("wings") or [])}
+    wings = {"A": round(air.get("liftA") or 0.0, 3), "B": round(air.get("liftB") or 0.0, 3), "area": sum(w["count"] for w in A.get("wings") or [] if w["facing"] in ("up", "down") and (w["lift"] or w["across"]))}
     blades = {tuple(c) for a in acts for c in a["cells"]} if acts else set()
     drag, at = [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0]
     for p, (n, pr) in body.all.items():

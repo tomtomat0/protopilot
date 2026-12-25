@@ -61,7 +61,8 @@ local function mine()      -- what the others are told, and what this aircraft c
   else
     p.w = abs(S.roll) > 4 and abs(S.roll) < 60 and round(deg((S.grav or 11) * math.tan(rad(S.roll)) / max(S.V, 20)) * 10) / 10 or nil      -- degrees a second it turns
     local d = toGo(); if d then Q.dtg = d; w = strip(PLAN.dest); p.dtg, p.eta = round(d), round(d / max(S.gs, 30)); pcall(function() p.eta = round(FR.timeTo(d)) end); p.cl = Q.cl; p.hs = Q.hold and Q.hs end
-    p.ap = movable() or nil
+    p.ap = movable() or nil; p.co = C.rules and 1 or nil      -- (co: knows the rule "one climbs, one descends")
+    local o, t = {}, now(); for k, b in pairs(Q.ra or {}) do if t - b.t < 4 and #o < 6 then o[#o + 1] = fmt("%s%d:%d;", b.below and "-" or "+", k, b.mid) end end; p.ra = o[1] and table.concat(o) or nil
     if Q.res then p.ty = Q.res.y or round(S.y) elseif M.phase == "APPROACH" or M.phase == "FLARE" then p.ty = w and round(w.y + (CFG.gearOffset or 0))
     elseif M.vert == "ALT" then p.ty = M.altSel elseif M.vert == "VNAV" then local h = NAV.hTgt or S.y; if h < S.y - 8 and w and not M.hold then h = min(h, A.APP(w.rw).fafAlt or h) end; p.ty = round(h) end
   end
@@ -78,6 +79,7 @@ local function heard(id, q, p, at)      -- a position arrived: only numbers that
   if num(p.rx) and num(p.rz) and num(p.rcrs, 720) then n.rx, n.rz, n.rcrs, n.rlen, n.re = p.rx, p.rz, p.rcrs, num(p.rlen, 1e5) or 1000, num(p.re, 5000) end
   n.sp, n.ln = min(num(p.sp, 500) or 20, 80), min(num(p.ln, 500) or 40, 160)
   n.gnd, n.on, n.ap, n.cl, n.ph, n.dest = p.gnd == true, p.on == true, p.ap == true, num(p.cl, 1e11), word(p.ph, 9), word(p.dest, 12)
+  n.co = p.co == 1; if type(p.ra) == "string" and #p.ra < 120 and R then local a, b = p.ra:match("([%+%-])" .. tostring(R.id) .. ":(%-?%d+);"); if a then n.ra = { above = a == "+", mid = num(tonumber(b), 5000) } end end      -- (what it says about this aircraft)
   local t = T[id] or { id = id }; if t.ign and (not n.gnd or (n.x - t.ign.x) ^ 2 + (n.z - t.ign.z) ^ 2 > 900) then t.ign = nil end      -- (told to ignore one that stands: until it moves)
   if not n.gnd or n.vx ^ 2 + n.vz ^ 2 > 9 then t.mv = now() end
   t.name, t.kind, t.p, t.t = q.name, q.kind, n, min(at / 1000, now()); T[id] = t
@@ -153,11 +155,29 @@ local function close(c, ty, v)      -- closer than v metres in height at any tim
   for t = c.t1, c.t2, DT do if abs(yAt(S.y, S.vs, ty, t) - yAt(p.y + p.vy * age, p.vy, p.ty, t)) < v then return true end end
 end
 local function room() local f = S.y - S.ra + 50; pcall(function() f = max(f, FR.terrFloor() or -1e9, FR.mapFloor() or -1e9, (FR.aptFloor()) or -1e9) end); return f, min(CFG.ceiling or 230, A.AIR and A.AIR.ceil or 1e9) - 12 end
+-- Two that can both move share the work, like TCAS: one stays above or climbs, the other below or descends, each half of the way. Who does what is settled once
+-- for a meeting and told by radio; if they do not agree, the lower number is right. Neither leaves what is safe for itself (terrain line, map, ceiling): what one
+-- of them cannot do, the other one does
+local function share(c, plan, fl, top)
+  local q, p, t = c.q, c.q.p, now(); Q.ra = Q.ra or {}; local b = Q.ra[q.id]; if b and t - b.t > 6 then b = nil end
+  local w = p.ra; if w and w.mid and (not b or q.id < R.id) then if not b or b.below ~= w.above or b.mid ~= w.mid then b = { below = w.above, mid = w.mid, t0 = b and b.t0 or t } end end
+  if not b then
+    local age = t - q.t; local tm = max(c.t1, min(c.t2, c.tc or c.t1)); local a, o = yAt(S.y, S.vs, plan, tm), yAt(p.y + p.vy * age, p.vy, p.ty, tm); local dy, dp = S.y - (p.y + p.vy * age), a - o
+    local below = R.id < q.id; if abs(dy) > 6 then below = dy < 0 elseif abs(dp) > 6 then below = dp < 0 end      -- whoever is higher stays higher; the same height: the higher number climbs
+    local mid = (a + o) / 2; if below then mid = max(mid, fl + SEP / 2) else mid = min(mid, top - SEP / 2) end
+    b = { below = below, mid = round(mid), t0 = t } end
+  b.t = t; Q.ra[q.id] = b
+  -- how far: half of the way; all of it when the other one stops earlier or does nothing
+  local lim = b.below and floor(b.mid - SEP / 2) or math.ceil(b.mid + SEP / 2); local oy = p.ty or p.y
+  if p.ra or t - b.t0 > 3 then if b.below then lim = min(lim, max(floor(oy - SEP), lim - SEP)) else lim = max(lim, min(math.ceil(oy + SEP), lim + SEP)) end end
+  local can = b.below and max(lim, math.ceil(fl)) or min(lim, floor(top))
+  c.sh = { below = b.below, lim = can, short = can ~= lim and (p.ra or t - b.t0 > 3) and (b.below and can > oy - NEARV + 4 or not b.below and can < oy + NEARV - 4) }      -- short: not even that is enough, only a turn helps
+end
 local function back(say_)      -- to the planned height and way again
   local r = Q.res; Q.res = nil; if not r or M.phase ~= "AIR" then return end
   if r.h and M.lat == "HDG" and M.hdgSel == r.h then act(r.old and "ap hdg " .. r.old or "lnav") end
   if r.y and M.vert == "ALT" and M.altSel == r.y then act(r.alt and "ap alt " .. r.alt or "ap vnav") end
-  if say_ then say("CLEAR OF TRAFFIC") end
+  if say_ and not r.quiet then say("CLEAR OF TRAFFIC") end
 end
 local function avoid()
   local r = Q.res
@@ -175,6 +195,7 @@ local function avoid()
     if c then
       -- the rule, the same on both sides: the lower number keeps its height, unless the other one cannot move
       local yields = not q.p.ap or k < id
+      if q.p.ap and q.p.co and can and (now() - q.t < 4 or q.p.ra or r and Q.ra and Q.ra[k]) then yields, c.co = true, true end      -- (both know the rule: both move, and keep to it when the radio stops meanwhile)
       if not yields and (r and r.q == k or c.t1 < 12 and close(c, plan, 20)) then yields, c.low = true, now() - q.t > 3 end      -- it should have moved and does not: it may not hear us. When it is silent: only downwards, because it goes up by itself
       K[#K + 1] = c; c.y = yields; if yields then L[#L + 1] = c end
       if c.t1 < 25 and close(c, r and r.y or plan, 25) and (not near or c.t1 < near.t1) then near = c end
@@ -186,11 +207,12 @@ local function avoid()
   if r and r.h then if not hit and now() - r.t > 6 then back(true) end; return end
   if not hit then if r and now() - r.t > 5 then back(true) end; return end
   -- a height that is free of all of them: the nearest one, not through the height of another on the way
-  local fl, top = room(); local best, cost
-  local cand = { r and r.y or nil }; for _, c in ipairs(L) do cand[#cand + 1] = round(c.hi + SEP); cand[#cand + 1] = round(c.lo - SEP) end
+  local fl, top = room(); local best, cost; for _, c in ipairs(L) do if c.co then share(c, plan, fl, top) end end
+  local cand = { r and r.y or nil }; for _, c in ipairs(L) do if c.sh then cand[#cand + 1] = c.sh.lim end cand[#cand + 1] = round(c.hi + SEP); cand[#cand + 1] = round(c.lo - SEP) end
   for i, y in ipairs(cand) do if y >= fl and y <= top then
     local k = abs(y - S.y) + (y < S.y and 5 or 0) - (r and y == r.y and 30 or 0); local ok = true
-    for _, c in ipairs(K) do if not c.y and c.t1 > 15 then k = k + (y > c.lo - SEP + 3 and y < c.hi + SEP - 3 and 40 or 0)      -- (it will give way to us)
+    for _, c in ipairs(K) do if c.sh then if c.sh.short or c.sh.below and y > c.sh.lim + 3 or not c.sh.below and y < c.sh.lim - 3 then ok = false end
+      elseif not c.y and c.t1 > 15 then k = k + (y > c.lo - SEP + 3 and y < c.hi + SEP - 3 and 40 or 0)      -- (it will give way to us)
       elseif y > c.lo - SEP + 3 and y < c.hi + SEP - 3 then ok = false elseif (S.y > c.hi and y < c.lo or S.y < c.lo and y > c.hi) and c.t1 < 20 then k = k + 80 end end
     if y > S.y + 5 and hit.low then ok = false end
     if ok and (not cost or k < cost) then best, cost = y, k end end end
@@ -198,15 +220,17 @@ local function avoid()
   if best then
     if r and r.y == best then return end
     Q.res = { y = best, t = now(), alt = r and r.alt or not r and M.vert == "ALT" and M.altSel or nil, plan = r and r.plan or plan, q = hit.q.id }
-    local up = best > S.y; act("ap alt " .. best); Q.res.y = M.altSel; say(fmt("TRAFFIC %s: %s TO %d", n, up and "CLIMBING" or "DESCENDING", best)); return
+    local up = best > S.y; local lev = abs(best - S.y) < 8 or up and best < plan - 5 or not up and best > plan + 5      -- (it only stops earlier than planned)
+    act("ap alt " .. best); Q.res.y = M.altSel; if abs(best - plan) < 6 then Q.res.quiet = not r or r.quiet else say(fmt("TRAFFIC %s: %s %d", n, lev and "LEVEL AT" or up and "CLIMBING TO" or "DESCENDING TO", best)) end; return      -- (quiet: it has no room itself and leaves it to the other one)
   end
+  if hit.sh and R.id < hit.q.id and hit.t1 > 12 and now() - hit.q.t < 4 then return end      -- (neither has room: only the higher number turns, else both would come back into each other's way)
   -- no room above or below (thin air over high land, or another one is there): round it, to the side where it stays further away
   if r and not close(hit, r.y or plan, 25) then local free = true; for _, c in ipairs(L) do if close(c, r.y or plan, 25) then free = false end end; if free then return end end
   if M.hold or M.lat ~= "LNAV" and M.lat ~= "HDG" then say("TRAFFIC " .. n .. " CLOSE, NO ROOM"); return end
   local bh, bd = nil, hit.d
   for _, h in ipairs({ 25, -25, 45, -45 }) do trace(S.x, S.z, S.trk + h, S.gs, nil, 0, X, Z); local d = 1e9; for _, c in ipairs(L) do local e = meet(c.q); d = min(d, e and e.d or 700) end
     if d > bd + 50 and (not bh or bd < 600) then bh, bd = h, d end end
-  if bh then local old = M.lat == "HDG" and M.hdgSel or nil; act("ap hdg " .. round(S.trk + bh) % 360); r = r or { plan = plan }; r.h, r.old, r.t0h, r.t, r.q = M.hdgSel, old, S.trk, now(), hit.q.id; Q.res = r; say("TRAFFIC " .. n .. ": TURNING " .. (bh > 0 and "RIGHT" or "LEFT")) end
+  if bh then local old = M.lat == "HDG" and M.hdgSel or nil; act("ap hdg " .. round(S.trk + bh) % 360); r = r or { plan = plan }; r.h, r.old, r.t0h, r.t, r.q = M.hdgSel, old, S.trk, now(), hit.q.id; r.quiet = nil; Q.res = r; say("TRAFFIC " .. n .. ": TURNING " .. (bh > 0 and "RIGHT" or "LEFT")) end
 end
 
 -- ---------------------------------------------------------------- one after the other to the runway ---

@@ -35,6 +35,7 @@ local function saveT(path, t)
   local function put() local f = fs.open(path .. ".tmp", "w"); f.write(txt); f.close() end
   -- the disk is full: the flight recorder goes first. If that does not help the old file stays (an error here would stop the control loop)
   if not pcall(put) then pcall(fs.delete, "/log.old"); pcall(fs.delete, "/log.csv"); if not pcall(put) then LOST.full = LOST.full or 1; pcall(fs.delete, path .. ".tmp"); return end end
+  LOST.full = nil
   if fs.exists(path) then if fs.exists(path .. ".bak") then fs.delete(path .. ".bak") end; fs.move(path, path .. ".bak") end
   fs.move(path .. ".tmp", path)
 end
@@ -137,6 +138,10 @@ local function liftNat(p)
   local f = clamp(p * 20, 8, 20); local i = floor(f); local t = f - i
   return NP[i] + ((NP[i + 1] or NP[i]) - NP[i]) * t
 end
+-- Wing blocks are not all alike: some carry without any angle (sails, wing blocks), symmetric ones only with it, and mods have their own numbers. So the share
+-- of both is a number of the aircraft: liftA + liftB * sin(angle), always written so that it is 0.592 at 9 degrees (what ordinary sails have). The import
+-- program works it out from the blocks; without it, or with blocks it does not know, it is measured in flight (FR.wingTick) and kept here.
+if CFG.profile and type(LEARN.ab) == "table" and type(LEARN.ab[1]) == "number" and type(LEARN.ab[2]) == "number" and LEARN.ab[2] > 0.1 then CFG.liftA, CFG.liftB = LEARN.ab[1], LEARN.ab[2] end
 CFG.liftN = liftNat(CFG.pRef)
 local G = CFG.gains
 
@@ -149,6 +154,32 @@ assert(PR and RR and sublevel, "routers / cc_sable missing")
 local function W(o) return PR.wrap(o[1], o[2], o[3]) end
 local FR = { nfL = {}, nfA = {}, nfSkip = {} }      -- one table for late additions: the game allows 200 top-level local variables
 FR.can = { pairs2 = true }      -- setup.lua looks for this word: a flap may name both pairs of sides (a comment would not do: comments are cut away when it is installed)
+-- Lift / (pressure x speed) at every angle of attack that is flown, one mean per degree: a straight line through them says how much of it is there without an angle.
+-- Only when it is clearly another wing than the one assumed (10 % at 2 degrees) the numbers are changed; an aircraft with ordinary sails keeps them.
+FR.S9 = sin(rad(9))
+FR.wT = CFG.profile and loadT("/aircraft.txt", {}).liftA and 0.25 or 0.1      -- (worked out from the blocks: better than what is measured, unless that is far away from it)
+function FR.wingTick(a, k)
+  local B = FR.wB or {}; FR.wB = B; if k <= 0 or a < -5 or a > 16 then return end
+  local i, x = floor(a), sin(rad(a)); local c = B[i] or { n = 0, x = 0, k = 0 }; B[i] = c
+  c.n = min(c.n + 1, 300); local o = k - c.k; c.x, c.k = c.x + (x - c.x) / c.n, c.k + o / c.n; c.v = (c.v or 0) + (o * (k - c.k) - (c.v or 0)) / c.n
+  FR.wN = (FR.wN or 0) + 1; if FR.wN % 20 ~= 0 or FR.wN < 400 then return end      -- (20 seconds: with less, how much it scatters is not known yet)
+  local n, sw, sx, sk, xx, xk, lo, hi = 0, 0, 0, 0, 0, 0, 99, -99
+  for j, q in pairs(B) do if q.n >= 10 then local w = min(q.n, 60); n = n + 1; sw, sx, sk = sw + w, sx + w * q.x, sk + w * q.k; xx, xk = xx + w * q.x * q.x, xk + w * q.x * q.k; lo, hi = min(lo, j), max(hi, j) end end
+  if n < 3 or hi - lo < 3 then return end
+  local mx, mk = sx / sw, sk / sw; local v = xx / sw - mx * mx; if v < 2e-4 then return end      -- (not enough different angles yet)
+  local b = (xk / sw - mx * mk) / v; local a0 = mk - b * mx
+  if a0 < 0 then a0, b = 0, sk / sx end; if b < 0.25 * a0 then b = 0.25 * a0 end
+  local k9 = a0 + b * FR.S9; if k9 <= 0 or b ~= b then return end
+  -- gusts blur the angle, and every wing looks then as if it lifted without one (an ordinary one measured 0.54 instead of 0.475). In calm air the readings
+  -- within one degree scatter by 0.005 to 0.017 of the slope, in gusts that mislead by 0.024 and more: such air is not believed
+  local sv = 0; for _, q in pairs(B) do if q.n >= 10 then sv = sv + min(q.n, 60) * q.v end end; if sqrt(sv / sw) > 0.018 * b then FR.wC = 0; return end
+  local u = 0.5923 / k9; local A, L = a0 * u, b * u; local x2 = sin(rad(2))
+  if abs((A + L * x2) / (FR.A0 + CFG.liftB * x2) - 1) < FR.wT then FR.wC = 0; return end
+  FR.wC = (FR.wC or 0) + 1; if FR.wC < 3 then return end      -- (three times in a row, a second apart)
+  FR.wC = 0; FR.A0, CFG.liftA, CFG.liftB = A, A + CFG.liftA - FR.A0, L; LEARN.ab = { floor(A * 1e4) / 1e4, floor(L * 1e4) / 1e4 }
+  for j = 8, 20 do NP[j] = clamp(1 / u, 3, 20000) end; FR.nX = nil; FR.refit = true
+  saveT("/fms_learn.txt", LEARN); if FR.histAdd then FR.histAdd(("WINGS MEASURED: %d%% OF THE LIFT IS THERE WITHOUT AN ANGLE"):format(floor(100 * A / 0.5923 + 0.5))) end
+end
 local FUEL = { e = {}, tanks = nil, total = 0, hyd = 0, hydOk = false, burner = 0, probed = false }
 local ENG = {}
 -- A propeller as an engine: { x, y, z, prop = { ctl, F, a, tau, n } }. x,y,z = the middle of the propellers that hang on this control; ctl = what sets
@@ -508,9 +539,10 @@ local function updateState()
     local cb = cos(rad(S.roll))
     local alphaB = S.alpha / max(cb, 0.5)             -- body AoA: pitch-fpa = alpha*cos(bank)
     local sa = CFG.liftA + CFG.liftB * sin(rad(alphaB))
-    if sa > 0.2 then
+    if sa > (CFG.liftA < 0.3 and 0.08 or 0.2) then
       local L = S.mass * (S.grav * cos(rad(S.fpa)) + S.V * rad(S.fpaRate or 0)) / cb - (thrCmd * CFG.thrustMax) * sin(rad(alphaB))
       local Nest = L / (max(S.press, 0.2) * S.V * sa)
+      if CFG.profile and (FR.lfLv or 0) == 0 and abs(S.q) < 1.5 and S.press > 0.25 then FR.wingTick(alphaB, L / (S.press * S.V)) end
       if CFG.profile then Nest = clamp(Nest, liftNat(S.press) * 0.5, liftNat(S.press) * 2) else Nest = clamp(Nest, 250, 2000) end
       local f = clamp(S.press * 20, 8, 20); local i = floor(f); local t = f - i
       local n1 = CFG.profile and not LEARN.flown and (FR.nAir or 0) + 1 or nil; FR.nAir = n1
@@ -539,7 +571,7 @@ end
 
 -- angle of attack needed to fly a flight-path rate gdot (rad/s) at the current speed/bank/pressure
 function S.alphaFor(gdot)
-  local V = max(S.V, FR.prop and 8 or 25)
+  local V = max(S.V, (FR.prop or CFG.profile and FR.A0 > 0.48 and CFG.Vapp < 28) and 8 or 25)
   local cb = max(cos(rad(clamp(S.roll, -60, 60))), 0.5)
   local L = S.mass * (S.grav * cos(rad(S.fpa)) + V * (gdot or 0)) / cb
   local k = max(S.press, 0.2) * V * liftNat(S.press)
@@ -1883,7 +1915,9 @@ FR.WORDS = {
   { "^NO FUEL FOR A RUNWAY", 3, "TOO LITTLE FUEL: LANDING IN THE FIELD AHEAD", function() return PLAN.dest == "FIELD" end },
   { "^FUEL LOW: (%d+)", 3, "FUEL FOR ONLY %1 MINUTES: LAND SOON", function() return FR.fuel.low end },
   { "^FUEL MAY NOT REACH (.+)", 2, "THE FUEL MAY NOT REACH %1" },
+  { "^NO ROOM TO CIRCLE", 2, "NO ROOM TO CIRCLE BETWEEN THESE PEAKS: STAYING ON THE WAY" }, { "^NO ROOM ON THE DISK", 2, "NO STORAGE LEFT FOR THE TERRAIN MAP" },
   { "^NO ROOM", 1, "TOO CLOSE TO INTERCEPT FINAL: FLYING A PATTERN", 15 },
+  { "^TRAFFIC .+: %u+ %u* ?%d+$", 2 }, { "^TRAFFIC .+ CLOSE, ", 2 },
   { "^(%d) TRIES", 2 },
   { "^GO AROUND: ENGINE", 1, "ENGINE BACK: GOING AROUND", 15 }, { "^GO AROUND: LEVER", 1, "GOING AROUND: MISSED APPROACH" },
   { "^GO AROUND: FLOATED", 2, "FLOATED TOO FAR: GOING AROUND" }, { "^GO AROUND: TOO FAST", 2, "TOO FAST TO LAND: GOING AROUND" }, { "^GO AROUND: TOO HIGH", 2, "TOO HIGH TO LAND: GOING AROUND" }, { "^GO AROUND: ", 2, "UNSTABLE APPROACH: GOING AROUND" }, { "^GO AROUND", 1, "GOING AROUND: MISSED APPROACH" },
@@ -1893,11 +1927,11 @@ FR.WORDS = {
   { "^ALT CEILING", 1, "SERVICE CEILING: THE AIR IS TOO THIN ABOVE" }, { "SIGN FLIPPED", 2, "THE CONTROLS WORKED THE WRONG WAY: CORRECTED" },
   { "^NOSE DIRECTION", 2, "THE NOSE DIRECTION WAS READ WRONG: CORRECTED" }, { "^END OF ROUTE", 2, "END OF THE FLIGHT PLAN: PICK A DESTINATION" },
   { "^NO CLEAR CIRCLE", 2, "NO ROOM FOR THAT CIRCLE: HOLDS HERE. OTHER RADIUS OR DIVERT", function() return M.hold ~= nil end }, { "^THAT CIRCLE IS BLOCKED", 2, "SOMETHING STANDS THERE: STAYS ON THE OLD CIRCLE" }, { "^NO PLACE LEFT", 2, "NO PLACE LEFT IN THE PLAN: HOLDS HERE. TAP DIVERT TO LAND", function() return M.hold ~= nil end },
-  { "^HOLD DONE", 2, "HOLD DONE: TAP DIVERT TO LAND SOMEWHERE", function() return M.hold ~= nil end }, { "^AREA FLOWN: WHERE", 2, "AREA FLOWN: TAP DIVERT TO LAND SOMEWHERE", function() return PLAN.dest == nil end }, { "^AREA", 1 }, { "^LANE %d", 1 }, { "^NO CLEAR CIRCLE", 3, "PEAK OR ZONE IN THAT CIRCLE: HOLDING. TAP DIVERT", function() return M.hold ~= nil end }, { "^NOTHING COMES", 0 }, { "^CIRCLE ROUND", 0 },
-  { "^HOLD EXIT", 0 }, { "^HOLD HERE", 0 }, { "^NO ROOM TO CIRCLE", 2, "NO ROOM TO CIRCLE BETWEEN THESE PEAKS: STAYING ON THE WAY" }, { "^HOLD CANC", 0 }, { "^HOLD CHANGED", 0 }, { "^VMO", 0 }, { "GLIDESLOPE", 0 }, { "VAPP", 0 }, { "ARRIVAL: ", 0 }, { " SPEED: ", 0 }, { " ANGLE: ", 0 }, { "^HOLD ", 1, "HOLDING" }, { "^MANUAL THRUST", 1, "MANUAL THRUST: AUTO AT SPEED = AUTOTHRUST" },
+  { "^HOLD DONE", 2, "HOLD DONE: TAP DIVERT TO LAND SOMEWHERE", function() return M.hold ~= nil end }, { "^AREA FLOWN: WHERE", 2, "AREA FLOWN: TAP DIVERT TO LAND SOMEWHERE", function() return PLAN.dest == nil end }, { "^AREA", 1 }, { "^LANE %d", 1 }, { "^NOTHING COMES", 0 }, { "^CIRCLE ROUND", 0 },
+  { "^HOLD EXIT", 0 }, { "^HOLD HERE", 0 }, { "^HOLD CANC", 0 }, { "^HOLD CHANGED", 0 }, { "^VMO", 0 }, { "GLIDESLOPE", 0 }, { "VAPP", 0 }, { "ARRIVAL: ", 0 }, { " SPEED: ", 0 }, { " ANGLE: ", 0 }, { "^HOLD ", 1, "HOLDING" }, { "^MANUAL THRUST", 1, "MANUAL THRUST: AUTO AT SPEED = AUTOTHRUST" },
   { "^THRUST LEVER DOES", 2, "THE THRUST LEVER DOES NOT MOVE" }, { "^AUTOPILOT OFF", 2, "AUTOPILOT OFF: YOU ARE FLYING", nil, "off" },
   { "^GETTING TO KNOW", 1, "TESTING THE CONTROLS: SMALL MOVEMENTS FOR 30 S", 15 }, { "^TUNED", 1, "THE CONTROLS ARE TUNED TO THIS PLANE" },
-  { "^DISK FULL", 2, "NOTHING CAN BE SAVED: THE COMPUTER'S DISK IS FULL" }, { "^NO TYPEWRITER", 2, "NO TYPEWRITER: NOBODY COULD STEER THE PLANE" }, { "^GROUND RESTART", 2, "THE COMPUTER RESTARTED: ROLLING TO A STOP" },
+  { "^NO TYPEWRITER", 2, "NO TYPEWRITER: NOBODY COULD STEER THE PLANE" }, { "^GROUND RESTART", 2, "THE COMPUTER RESTARTED: ROLLING TO A STOP" },
   { "^RESTARTED: STILL LANDING", 2, "THE COMPUTER RESTARTED: LANDING GOES ON" }, { "^(%S+) IS TOO SHORT: (%d+) m, NEEDS (%d+) m", 2, "%1 IS TOO SHORT FOR THIS PLANE (%2 m, NEEDS %3 m): PICK ANOTHER" }, { "^%S+ IS TOO SHORT: GOING TO (%S+)", 2, "THAT RUNWAY IS TOO SHORT: GOING TO %1" }, { "^RWY TOO SHORT: CIRC", 2, "THIS RUNWAY IS TOO SHORT: HOLDING, PICK ANOTHER", function() local r = PLAN.dest and AIRPORTS[PLAN.dest]; return M.phase == "AIR" and r and APP(r).tooShort end },
   { "^RESTARTED: HOLDING ON", 2, "THE COMPUTER RESTARTED: HOLDING ON" }, { "^RESTARTED: NO TRIP", 2, "HOLDING HEADING: PICK A DESTINATION", function() return M.phase == "AIR" and M.ap and M.lat == "HDG" and M.hdgSel == FR.rsHdg end },
   { "^FILE DAMAGED: (.+)", 2 }, { "^AIR CURVE (%S+): ", 2, "AIR CURVE %1 CANNOT BE READ: USING DEFAULT" },
@@ -2604,6 +2638,7 @@ function FR.logWrite()
     -- (together never more than four fifths of the space the programs leave)
     local a, b = fs.exists("/log.csv") and fs.getSize("/log.csv") or 0, fs.exists("/log.old") and fs.getSize("/log.old") or 0
     local room = (fs.getFreeSpace and tonumber(fs.getFreeSpace("/")) or 1e6) + a + b
+    FR.lw.low = room < 25000
     if room < 25000 then if b > 0 then fs.delete("/log.old") end; if a > 0 then fs.delete("/log.csv") end; return end      -- (that little is kept for the settings)
     if a > 0 and a + #t > min(CFG.logMax or 200000, 0.4 * room) then if fs.exists("/log.old") then fs.delete("/log.old") end; fs.move("/log.csv", "/log.old") end
     local f = fs.open("/log.csv", "a"); f.write(t); f.close()
@@ -2647,7 +2682,7 @@ local function pitchLaw(pitchT, alphaCmd)
     local acc = 0.7 * CFG.elEff * max(S.V, 10) * max(S.press, 0.3)      -- degrees a second, each second: half the time to start the nose, half to stop it
     -- (in gusts not close to the ground: told -1 at 4 m it swung through to -2.3 and hit nose wheel first)
     -- (one that floats far past its aim point or hangs above the glideslope, with more lift than its model says, flies with the nose lower than that: then it may)
-    pmin = max(pmin, max(max(1.0, S.alphaFor and min(S.alphaFor(0) - (M.phase == "FLARE" and FR.flC and max(0.8, 66 / max(S.V, 10)) or 0.8), 6) or 1.0) - (M.phase == "FLARE" and clamp(((FR.flPast or 0) - 12 * S.V) / (0.8 * S.V), 0, 7) or M.phase ~= "FLARE" and clamp(((NAV.gsDev or 0) - 2) * 1.5, 0, 12) or 0), M.phase == "FLARE" and (FR.flC and -1.0 or clamp(1.5 - 0.5 * S.ra, -1.0, 1.0)) or -12) - min(FR.nf * max(tg - (M.phase == "FLARE" and 3 or 1), 0), acc * tg * tg / 4))
+    pmin = max(pmin, max(max(1.0, S.alphaFor and min(S.alphaFor(0) - (M.phase == "FLARE" and FR.flC and max(0.8, 66 / max(S.V, 10)) or 0.8) * max(1, 0.75 / CFG.liftB), 6) or 1.0) - (M.phase == "FLARE" and clamp(((FR.flPast or 0) - 12 * S.V) / (0.8 * S.V), 0, 7) or M.phase ~= "FLARE" and clamp(((NAV.gsDev or 0) - 2) * 1.5, 0, 12) or 0), M.phase == "FLARE" and (FR.flC and -1.0 or clamp(1.5 - 0.5 * S.ra, -1.0, 1.0)) or -12) - min(FR.nf * max(tg - (M.phase == "FLARE" and 3 or 1), 0), acc * tg * tg / 4))
   end
   local pt = clamp(pitchT, pmin, max(pmax, pmin))
   -- a nose held down by the tail protection: the elevator set in advance for the climb has to come down with it
@@ -2687,7 +2722,7 @@ local function pitchLaw(pitchT, alphaCmd)
   -- landing ahead on one engine: hard and exact. With the usual gain the nose follows a big change late and swings 8 degrees too far
   local kq = FR.em and FR.em.th and FR.emP.kq or FR.syOn and not FR.syLv and FR.syT.kq or G.Kq
   local u = ff + kq * e * sched + I.q.i
-  if abs(u) < 1 or u * e < 0 then I.q.i = clamp(I.q.i + e * S.dt * G.Kqi * sched, -0.6, (FR.prop and M.phase == "TAKEOFF" and S.onGround) and 0.95 or 0.6) end
+  if abs(u) < 1 or u * e < 0 then I.q.i = clamp(I.q.i + e * S.dt * G.Kqi * sched, -0.6, ((FR.prop or M.hard) and M.phase == "TAKEOFF" and S.onGround) and 0.95 or 0.6) end
   local el = ff + kq * e * sched + I.q.i
   -- the last metre and the first second on the wheels: the elevator never pushes the nose down. It stays where it was when the computer stops
   -- (restart: 1.6 s), and a nose left on its way down hit the runway at 80 m/s; left at zero or above, the plane sits down by itself
@@ -3771,6 +3806,7 @@ function FR.fit()
   FR.sv = clamp(v9 / 73.3, 0.15, 4)
   CFG.Vr, CFG.V2 = FR.nrm.Vr, FR.nrm.V2
   for k, v in pairs(FR.V0) do if not ac[k] then CFG[k] = round(v * FR.sv) end end
+  if FR.A0 > 0.48 and not ac.Vapp then CFG.Vapp = min(CFG.Vapp, round(v9 * clamp(0.592 / (FR.A0 + CFG.liftB * 0.0243), 1.06, 1.2))) end      -- (much lift without an angle: any faster it would come in nose down and float)
   FR.nrm.Vr, FR.nrm.V2 = CFG.Vr, CFG.V2; FR.tosPut()
   for k, v in pairs(FR.D0) do if not ac[k] then CFG[k] = round(v * clamp(FR.sv ^ 2, 0.12, 4)) end end
   if not ac.Vapp then FR.nrm.Vapp = CFG.Vapp end; FR.vapWas = nil; FR.vapSync()
@@ -5773,7 +5809,7 @@ local function control()
       -- the nose wheel leaves the ground late (the weight sits ahead of the main wheels) and then comes up fast:
       -- never ask for more than 3 degrees above where the nose is now
       th = min(th, max(S.pitch, 0) + 3)
-      if FR.first then th = min(th, M.noseUp and 10 or 4) end                -- unknown wings: hold the nose a little up and let it lift off by itself
+      if FR.first then th = min(th, M.noseUp and 10 or CFG.liftA >= 0.44 and 4 or clamp(deg(asin(clamp((0.527 - CFG.liftA) / CFG.liftB, 0, 0.17))), 4, 9)) end                -- unknown wings: hold the nose a little up and let it lift off by itself
       if FR.tw then th = max(th, CFG.parkPitch + 4) end                      -- on a tail wheel the nose is up already: it flies off from there
       -- A short runway: the elevator is wound up only slowly, the nose comes up 5 to 6 s after it is asked for, and by then there was no room left to
       -- stop: every takeoff with less than 930 m ahead was called off a second before it would have worked. There the elevator goes up at once.
@@ -5782,6 +5818,8 @@ local function control()
       end
       -- (propellers pull less the faster it rolls: waiting for the speed at which it comes up by itself may be waiting for ever)
       if (M.quick or FR.prop and not FR.tw and S.clk - M.rotT > 1) and S.onGround and S.pitch < FR.rotP[1] + 0.5 and S.q < 0.5 then I.q.i = min(I.q.i + dt * (FR.prop and 0.3 or 0.4), FR.prop and 0.95 or 0.6) end
+      M.hard = CFG.liftA < 0.44 and S.V > 0.6 * CFG.V2 * FR.vk() or FR.first and M.noseUp      -- (never flown, gets no faster and is still down: it may be such a wing)
+      if M.hard and not FR.tw and S.onGround and S.pitch < FR.rotP[1] + 0.5 and S.q < 0.5 then I.q.i = min(I.q.i + dt * 0.25, 0.95) end
       if tf and S.onGround and S.pitch < (FR.twB or CFG.parkPitch) + 1 then setSurface("pitch", 1) else pitchLaw(th) end
       -- (propellers: near flying speed the elevator goes to its stop at once, wound up it comes too late)
       if FR.prop and not FR.tw and S.onGround and S.V > 0.55 * CFG.V2 * FR.vk() and S.pitch < 2 and S.q < 3 and S.clk - M.rotT < 6 then setSurface("pitch", 0.95); I.q.i = max(I.q.i, 0.3) end
@@ -7402,7 +7440,7 @@ _G.FMS = { S = S, M = M, T = T, NAV = NAV, CFG = CFG, PLAN = PLAN, AIRPORTS = AI
     toNeedMin = toNeedMin, toLevels = FR.toLevels, FR = FR, LEARN = LEARN, thrApply = thrApply, PROT = PROT, LV = LV, TAIL = TAIL, AIR = AIR, pressAt = pressAt, airLoad = airLoad, airCurve = airCurve, airList = FR.airList, airUse = airUse, airImport = airImport, airDelete = FR.airDelete, LPERF = LPERF, ldgNeed = ldgNeed, toNeed = toNeed, rwyUnder = rwyUnder, saveRwyEnds = saveRwyEnds, stopD = stopD,
     savePerf = function() local t = {}; for _, k in ipairs(PERFKEYS) do t[k] = CFG[k] end
       -- (what is typed in PRO is the new normal value; the changes of the Easy screen stay changes)
-      local b = FR.nrm.Vapp; FR.vapSync(); t.Vapp = FR.nrm.Vapp; local chg = FR.nrm.Vapp ~= b and FR.set.dVapp
+      local b = FR.nrm.Vapp; FR.vapSync(); t.Vapp = FR.nrm.Vapp; t.maxBank = FR.nrm.bank; local chg = FR.nrm.Vapp ~= b and FR.set.dVapp
       if chg then FR.set.dVapp = nil end
       for _, k in ipairs({ "climbFpa", "descFpa", "Vr", "V2" }) do if CFG[k] == FR.set[k] then t[k] = FR.nrm[k] else FR.nrm[k] = CFG[k]; if FR.set[k] then FR.set[k] = nil; chg = true end end end
       if chg then saveT("/apset.txt", FR.set) end
@@ -7618,9 +7656,12 @@ end
 -- ---------------------------------------------------------- main loop ---
 -- The computer was switched off or restarted in the air: go on with the trip it was flying. (Owner switched it off by
 -- accident on 2026-12-21.) What it was doing is written down on every change and every 20 s, and forgotten when parked.
+function FR.stor() return LOST.full and "save" or FR.lw and FR.lw.low and "log" or nil end      -- storage full: "save" = settings cannot be saved, "log" = no room for flight logs
 function FR.resumeTick()
   local t = now()
-  if LOST.full == 1 then LOST.full = 2; msg("DISK FULL") end
+  -- (owner, 2026-12-25: a full storage is said on the log pages only, never on the main screens)
+  local st = FR.stor(); if st ~= FR.storS then FR.storS = st
+    if st then FR.histAdd(st == "save" and "STORAGE FULL: OLDER FLIGHT LOGS WERE OVERWRITTEN, NEW SETTINGS ARE NOT SAVED" or "STORAGE FULL: OLDER FLIGHT LOGS WERE OVERWRITTEN, NEW FLIGHTS ARE NOT LOGGED", 2) end end
   if FR.rsAt then
     if M.phase ~= "AIR" or M.lat ~= "HDG" or not M.ap or M.hdgSel ~= (FR.rsHdg or M.hdgSel) then FR.rsAt = nil; return end      -- the pilot took over
     if t - FR.rsAt < 4 then return end

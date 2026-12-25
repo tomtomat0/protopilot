@@ -179,7 +179,7 @@ local function parseCstr(s, w)
   local spd, alt = s:match("^(%d*)/([%+%-]?%d*)$")
   if not spd then alt = s; spd = "" end
   if spd ~= "" then
-    local v = tonumber(spd); if not v or v < 55 or v > 110 then return "ENTRY OUT OF RANGE" end
+    local v = tonumber(spd); local lo, hi = A.FR.spdLo(), CFG.Vmo or 130; if not v or v < lo or v > hi then return fmt("OUT OF RANGE: %d-%d", lo, hi) end
     w.spd = v
   end
   if alt and alt ~= "" then
@@ -292,8 +292,7 @@ function P.INIT()
       end },
     { ll = "CRZ ALT", dl = { { tostring(pl.crz or CFG.crzAlt), C.sel } },
       onL = function(s) return numEntry(s, CLO(), CHI(), function(v) pl.crz = v; A.savePlan() end) end,
-      lr = "CRZ SPD", dr = { { tostring(CFG.Vcrz), C.sel } },
-      onR = function(s) return numEntry(s, 75, 100, function(v) CFG.Vcrz = v; A.savePerf() end) end },
+      lr = "CRZ SPD", dr = { { MC.perf("Vcrz"), C.sel } }, onR = function(s) return MC.perfSet("Vcrz", s) end },
     { ll = "WPTS / DIST", dl = { { fmt("%d  %s", #pl.wps, km(MC.planLength(pl))), C.comp } } },
     { ll = "PPOS  X / Z", dl = { { fmt("%d / %d", round(S.x), round(S.z)), C.comp } },
       lr = "ALT / RA", dr = { { fmt("%d / %d", round(S.y), round(S.ra)), C.comp } } },
@@ -606,19 +605,38 @@ function P.PROG()
   return { title = "PROG " .. ph, tcol = C.comp, rows = rows }
 end
 
-local PERF1 = {
-  { "VR", "Vr", 40, 60 }, { "V2", "V2", 55, 80 }, { "CLB SPD", "Vclb", 75, 100 }, { "CRZ SPD", "Vcrz", 75, 100 }, { "DES SPD", "Vdes", 75, 100 } }
-local PERF1R = {
-  { "CLB FPA", "climbFpa", 3, 9 }, { "DES FPA", "descFpa", 2, 5 }, { "MAX BANK", "maxBank", 10, 28 }, { "DEF CRZ ALT", "crzAlt", 90, 600 }, { "APPR SPD", "Vapp", 80, 95 } }
+local PERF1 = { { "VR", "Vr" }, { "V2", "V2" }, { "CLB SPD", "Vclb" }, { "CRZ SPD", "Vcrz" }, { "DES SPD", "Vdes" } }
+local PERF1R = { { "CLB FPA", "climbFpa" }, { "DES FPA", "descFpa" }, { "MAX BANK", "maxBank" }, { "DEF CRZ ALT", "crzAlt" }, { "APPR SPD", "Vapp" } }
+MC.PF = { Vclb = "vClb", Vcrz = "vCrz", Vdes = "vDes" }
+function MC.perf(k)      -- the value in use, as text
+  local FR = A.FR; local w = MC.PF[k]; if w then return tostring(round(FR.spdOf(w) or CFG[k])) end
+  if k == "Vapp" then return tostring(round(FR.nrm.Vapp + (FR.set.dVapp or 0) - (FR.lfSub or 0))) end
+  return tostring(CFG[k])
+end
+function MC.perfLim(k)      -- what this aircraft can fly, not what the first one could
+  local FR = A.FR; if MC.PF[k] then return FR.spdLo(), round(CFG.Vmo or 130) end
+  local q = FR.TOS[k]; if q then return round(FR.nrm[k] * q[2]), round(FR.nrm[k] * q[3]) end
+  q = FR.ANG[k]; if q then return q[2], q[3] end
+  if k == "maxBank" then return min(15, FR.nrm.bank), FR.set.ext and FR.ext.bank or 30 elseif k == "crzAlt" then return CLO(), max(CHI(), CLO()) end
+  local lo, hi = FR.vapLim(); local n = round(FR.nrm.Vapp - (FR.lfSub or 0)); return n + lo, n + hi
+end
+function MC.perfSet(k, s)      -- the same settings as in Easy mode; CLR = automatic
+  if s == "" then return nil end
+  local FR = A.FR; local v = tonumber(s); if s ~= "CLR" and not v then return "FORMAT ERROR" end
+  if v then local lo, hi = MC.perfLim(k); if v < lo or v > hi then return fmt("OUT OF RANGE: %g-%g", lo, hi) end end
+  if k == "maxBank" then F.cmd("bank " .. (v or "auto"))
+  elseif k == "crzAlt" then if not v then return "NOT ALLOWED" end; CFG.crzAlt = v; A.savePerf()
+  elseif k == "Vapp" then local d = v and v - round(FR.nrm.Vapp - (FR.lfSub or 0)); if d == 0 then d = nil end; local m = FR.setFly("dVapp", d); if FR.set.dVapp ~= d then return tostring(m):sub(1, 24) end
+  else local w = MC.PF[k] or k; if v and FR.TOS[k] then v = round(v) end; local m = tostring(FR.setFly(w, v)); if m:find("^ONLY BEFORE") or m:find("^FIRST FLIGHT") then return m:sub(1, 24) end end
+  return true
+end
 function P.PERF()
   if sub == 2 then return P.PERFAPPR() end
   local rows = {}
   for i = 1, 5 do
     local l, r = PERF1[i], PERF1R[i]
-    rows[i] = { ll = l[1], dl = { { tostring(CFG[l[2]]), C.sel } },
-      onL = function(s) return numEntry(s, l[3], l[4], function(v) CFG[l[2]] = v; A.savePerf() end) end,
-      lr = r[1], dr = { { tostring(CFG[r[2]]), C.sel } },
-      onR = function(s) return numEntry(s, r[3], r[4], function(v) CFG[r[2]] = v; A.savePerf() end) end }
+    rows[i] = { ll = l[1], dl = { { MC.perf(l[2]), C.sel } }, onL = function(s) return MC.perfSet(l[2], s) end,
+      lr = r[1], dr = { { MC.perf(r[2]), C.sel } }, onR = function(s) return MC.perfSet(r[2], s) end }
   end
   local m, thin = A.FR.msa(); local top = (A.FR.terr or {}).top      -- the terrain line: no ground on this server is higher; CLR = flat
   rows[6] = { ll = "TERRAIN LINE", dl = { { top and tostring(top) or ((A.FR.terr or {}).kind == "flat" and "FLAT" or "[   ]"), top and C.sel or C.amber }, { m and " MSA" .. m or "", thin and C.amber or C.comp } },
@@ -674,7 +692,7 @@ function P.PERFAPPR()
         if locked and s ~= "" then return "APPR ACTIVE: LOCKED" end
         local e, c = s:match("^(%d*)/?([%d%.]*)$")
         if not e or s == "" then return (s == "") and nil or "FORMAT ERROR" end
-        if e ~= "" then local ev = tonumber(e); if ev < -60 or ev > 300 then return "ENTRY OUT OF RANGE" end; rw.elev = ev end
+        if e ~= "" then local ev = tonumber(e); if ev < -64 or ev > 2000 then return "ENTRY OUT OF RANGE" end; rw.elev = ev end
         if c ~= "" then local cv = tonumber(c); if not cv or cv < 0 or cv >= 360 then return "ENTRY OUT OF RANGE" end; rw.crs = cv end
         A.saveApts(); if id == PLAN.dest then A.replan() end; return true
       end },
@@ -838,7 +856,7 @@ function P.FCU()
     { ll = "SPD", dl = M.spdSelMode and { { "SEL " .. round(M.spdSel or 0), C.sel } } or { { "MANAGED", C.cstr } },
       onL = function(s)
         if s == "" then F.cmd("spd managed"); return end
-        return numEntry(s, 55, 110, function(v) F.cmd("spd " .. v) end)
+        local v = tonumber(s); if not v then return "FORMAT ERROR" end; local lo, hi = MC.perfLim("Vcrz"); if v < lo or v > hi then return fmt("OUT OF RANGE: %d-%d", lo, hi) end; F.cmd("spd " .. v); return true
       end,
       lr = "A/THR", dr = st(M.athr ~= "OFF", M.athr),
       onR = function() F.cmd((M.athr == "OFF") and "athr on" or "athr off") end },
@@ -2983,6 +3001,9 @@ function EZ.scrLog(t)
     end
   end
   if #l == 0 then tx(t, 2, 5, "No landings yet.", colors.lightGray, colors.black) end
+  local st = A.FR and A.FR.stor and A.FR.stor()
+  if st then tx(t, 2, 4, st == "save" and "STORAGE FULL: NOT SAVING" or "STORAGE FULL: NOT LOGGED", colors.orange, colors.black) end
+  tx(t, 2, st and 16 or 4, "Old logs are overwritten", colors.gray, colors.black)      -- (line 16 is where messages appear)
   bottom(t, { { "BACK", colors.gray, nil, function() EZ.scr = "more" end } })
 end
 -- what the computer said, newest first; a computer problem with its full text

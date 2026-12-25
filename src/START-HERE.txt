@@ -9,9 +9,10 @@ BUILD
  A golden monitor, 3 wide and 2 high, on the computer makes a touch screen.
 
 INSTALL
- 4. Right-click the computer and drag the files onto its window, in two rounds (the game takes no more than 512 KB at once):
-    first  fms.lua  alone, and when that is there  mcdu.lua, setup.lua, startup.lua  together.
- 5. Hold Ctrl+R until it restarts. The screen now leads you through everything (about two minutes):
+ 4. On your PC, open your plane in the desktop program Protopilot (Windows and Linux: one file, nothing to install) and press
+    Get the file. In the game, right-click the computer, drag  protopilot.lua  onto its window and type  protopilot
+    (The files in this folder are too big to be dragged: the game takes no more than 512 KB at once.)
+ 5. The screen now leads you through everything (about two minutes):
     it finds the parts, pushes the engines for a moment, moves the flaps and asks if that looks right.
     Look closely at the flaps: a wrong answer there can crash the plane.
 
@@ -22,5 +23,5 @@ FLY
 
 Everything else is in MCDU-GUIDE.md. To do the setup again: hold Ctrl+T until Protopilot stops, then type  setup
 
-EVEN EASIER: PROTOPILOT IMPORT (needs Python on your PC) reads your plane from a saved world or a Create schematic, works out the
-settings, flies it in a simulator and tells you what to change on the plane. See its README.md.
+THE DESKTOP PROGRAM reads your plane from a saved world or a Create schematic, works out the settings, flies it in a simulator
+and tells you what to change on the plane. If the world is closed, it can also put the autopilot on the computer.

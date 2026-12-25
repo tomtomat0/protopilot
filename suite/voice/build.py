@@ -4,10 +4,10 @@ Then: python3 suite/voice/check.py"""
 import sys, os, subprocess, tempfile, hashlib, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import codec
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../src/pp_voice.dat')
-VOICE, PITCH, LIMIT = 'en-us+m3', 38, 63500      # (the first two: only for the word recogniser in check.py)
+VOICE, PITCH, LIMIT = 'en-us+m3', 38, 70000      # (the first two: only for the word recogniser in check.py)
 # recorded once with a neural voice (Qwen3-TTS 1.7B, Apache 2.0; a cockpit voice made up for this, of no real person): takes/NAME.flac, the best of six each
 TAKES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'takes')
-CLIPS = ['1000', '500', '100', '50', '40', '30', '20', '10', 'retard', 'v1', 'rotate', 'positive', 'minimums', 'sink', 'terrain', 'pullup', 'toolow', 'bank', 'speed', 'goaround', 'apoff', 'traffic', 'engine']
+CLIPS = ['1000', '500', '100', '50', '40', '30', '20', '10', 'retard', 'v1', 'rotate', 'positive', 'minimums', 'sink', 'terrain', 'pullup', 'toolow', 'bank', 'speed', 'goaround', 'apoff', 'traffic', 'engine', 'climb', 'descend', 'clear']
 FILTER = 'highpass=f=130,equalizer=f=3000:t=o:w=1.5:g=4,acompressor=threshold=0.08:ratio=3:attack=4:release=60:makeup=2'
 R = 48000
 

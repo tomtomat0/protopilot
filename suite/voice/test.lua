@@ -76,8 +76,17 @@ do      -- a callout does not interrupt a warning, the most urgent first
   local F, S, M = plane(); local said, log = fly(8, function(t, m) if math.abs(t - 1) < 0.01 then m.say("goaround"); m.say("bank"); m.say("low") end; if math.abs(t - 1.3) < 0.01 then m.say("h100") end end, F)
   ok(said:match("^low") and not said:find("h100"), "the most urgent first, a callout that is too late is dropped", said)
 end
+do      -- two aircraft share the work: what is to be done comes after "traffic, traffic"; what no longer holds is not said
+  local function run(L, dur) local F = plane(); local i = 1; return fly(dur or 9, function(t, m) while L[i] and t >= L[i][1] do m.note(L[i][2], "warn"); i = i + 1 end end, F) end
+  local a, log = run({ { 0.5, "TRAFFIC AC2: CLIMBING TO 170" }, { 6, "CLEAR OF TRAFFIC" } }); ok(a == "traffic climb clear", "climb, then clear of conflict", a); ok((at(log, "climb") or 99) < 2.6, "climb within 2.1 s", at(log, "climb"))
+  local b = run({ { 0.5, "TRAFFIC PP-7: DESCENDING TO 130" } }); ok(b == "traffic descend", "descend", b)
+  local c = run({ { 0.5, "TRAFFIC AC2: CLIMBING TO 170" }, { 3.4, "TRAFFIC AC2: DESCENDING TO 120" } }); ok(c == "traffic climb descend", "the other way: said at once, without traffic again", c)
+  local d = run({ { 0.5, "TRAFFIC AC2: LEVEL AT 130" } }); ok(d == "traffic", "it only stops earlier: no climb, no descend", d)
+  local e = run({ { 0.5, "TRAFFIC AC2: CLIMBING TO 170" }, { 0.8, "CLEAR OF TRAFFIC" } }); ok(e == "traffic clear", "over before it was said", e)
+  local f = run({ { 0.5, "TRAFFIC RULES ON" } }); ok(f == "", "the switch says nothing", f)
+end
 do      -- messages, tones
-  local F, S, M, FR, tones = plane(); local names = { ["GO AROUND"] = "goaround", ["AUTOPILOT OFF: YOU FLY"] = "apoff", ["ENGINE 2 OUT"] = "engine", ["TRAFFIC 300 m LEFT"] = "traffic", ["PULL UP"] = "pull", ["BELOW MSA: CLIMBING"] = "low", ["MOUNTAIN AHEAD: CLIMBING"] = "pull", ["SPEED LOW"] = "speed", ["TRAFFIC B-12 CLOSE, 180 M"] = "traffic", ["CLEAR OF TRAFFIC"] = "", ["TRAFFIC RULES ON"] = "", ["LINK: ON OFF CODE NAME REMOTE TRAFFIC SHARE"] = "", ["FUEL LOW"] = "", ["AP ON"] = "" }
+  local F, S, M, FR, tones = plane(); local names = { ["GO AROUND"] = "goaround", ["AUTOPILOT OFF: YOU FLY"] = "apoff", ["ENGINE 2 OUT"] = "engine", ["TRAFFIC 300 m LEFT"] = "traffic", ["PULL UP"] = "pull", ["BELOW MSA: CLIMBING"] = "low", ["MOUNTAIN AHEAD: CLIMBING"] = "pull", ["SPEED LOW"] = "speed", ["TRAFFIC B-12 CLOSE, 180 M"] = "traffic", ["CLEAR OF TRAFFIC"] = "clear", ["TRAFFIC RULES ON"] = "", ["LINK: ON OFF CODE NAME REMOTE TRAFFIC SHARE"] = "", ["FUEL LOW"] = "", ["AP ON"] = "" }
   for s, k in pairs(names) do local G, _, MM = plane(); local said = fly(2.5, function(t, m) if math.abs(t - 0.5) < 0.01 then MM.msg = s; m.note(s, "warn") end end, G); ok(said == k, "message " .. s, said) end
   local said = fly(2, function(t, m) if math.abs(t - 1) < 0.01 then M.msg = "GO AROUND"; FR.play("warn"); M.msg = "FUEL LOW"; FR.play("warn"); FR.play("h50"); FR.play("info") end end, F); ok(table.concat(tones, " ") == "warn info", "tones: silent where the voice says it, the others stay", table.concat(tones, " "))
 end

@@ -3,6 +3,7 @@ import functools
 from collections import deque
 
 from .analyze_blockdata import Table
+from .analyze_lift import KD, lift_kind  # noqa: F401  (the others take it from here)
 
 DIR = {"north": (0, 0, -1), "south": (0, 0, 1), "west": (-1, 0, 0), "east": (1, 0, 0), "up": (0, 1, 0), "down": (0, -1, 0)}
 NAME = {v: k for k, v in DIR.items()}
@@ -44,29 +45,6 @@ def word(side, facing):
 
 def right_of(f):
     return (-f[2], 0, f[0])
-
-
-# ---- blocks with lift or air drag: (lift, drag across the face, drag any way), Sable BlockSubLevelLiftProvider and the blocks' own values ----
-KD = 0.068882026
-
-
-def lift_kind(name, props):
-    """(L, Kp, Kd, direction of the face) or None. The lift pushes towards the face; "across" acts on the speed through the face."""
-    ns, _, n = name.partition(":")
-    if ns == "create_high_seas":
-        if n == "rudder" or n.endswith("_rudder"):
-            v, d = (0.0, 1.75, KD), props.get("facing")
-        else:
-            return None
-    elif "symmetric_sail" in n:
-        v, d = (0.0, 1.75, KD), {"x": "east", "y": "up", "z": "south"}.get(str(props.get("axis")), props.get("facing"))
-    elif ns == "createpropulsion" and "wing" in n.split("_"):
-        v, d = ({"copycat_wing_8": 0.7125, "copycat_wing_12": 0.95}.get(n, 0.475), 0.75, KD), props.get("facing")
-    elif ns == "create" and (n == "sail_frame" or n.endswith("_sail")) or ns == "aeroengineering" and "copycat_sail" in n:
-        v, d = (0.475, 0.75, KD), props.get("facing")
-    else:
-        return None
-    return v + (d,) if d in DIR else None
 
 
 class Body:

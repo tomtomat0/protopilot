@@ -54,22 +54,22 @@ end
 local PH = {
   pull = { { "terrain", 0.06, "terrain", 0.1, "pullup" }, 9, "warn", 1, 3.5 }, peak = { { "terrain", 0.06, "terrain" }, 9, "warn", 1, 8 }, low = { { "toolow" }, 8, "warn", 1.5, 8 },
   sink = { { "sink" }, 7, "warn", 0.6, 3 }, bank = { { "bank" }, 7, "warn", 0.6, 3.5 }, speed = { { "speed", 0.08, "speed" }, 7, "warn", 0.6, 5 },
-  traffic = { { "traffic", 0.08, "traffic" }, 7, "warn", 2, 8 }, engine = { { "engine" }, 6, "sys", 4, 4 },
+  traffic = { { "traffic", 0.08, "traffic" }, 7, "warn", 2, 8 }, climb = { { "climb", 0.08, "climb" }, 7, "warn", 4, 5 }, descend = { { "descend", 0.08, "descend" }, 7, "warn", 4, 5 }, clear = { { "clear" }, 5, "warn", 4, 5 }, engine = { { "engine" }, 6, "sys", 4, 4 },
   goaround = { { "goaround" }, 6, "sys", 2, 5 }, apoff = { { "apoff" }, 6, "sys", 4, 3 },
-  v1 = { { "v1" }, 4, "to", 0.3, 9 }, rotate = { { "rotate" }, 4, "to", 0.6, 9 }, positive = { { "positive" }, 3, "to", 1.5, 9 },
+  v1 = { { "v1" }, 4, "to", 0.3, 9 }, rotate = { { "rotate" }, 4, "to", 1.0, 9 }, positive = { { "positive" }, 3, "to", 1.5, 9 },
   minimums = { { "minimums" }, 3, "hgt", 0.35, 5 }, retard = { { "retard" }, 3, "hgt", 0.5, 5 },
   h1000 = { { "1000" }, 3, "hgt", 1.5, 5 }, h500 = { { "500" }, 3, "hgt", 1.5, 5 }, h100 = { { "100" }, 3, "hgt", 0.35, 5 },
 }
 local H = { 1000, 500, 100, 50, 40, 30, 20, 10 }
 for i = 4, 8 do PH["h" .. H[i]] = { { tostring(H[i]) }, 3, "hgt", 0.35, 5 } end
-local ORDER = { "h1000", "h500", "h100", "minimums", "h50", "h40", "h30", "h20", "h10", "retard", "v1", "rotate", "positive", "goaround", "apoff", "engine", "traffic", "speed", "bank", "sink", "low", "pull" }
+local ORDER = { "h1000", "h500", "h100", "minimums", "h50", "h40", "h30", "h20", "h10", "retard", "v1", "rotate", "positive", "goaround", "apoff", "engine", "clear", "traffic", "climb", "descend", "speed", "bank", "sink", "low", "pull" }
 local SAY = { h1000 = "ONE THOUSAND", h500 = "FIVE HUNDRED", h100 = "ONE HUNDRED", h50 = "FIFTY", h40 = "FORTY", h30 = "THIRTY", h20 = "TWENTY", h10 = "TEN", v1 = "V1", positive = "POSITIVE RATE",
-  goaround = "GO AROUND", apoff = "AUTOPILOT OFF", engine = "ENGINE FAILURE", traffic = "TRAFFIC, TRAFFIC", speed = "SPEED, SPEED", bank = "BANK ANGLE", sink = "SINK RATE", low = "TOO LOW, TERRAIN", pull = "TERRAIN, PULL UP", peak = "TERRAIN, TERRAIN" }
+  goaround = "GO AROUND", apoff = "AUTOPILOT OFF", engine = "ENGINE FAILURE", traffic = "TRAFFIC, TRAFFIC", climb = "CLIMB, CLIMB", descend = "DESCEND, DESCEND", clear = "CLEAR OF CONFLICT", speed = "SPEED, SPEED", bank = "BANK ANGLE", sink = "SINK RATE", low = "TOO LOW, TERRAIN", pull = "TERRAIN, PULL UP", peak = "TERRAIN, TERRAIN" }
 -- messages of the flight computer that are spoken
-local MSG = { { "^PULL UP", "pull" }, { "^MOUNTAIN AHEAD", "pull" }, { "^PEAK AHEAD", "peak" }, { "^GROUND! AUTO", "low" }, { "^BELOW MSA", "low" }, { "^SPEED LOW", "speed" }, { "^ALPHA PROT", "speed" }, { "^TRAFFIC RULES" }, { "^TRAFFIC", "traffic" },
+local MSG = { { "^PULL UP", "pull" }, { "^MOUNTAIN AHEAD", "pull" }, { "^PEAK AHEAD", "peak" }, { "^GROUND! AUTO", "low" }, { "^BELOW MSA", "low" }, { "^SPEED LOW", "speed" }, { "^ALPHA PROT", "speed" }, { "^TRAFFIC RULES" }, { "^TRAFFIC .*: CLIMBING TO", "traffic", "climb" }, { "^TRAFFIC .*: DESCENDING TO", "traffic", "descend" }, { "^TRAFFIC", "traffic" }, { "^CLEAR OF TRAFFIC", "clear" },
   { "^ENGINES? ?%d* OUT", "engine" }, { "^PROPELLER .*LAND SOON", "engine" }, { "^A PROPELLER STOPPED", "engine" }, { "^RTO: ENGINE", "engine" }, { "^RTO: A? ?PROPELLER", "engine" }, { "^DRILL: ENGINE %d+ OFF", "engine" },
   { "^GO AROUND", "goaround" }, { "^AUTOPILOT OFF", "apoff" }, { "^APPROACH LEFT", "apoff" } }
-local function ofMsg(s) s = tostring(s); for _, q in ipairs(MSG) do if s:find(q[1]) then return q[2] end end end
+local function ofMsg(s) s = tostring(s); for _, q in ipairs(MSG) do if s:find(q[1]) then return q[2], q[3] end end end
 
 -- ----------------------------------------------------------------- player ---
 local cur, wait, last, free = nil, {}, {}, 0      -- what is said now; what waits; when each was said; until when the speaker still sounds
@@ -164,7 +164,11 @@ function m.tone(k, s)      -- true = the voice says that
   if tostring(k):find("^h%d") then return set.hgt end
   local w = (k == "warn" or k == "off") and ofMsg(s); return w and set[PH[w][3]] or nil
 end
-function m.note(s) local k = ofMsg(s); if k then say(k) end end
+function m.note(s)
+  local k, k2 = ofMsg(s); if not k then return end
+  if k == "clear" or k2 then for i = #wait, 1, -1 do local w = wait[i].k; if w == "climb" or w == "descend" or w == "clear" or k == "clear" and w == "traffic" then table.remove(wait, i); last[w] = nil end end end      -- (what no longer holds is not said any more)
+  say(k); if k2 then say(k2) end
+end
 -- a speaker without a cable: the nearest one within 12 blocks of the router, 120 places a tick, only while parked
 local function there(o)
   local R = peripheral.find("peripheral_router"); local x, y, z = o:match("^(%-?%d+) (%-?%d+) (%-?%d+)$"); if not R or not z then return end

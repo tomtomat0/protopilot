@@ -85,7 +85,11 @@ def parts(model, A, R):
     for i, w in enumerate(A.get("wings") or []):
         c = w.get("blocks") or []
         if c:
-            out.append({"id": "wing%d" % (i + 1), "role": "wing", "name": "Wing part %d" % (i + 1), "block": w.get("block") or "", "at": [sum(p[k] for p in c) / len(c) + 0.5 for k in range(3)], "key": c[0][:3], "cells": [p[:3] for p in c[:1500]], "dir": None, "facts": [["Sails", num(w.get("count") or len(c))], ["Kind", "carries" if w.get("lift") else "steadies (carries nothing)"]], "can": []})
+            out.append({"id": "wing%d" % (i + 1), "role": "wing", "name": "Wing part %d" % (i + 1), "block": w.get("block") or "", "at": [sum(p[k] for p in c) / len(c) + 0.5 for k in range(3)], "key": c[0][:3], "cells": [p[:3] for p in c[:1500]], "dir": None, "facts": [["Sails", num(w.get("count") or len(c))], ["Kind", kind_of(w)], ["Lift of each block", worth(w)]], "can": []})
+    for i, u in enumerate(A.get("liftUnknown") or []):
+        c = u["places"]
+        out.append({"id": "nolift%d" % (i + 1), "role": "wing", "name": "Lift not known", "block": u["block"], "at": [sum(p[k] for p in c) / len(c) + 0.5 for k in range(3)], "key": c[0][:3], "cells": [p[:3] for p in c[:1500]], "dir": None,
+                    "facts": [["Blocks", num(u["count"])], ["Lift", "not known: " + u["why"]], ["What happens", "not counted here; the autopilot measures it in flight"]], "can": []})
     for i, b in enumerate(R["balloons"]):
         out.append({"id": "balloon%d" % (i + 1), "role": "balloon", "name": "Balloon %d" % (i + 1), "block": "", "at": b["at"], "key": [int(v) for v in b["at"]], "cells": b["burners"], "dir": [0, 1, 0], "length": 1.0,
                     "facts": [["Room inside", num(b["volume"], "m\u00b3")], ["Burners below", num(len(b["burners"]))], ["Hot air at full power", num(b["can"], "m\u00b3")], ["Carries near the ground", num(1.5 * b["can"]) + " of %.0f weight" % (A.get("mass") or 0)]], "can": []})
@@ -144,10 +148,32 @@ def quick(A):
         return {}, []
 
 
+def kind_of(w):
+    if w.get("facing") not in ("up", "down"):
+        return "stands upright: steadies, carries nothing"
+    if not w.get("lift"):
+        return "carries only with the nose up" if w.get("across") else "only brakes"
+    return "carries" if w["facing"] == "up" else "looks down: pushes down"
+
+
+def worth(w):
+    L, K = w.get("lift") or 0, w.get("across") or 0
+    if abs(L - 0.475) < 1e-6 and abs(K - 0.75) < 1e-6:
+        return "that of an ordinary sail"
+    return "%.3g at once, %.3g with the angle (ordinary sail: 0.475 and 0.75)" % (L, K)
+
+
+def carries(w):
+    """How much one block of this wing part carries 5 degrees nose up (an ordinary sail: 0.54). Upright ones carry nothing"""
+    return ((w.get("lift") or 0) if w.get("facing") == "up" else -(w.get("lift") or 0)) + 0.087 * (w.get("across") or 0) if w.get("facing") in ("up", "down") else 0.0
+
+
 def lift_centre(A):
     """The middle of all sails that carry (x, y, z), or None"""
-    W = [(w["centre"], w["count"] * w["lift"]) for w in A.get("wings") or [] if w.get("lift") and w.get("centre")]
+    W = [(w["centre"], w["count"] * carries(w)) for w in A.get("wings") or [] if w.get("centre") and carries(w)]
     n = sum(k for _, k in W)
+    if n < 1e-6:
+        return None
     return [sum(c[i] * k for c, k in W) / n for i in range(3)] if n else None
 
 

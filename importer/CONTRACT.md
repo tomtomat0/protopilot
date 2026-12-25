@@ -26,6 +26,9 @@ analysis = { "format": 1, "source": source, "mass":.., "com":[x,y,z], "inertia":
              "props": [ propellers that push along the nose axis and can be set by the computer, one entry per control: pos, control (words), sails, thrust, "used": true if the profile
                         flies with them. Only used when no thruster pushes ahead. ],
              "profile": the content of /aircraft.txt as the Lua program setup.lua would write it (same keys, same meaning), as far as it can be known offline,
+             "liftRead": { block: [L, Kp, Kd, "facing" | "axis"] } numbers of wing blocks read from the mods folder (analyze_lift.py),
+             "liftUnknown": [ {"block", "count", "places", "why"} ] wing blocks whose lift nobody knows: not counted, measured in flight,
+             "liftOpen": true when these are more than 3 % of the wing (then no test flights and no lift number in the files),
              "unknown": [ keys of the profile the setup program in the game still has to measure, with why ],
              "confidence": { key: 0..1 }, "findings": [ {"level": "error|warn|info", "text": plain words for a player, "fix": what to change or None } ] }
 An engine in the profile is a place {x,y,z} (a thruster, setPower 0..15) or a place with a propeller, the numbers standing still at sea level and at full speed:

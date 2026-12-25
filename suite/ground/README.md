@@ -10,6 +10,7 @@ Both only watch until you allow more: an aircraft takes orders only when REMOTE 
 
 1. Place a golden (advanced) computer with an **ender modem** on it (it reaches everywhere; a normal wireless modem only a few hundred blocks). Any golden monitors you like touch the computer: from 2 x 2 up to 8 x 6 blocks, several if you want.
 2. Right-click the computer and drag all files of this folder onto its window: `startup.lua`, `tower.lua`, `remote.lua`, `pp_ground.lua` and `pp_radio.lua`.
+   Or put the files on a floppy disk, and the disk into a drive next to the computer: it installs them by itself.
 3. Hold Ctrl+R until it restarts.
 4. Type the group code that your aircraft shows on its page RADIO LINK. No code yet? Tap NEW CODE and type that one into the aircraft.
 
@@ -18,7 +19,7 @@ That is all. Aircraft and airports appear by themselves as soon as an aircraft s
 - **Tap an aircraft** (or its name in the list): height, speed, fuel, time to landing, and the buttons GO TO, LAND, HOLD, TAKE OFF, ABORT. The first tap asks, the second one sends. Then you see what the aircraft answers, or NO ANSWER.
 - **Map**: + and - zoom, ALL shows everything again, a tap on an empty place moves the map there. On the computer's own screen you can also pull it with the mouse and use the wheel.
 - **Board**: tap it for its menu; AIRPORT chooses one airport, so each airport can have its own board.
-- **Airports** come from the aircraft: at once the ones they fly to, and all of them when you tap RADIO LINK, AIRPORTS, SHARE MINE on an aircraft. SEND TO ALL in SETUP, AIRPORTS offers the tower's list to every aircraft.
+- **Airports** come from the aircraft. A plane sends all its runways by itself when it hears a new tower; RADIO LINK, AIRPORTS, SHARE MINE on the plane sends them again. Helicopters, multicopters, VTOLs and airships only tell the pad they fly to or stand on. SEND TO ALL in SETUP, AIRPORTS offers the tower's list to every aircraft.
 - **LOCK** (SETUP, SCREENS) makes a monitor for looking only: good for a public hall.
 - With a speaker next to the computer it rings when there is a new warning.
 

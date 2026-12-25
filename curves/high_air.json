@@ -1,0 +1,53 @@
+{
+    "dimension": "minecraft:overworld",
+    "priority": 0,
+    "universal_drag": 0.09,
+    "base_gravity": [
+        0.0,
+        -11.0,
+        0.0
+    ],
+    "base_pressure": 1.0,
+    "pressure_function": [
+        {
+            "altitude": -64.0,
+            "value": 1.161082,
+            "slope": -0.001365
+        },
+        {
+            "altitude": 63.0,
+            "value": 1.0,
+            "slope": -0.001176
+        },
+        {
+            "altitude": 200.0,
+            "value": 0.851197,
+            "slope": -0.001001
+        },
+        {
+            "altitude": 320.0,
+            "value": 0.739167,
+            "slope": -0.000869
+        },
+        {
+            "altitude": 500.0,
+            "value": 0.598151,
+            "slope": -0.000703
+        },
+        {
+            "altitude": 800.0,
+            "value": 0.420331,
+            "slope": -0.000494
+        },
+        {
+            "altitude": 1000.0,
+            "value": 0.0,
+            "slope": -0.004203
+        }
+    ],
+    "magnetic_north": [
+        0.0,
+        0.0,
+        0.0
+    ]
+}

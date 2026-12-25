@@ -8,7 +8,7 @@ import math
 import os
 import re
 
-from . import analyze_aero as aero, analyze_engines as eng, analyze_findings as find, analyze_parts as parts, analyze_props as props
+from . import analyze_aero as aero, analyze_engines as eng, analyze_findings as find, analyze_lift as lift, analyze_parts as parts, analyze_props as props
 from .analyze_geo import DIR, G, Body, add, to_rel
 
 K_OF = {"west": 0, "south": 1, "east": 2, "north": 3}
@@ -63,6 +63,12 @@ def _analyze(model, configs, A):
     cfg, where = eng.config(configs, model.get("source"))
     rules = eng.Rules(cfg)
     N.append("Thruster strength: " + ("from the game's settings (%s)." % where if where else "the mod's normal values, because the settings of the game (config/createpropulsion-common.toml) were not found."))
+
+    # ---- which blocks carry in the air: each mod has its own numbers ----
+    A["liftRead"], A["liftUnknown"] = lift.look(body.all, body.table.spaces, model.get("source"), model.get("places"))
+    lift.use(A["liftRead"], A["liftUnknown"])
+    if A["liftRead"]:
+        N.append("Lift read from the files of the mods: " + ", ".join("%s (%.4g without an angle, %.4g with it)" % (k, v[0], v[1]) for k, v in sorted(A["liftRead"].items())[:8]))
 
     # ---- weight and balance ----
     M, com, I3, sure = body.weigh()
@@ -317,5 +323,7 @@ def _analyze(model, configs, A):
     for k, why_ in (("wheelFree", "how far the wheels hang down in the air is measured on the first flight"), ("liftoffSpeed", "found on the first takeoff; the speed given here is worked out from the wings"),
                     ("signs", "the setup moves every flap once and looks which way it goes: that proves the sides given here")):
         un.append({"key": k, "why": why_})
+    known = sum(w["count"] for w in A["wings"] if w["lift"] or w["across"])
+    A["liftOpen"] = sum(u["count"] for u in A["liftUnknown"]) > 0.03 * known      # so many that the numbers here say little about the wing
     find.findings(A, dict(body=body, com=com, M=M, I=I, T=T, E=E, drive=drive, pdrive=pdrive, ptrouble=ptrouble, other=other, S=S, W=W, on=on, mains=mains, steer=steer, tail=tail, stand=stand, air=air, power=power, room=room,
                           PR=PR, RR=RR, face=face, see=see, strike=strike, drag=drag, gear=gear, pitch=pitch, fm=fm, fuel=fuel, both=both, hung=hung, moved=moved, cf=cf, sure=sure, fwd=fwd, where=where, k=(k1, k2), tips=(p1, p2), span=span))

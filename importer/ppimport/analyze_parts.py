@@ -1,5 +1,6 @@
 """Finding the parts of an aircraft: which way it flies, computer and routers, wheels, control surfaces, wings."""
 from . import analyze_aero as aero
+from .analyze_lift import flap_kind
 from .analyze_geo import CCW, CW, DIR, NAME, OPP, add, lift_kind, right_of, short, to_rel, word
 
 # radius of the tires: TireLike in Create: Offroad, CustomTireLike in Offroad Step Up
@@ -17,9 +18,9 @@ def frame(com, fwd):
     return (lambda p: turn((p[0] - com[0], p[1] - com[1], p[2] - com[2]))), turn
 
 
-def element(p, name, props, turn, see):
-    k = lift_kind(name, props)
-    if not k:
+def element(p, name, props, turn, see, flap=False):
+    k = (flap_kind if flap else lift_kind)(name, props)
+    if not k or flap and not (k[0] or k[1]):      # (a sail that only brakes steers nothing)
         return None
     return see((p[0] + 0.5, p[1] + 0.5, p[2] + 0.5)) + turn(DIR[k[3]]) + k[:3]
 
@@ -237,7 +238,7 @@ def surfaces(body, see, turn, I, rr):
             continue
         be, m = body.be.get(p, {}), asm.get(p)
         cells = m["cells"] if m else body.pick_up(p, f)
-        E = [e for q, (a, b) in cells.items() for e in [element(q, a, b, turn, see)] if e]
+        E = [e for q, (a, b) in cells.items() for e in [element(q, a, b, turn, see, True)] if e]
         lim = be.get("ScrollValue")
         usable = "flap_bearing" in s
         o = {"pos": list(p), "block": n, "facing": f, "usable": usable, "analog": "analog" in s, "assembled": bool(m), "blocks": len(cells), "sails": len(E), "limit": lim,

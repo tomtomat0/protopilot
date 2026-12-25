@@ -15,6 +15,7 @@ Your worlds and the game are only read, never changed.
 - **Windows:** unpack the download, then double-click `Start on Windows.bat`.
 - **Mac:** double-click `Start on Mac.command`. If the Mac refuses the first time: right-click it, then Open.
 - **Linux:** `./start.sh`, or `python3 protopilot_import.py`
+- **From the source folder:** the start files are only in the packed download. Use `python3 protopilot_import.py`. The desktop program Protopilot can do all of this, too.
 
 A page opens in your browser. It works without internet, and only this computer can see it.
 

@@ -182,8 +182,9 @@ def prepare(R, A, model):
         C["lift"] = lift
     if C.get("wings"):
         W = A.get("wings") or []
-        n = sum(w["count"] for w in W)
-        C["wings"] = dict(C["wings"], area=n, pos=triple(R["see"]([sum(w["centre"][i] * w["count"] for w in W) / n for i in range(3)])) if n else triple((0, 0, 0)))
+        from .understand import lift_centre
+        at_ = lift_centre(A)      # (each block with what it carries; upright ones carry nothing)
+        C["wings"] = dict(C["wings"], area=sum(w["count"] for w in W if w["facing"] in ("up", "down") and (w["lift"] or w["across"])), pos=triple(R["see"](at_)) if at_ else triple((0, 0, 0)))
     N = max(C["mass"], 1) ** (2 / 3)      # drag of plain blocks is not known: the same rule of thumb as suite/hover/mkcraft.lua (a guess)
     D = C.get("drag") or {}
     C["drag"] = {"f": round(D.get("f", 0) + 0.35 * N, 2), "r": round(D.get("r", 0) + 0.5 * N, 2), "u": round(D.get("u", 0) + 0.6 * N, 2)}

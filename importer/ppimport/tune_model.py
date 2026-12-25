@@ -71,7 +71,9 @@ def lua_keys(v):
 
 def from_analysis(a):
     """The analysis of analyze.py -> flight model. Uses the places of all wing blocks and flaps in it, not its summary."""
-    from .analyze_geo import DIR, lift_kind, right_of
+    from .analyze_geo import DIR, right_of
+    from .analyze_lift import flap_kind, use
+    use(a.get("liftRead"), a.get("liftUnknown"))
     M, com, prof = a.get("mass"), a.get("com"), lua_keys(a.get("profile") or {})
     if not M or not com or not a.get("inertia") or not all(a["inertia"]):
         raise Missing("The weight of this aircraft is not known, so its flight cannot be worked out.")
@@ -86,7 +88,7 @@ def from_analysis(a):
     def elements(cells):
         out = []
         for x, y, z, name, props in cells or []:
-            k = lift_kind(name, props)
+            k = flap_kind(name, props)
             if k:
                 out.append(see((x, y, z)) + turn(DIR[k[3]]) + tuple(k[:3]))
         return out
@@ -100,7 +102,8 @@ def from_analysis(a):
             continue
         axis = turn({"x": (1, 0, 0), "y": (0, 1, 0), "z": (0, 0, 1)}[s["axis"]])
         rel = [int(v) for v in s["rel"]]
-        flaps.append({"at": "%d,%d,%d" % tuple(rel), "pr": s["pr"], "E": E, "pivot": see(s["pos"]), "axis": axis, "deg": min(float(s.get("deg") or 20), 45.0), "rpm": abs(s.get("speed") or 0) or None})
+        flaps.append({"at": "%d,%d,%d" % tuple(rel), "pr": s["pr"], "E": E, "pivot": see(s["pos"]), "axis": axis, "deg": min(float(s.get("deg") or 20), 45.0), "rpm": abs(s.get("speed") or 0) or None,
+                      "pitch": "pitch" in s["group"]})
         for ax in s["group"]:
             side = (s.get("sides") or {}).get(ax)
             if side:
@@ -143,10 +146,57 @@ def from_analysis(a):
     if st.get("tailStrike"):
         m["P"]["tailStrike"] = max(float(st["tailStrike"]), 0.6)
     m["real"], m["notes"] = real, note
+    m["ab"], m["ab0"], m["liftOpen"] = wing_law(a, fixed, flaps, I), (m["P"]["K0"], m["P"]["liftS"]), bool(a.get("liftOpen"))
     lost = a.get("aero") or {}
     if lost.get("liftB") and abs(m["aero"]["slope"] / lost["liftB"] - 1) > 0.15:
         note.append("lift: %.0f here, %.0f in the analysis (some moving parts are not flaps the autopilot can use)" % (m["aero"]["slope"], lost["liftB"]))
     return m
+
+
+S9 = math.sin(math.radians(9))
+K9 = 0.475 + 0.75 * S9      # what the autopilot counts as 1 x its lift number: an ordinary sail 9 degrees nose up
+
+
+def wing_law(a, fixed, flaps, I):
+    """[a, b]: lift = pressure x speed x (a + b sin(angle)), how the whole aircraft carries when the elevator holds the nose. None: every wing is an ordinary one
+    that looks up, and the autopilot's own numbers are right."""
+    flat = [w for w in a.get("wings") or [] if w["facing"] in ("up", "down") and (w["lift"] or w["across"])]
+    if not flat or all(w["facing"] == "up" and abs(w["lift"] * 0.75 - w["across"] * 0.475) < 1e-6 for w in flat):
+        return None
+    lift = [q for q in flaps if q.get("pitch")]
+    rest = fixed + [e for q in flaps if q not in lift for e in q["E"]]
+    sign = [1 if ta.flap(q["E"], q["pivot"], q["axis"], 10, I)[0] >= 0 else -1 for q in lift]
+
+    def carry(deg):
+        r = math.radians(deg)
+
+        def at(d):
+            E = rest + [e for q, s in zip(lift, sign) for e in ta.turned(q["E"], q["pivot"], q["axis"], s * max(min(d, q["deg"]), -q["deg"]))]
+            f = ta.forces(E, math.cos(r), 0.0, -math.sin(r))
+            return f[2] * math.cos(r) + f[0] * math.sin(r), f[3]
+        lo, hi = -45.0, 45.0
+        for _ in range(30 if lift else 0):
+            mid = (lo + hi) / 2
+            lo, hi = (lo, mid) if at(mid)[1] > 0 else (mid, hi)
+        return at((lo + hi) / 2)[0]
+    k1, k9 = carry(1), carry(9)
+    if k9 <= 0 or k9 <= k1:
+        return None
+    s1 = math.sin(math.radians(1))
+    B = (k9 - k1) / (S9 - s1)
+    A0 = max(k9 - B * S9, 0.0)
+    return [A0, (k9 - A0) / S9]
+
+
+def seen(m):
+    """(A, B, N) as the autopilot counts it: lift = pressure x speed x N x (A + B sin(angle)), with A + B sin 9 = 0.592 as ordinary sails have it. None: see wing_law"""
+    if not m.get("ab"):
+        return None
+    P = m["P"]
+    k, s = m["ab0"]      # (wing blocks added to try something, or a model with a little less lift)
+    a, b = max(m["ab"][0] + ta.L0 * (P["K0"] - k), 0.0), m["ab"][1] + P["K0"] * P["liftS"] - k * s
+    n = (a + b * S9) / K9
+    return a / n, b / n, n
 
 
 def e_(e, i):

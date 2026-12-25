@@ -1,4 +1,4 @@
-# Protopilot as one file for Windows and Linux, and the zip for everybody else. By hand (Actions > build > Run workflow) or with a tag like v3.2: then a draft release holds the files.
+# Protopilot as one file for Windows and Linux, and the zip for everybody else. By hand (Actions > build > Run workflow) or with a tag like v3.5: then a draft release holds the files.
 name: build
 on:
   workflow_dispatch:
@@ -20,7 +20,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y lua5.4 luajit
       - name: Program and import
         run: |
-          ls suite/app/tests/test_{suite,replay,land,window}.py importer/tests/test_*.py | xargs -P 4 -I{} sh -c 'timeout 600 python3 -W ignore {} > /tmp/$(basename {}).log 2>&1 && echo "ok {}" || { cat /tmp/$(basename {}).log; echo "FAILED {}"; exit 1; }'
+          ls suite/app/tests/test_{suite,replay,land,window,wings_app}.py importer/tests/test_*.py | xargs -P 4 -I{} sh -c 'timeout 600 python3 -W ignore {} > /tmp/$(basename {}).log 2>&1 && echo "ok {}" || { cat /tmp/$(basename {}).log; echo "FAILED {}"; exit 1; }'
           node suite/app/tests/test_page.mjs
       - name: Hovering craft
         run: |

@@ -42,7 +42,7 @@ with tempfile.TemporaryDirectory() as tmp:
     # what is really said, of joined words
     SAID = {n: [n] for n in W}
     TEXT = {'100': 'one hundred', '500': 'five hundred', '1000': 'one thousand', '50': 'fifty', '40': 'forty', '30': 'thirty', '20': 'twenty', '10': 'ten', 'v1': 'v one', 'pullup': 'pull up', 'toolow': 'too low terrain', 'positive': 'positive rate', 'sink': 'sink rate', 'bank': 'bank angle',
-        'goaround': 'go around', 'apoff': 'autopilot off', 'engine': 'engine failure'}
+        'goaround': 'go around', 'apoff': 'autopilot off', 'engine': 'engine failure', 'clear': 'clear of conflict'}
     print('\nclip        seconds kHz  bytes  loudness  peak  edge  clear(file) clear(at the player)')
     rows = []
     for n, y in Y.items():
@@ -50,7 +50,7 @@ with tempfile.TemporaryDirectory() as tmp:
         print(f'{n:11s} {len(y) / R:5.2f}  {48 // F[n]:3d}  {len(W[n][1]):5d}  {l:6.1f} dB {np.abs(y).max():4d}  {rows[-1][3]:3d}     {a:.3f}      {b:.3f}')
     l = np.array([r[1] for r in rows]); test('loudness within 3 dB: %.1f to %.1f dB' % (l.min(), l.max()), l.max() - l.min() < 3); test('nothing clipped (share of samples at the stop: %.4f)' % max(r[6] for r in rows), max(r[6] for r in rows) < 0.002)
     test('no clicks at the ends (largest first or last sample: %d of 127)' % max(r[3] for r in rows), max(r[3] for r in rows) <= 8); test('clear: file mean %.3f, at the player mean %.3f, worst %.3f' % (np.mean([r[4] for r in rows]), np.mean([r[5] for r in rows]), min(r[5] for r in rows)), np.mean([r[5] for r in rows]) > 0.9 and min(r[5] for r in rows) > 0.75)
-    size = os.path.getsize(DAT); test('size %d bytes, limit 64000' % size, size <= 64000)
+    size = os.path.getsize(DAT); test('size %d bytes, limit 71000' % size, size <= 71000)
     # told apart? the recogniser knows only other voices
     T = {}
     for v in ('en-us', 'en-gb-x-rp', 'en-us+m7', 'en-gb+m1'):

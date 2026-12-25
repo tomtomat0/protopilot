@@ -270,6 +270,10 @@ def hover(A, R, air=None, line=None):
     out.append(card("forward", "green" if pull else "red", "Moving forward", "Propellers push it, %s." % how if F else "It moves by leaning forward, %s." % how if pull else "Nothing pushes it forward%s." % (", and a gyroscopic rotor always pulls straight up" if stiff else ""), ("about %d m/s" % v if known else "ok") if v else "missing", None if pull else core.TWO, ids(ahead)))
     if kind == "vtol" and R["wingSpeed"]:
         out.append(card("wings", "green" if R["wingSpeed"] < 0.8 * v else "yellow", "Wings", "Its wings carry it from about %d m/s on%s." % (R["wingSpeed"], "" if R["wingSpeed"] < 0.8 * v else ", which it hardly reaches: it will fly on its rotors"), "%d m/s" % R["wingSpeed"]))
+    if A.get("liftOpen"):      # (the plane's card has it from the findings)
+        U = A["liftUnknown"]
+        out.append(card("wings", "yellow", "Wing blocks", "How much these blocks carry is not known: %s. They are not counted, so the speed at which its wings carry it is not known either." % ", ".join("%d %s" % (u["count"], u["block"]) for u in U[:4]),
+                        "not known", "Try the first flight with a lot of room. Reading the aircraft from inside the game's own folder lets me look into the mod.", [u["places"][0] for u in U]))
     # ---- power and what the computer can reach
     seen = set()
     for a in live:

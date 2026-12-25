@@ -29,7 +29,7 @@ How to fly: [the pilot guide](MCDU-GUIDE.md). How the program works, step by ste
 | `suite/voice/` | The cockpit voice |
 | `suite/app/`, `importer/` | The desktop program, and what reads and understands an aircraft |
 | `suite/parts/` | What the engines, propellers and wings of the mods do |
-| `tools/sim/` | The simulator of planes, with some 300 test flights |
+| `tools/sim/` | The simulator of planes, with some 350 test flights |
 
 ## Build and test
 Python 3.9 or newer and Lua 5.4 (LuaJIT for the hover tests). Nothing else.
@@ -39,7 +39,7 @@ python3 -W ignore suite/app/tests/test_suite.py                      # its tests
 suite/hover/test.sh                                                  # hovering craft
 python3 tools/sim/regress.py src/fms.lua src/mcdu.lua zone           # planes; without a name: all of them
 ```
-The one-file versions are built on GitHub: *Actions > build > Run workflow*, or a tag like `v3.4`, which also makes a draft release.
+The one-file versions are built on GitHub: *Actions > build > Run workflow*, or a tag like `v3.5`, which also makes a draft release.
 
 ## Licence
 [MIT](LICENSE): use it, change it and pass it on, as long as the copyright notice stays with it. Parts made by others, and their licences: [THIRD-PARTY.md](THIRD-PARTY.md).
