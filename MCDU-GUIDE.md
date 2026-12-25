@@ -182,6 +182,16 @@ It takes off, flies there and lands. Then a card shows how soft the landing was:
 
 **?** at the top left explains the page you are on.
 
+### Find a name in a long list
+
+![Animation: tap SEARCH, tap C and A, only CANYON and CASTLE are left, tap CASTLE](docs/guide/search.gif)
+
+Lists with more than one entry have a **SEARCH** bar at the top: airports, waypoints, saved flight plans and no-fly zones.
+
+- **On a monitor:** tap SEARCH, then the letters. One or two are often enough.
+- **On the computer itself:** just type.
+- The red **X** shows the whole list again.
+
 ## 6. What happens on a flight
 
 ![Animation: takeoff, climb, cruise, descent, final approach and touchdown](docs/guide/flight.svg)
@@ -368,7 +378,7 @@ Install it as in chapter 2. These aircraft have their own screen.
 
    ![Animation: on its first flight a helicopter climbs 3 blocks and makes small test movements](docs/guide/hover.svg)
 
-3. To save a landing pad, open **PLACES** and tap **SAVE THIS SPOT**.
+3. To save a landing pad, open **PLACES** and tap **SAVE THIS SPOT**. With many places, **SEARCH** finds one by its name.
 4. **FLY & LAND** (two taps) goes there and lands.
 
 ![The FLY page of a hovering craft with numbers](docs/guide/hover-fly.png)

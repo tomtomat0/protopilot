@@ -27,6 +27,13 @@ local function see(W, s) W.ui.redraw(); if not text(W):find(s, 1, true) then err
 local ONLY = arg[3]
 local function check(name, fn) if ONLY and not name:find(ONLY, 1, true) or os.getenv("NOMONKEY") and name:find("monkey") then return end; local ok, e = xpcall(fn, function(m) return tostring(m) .. (os.getenv("TB") and debug.traceback() or "") end); if ok then good = good + 1; print("ok   ui " .. name) else bad = bad + 1; print("FAIL ui " .. name .. ": " .. tostring(e)) end end
 
+check("search in the places and zones", function() local W, U = open(Sim.loadCraft("quad")); local H = W.H; run(W, 1); tap(W, "PLACES"); U.redraw()
+  for i, n in ipairs({ "ALPHA", "BRAVO", "NORTH", "NORTH2", "FARNOR", "MINE", "PORT", "TOWER" }) do H.pads[n] = { x = i * 100, z = 0, y = 64 } end
+  local function has(s) U.redraw(); return text(W):find(s, 1, true) end; local function keys(s) for c in s:gmatch(".") do U.event("char", c) end end
+  see(W, "SEARCH"); assert(not has("TOWER"), "far one on page 1"); keys("tow"); see(W, "TOWER"); see(W, "1 of 8"); assert(not has("ALPHA")); shot(W, "search")
+  for _ = 1, 3 do U.event("key", "backspace", false) end; see(W, "ALPHA"); keys("nor"); assert(has("NORTH") < has("FARNOR"), "order"); keys("xq"); see(W, "Nothing with NORXQ"); tap(W, "END SEARCH"); see(W, "ALPHA")
+  tap(W, "SEARCH"); tap(W, "P"); tap(W, "O"); tap(W, "DONE"); see(W, "PORT"); assert(not has("ALPHA")); tap(W, "PORT"); assert(U.place == "PORT"); tap(W, "FLY"); tap(W, "PLACES"); see(W, "ALPHA")
+  keys("tow"); tap(W, "FLY & LAND"); tap(W, "TAP AGAIN"); assert(run(W, 40, function() return H.M.tname == "TOWER" end), "goes to " .. tostring(H.M.tname) .. " " .. tostring(H.M.msg)) end)
 check("a flight by touch, quad", function()
   local W, U = open(Sim.loadCraft("quad")); local H = W.H; run(W, 1); shot(W, "fly_parked"); tap(W, "PLACES"); shot(W, "places_empty")
   tap(W, "TYPE X Z"); shot(W, "entry_name"); typed(W, "farm"); shot(W, "entry_num"); typed(W, "80"); typed(W, "-40"); typed(W, "64"); see(W, "FARM"); assert(H.pads.FARM.x == 80 and H.pads.FARM.z == -40 and H.pads.FARM.y == 64, "place wrong")

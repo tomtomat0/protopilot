@@ -210,8 +210,8 @@ local function putZone(q, old) local s, ok = H.HM.zPut(q, old); toast(s, not ok 
 function U.saveZone(q)      -- its name and how high it reaches, then into the list
   U.ask("THIS NO-FLY ZONE (NO Y: ANY HEIGHT)", { { label = "NAME", kind = "name", max = 8, opt = true }, { label = "UP TO Y", kind = "num", opt = true } }, function(v) q.n, q.top = v[1], v[2]; if putZone(q) then U.zd = nil; U.scr = "zones" end end) end
 function SC.zones(t)
-  local HM = H.HM; local L = HM.zL0; tx(t, 2, 3, #L == 0 and "NO NO-FLY ZONES" or fmt("NO-FLY ZONES (%d)", #L), colors.cyan); pager(t, #L, 5, 3)
-  if #L == 0 then for i, s in ipairs(wrap("Places it must not fly into, turrets for example. It goes round them by itself and stops in front of them. A circle, or an area whose corners you tap on the map.", 48)) do tx(t, 2, 4 + i, s, colors.lightGray) end end
+  local HM = H.HM; local L = HM.zL0; tx(t, 2, 3, #L == 0 and "NO NO-FLY ZONES" or fmt("NO-FLY ZONES (%d)", #L), colors.cyan); local all = #L; L = U.find(t, "zones", L); pager(t, #L, 5, 3)
+  if all == 0 then for i, s in ipairs(wrap("Places it must not fly into, turrets for example. It goes round them by itself and stops in front of them. A circle, or an area whose corners you tap on the map.", 48)) do tx(t, 2, 4 + i, s, colors.lightGray) end end
   for i = 1, 5 do local q = L[U.pg * 5 + i]; if q then local y = 3 + i * 2; local x, z = q.x, q.z; if q.p then x, z = 0, 0; for _, w in ipairs(q.p) do x, z = x + w[1] / #q.p, z + w[2] / #q.p end end; local k = "z" .. q.n
     btn(t, 2, y, 29, y, "", colors.gray, nil, function() U.mx, U.mz = round(x), round(z); U.sel = nil; U.zd = nil; U.scr = nil; U.tab = "map"; local r = q.r or 0; for _, w in ipairs(q.p or {}) do r = max(r, sqrt((w[1] - x) ^ 2 + (w[2] - z) ^ 2)) end; for j, m in ipairs(ZOOM) do U.zoom = j; if r < m * 9 then break end end end); U.hits[#U.hits][6] = "zone " .. q.n
     tx(t, 3, y, q.n, q.off and colors.lightGray or colors.red, colors.gray); tx(t, 12, y, (km(dist(x, z)) .. " " .. compass(dirTo(x, z)) .. (q.top and " <Y" .. q.top or "")):sub(1, 17), colors.white, colors.gray)
@@ -224,10 +224,31 @@ function SC.zones(t)
 end
 
 -- ---------------------------------------------------------------- PLACES ---
+-- the search bar of a list, in row 4: gives back what contains the typed letters, names that begin with them first. A tap opens the keys, on a
+-- real keyboard one just types
+function U.find(t, id, L)
+  if U.fq and U.fq.id ~= id then U.fq = nil end
+  local q = U.fq and U.fq.q or ""; U.fS = nil
+  if #L < 2 and q == "" then return L end
+  U.fS = id; local a, b = {}, {}
+  for _, v in ipairs(L) do local i = tostring(v.n):upper():find(q, 1, true); if i == 1 then a[#a + 1] = v elseif i then b[#b + 1] = v end end
+  if q == "" then a = L else for _, v in ipairs(b) do a[#a + 1] = v end end
+  btn(t, 2, 4, 34, 4, "", colors.lightGray, nil, function() U.ask("SEARCH (EMPTY = SHOW ALL)", { { label = "NAME", kind = "name", opt = true, v = q } }, function(v) U.setFind(id, v[1] or "") end) end); U.hits[#U.hits][6] = "SEARCH"
+  tx(t, 3, 4, q == "" and "SEARCH" or q .. "_", colors.black, colors.lightGray)
+  if q ~= "" then local n = fmt("%d of %d", #a, #L); tx(t, 34 - #n, 4, n, #a == 0 and colors.red or colors.gray, colors.lightGray); btn(t, 36, 4, 41, 4, "X", colors.brown, nil, function() U.setFind(id, "") end); U.hits[#U.hits][6] = "END SEARCH"
+    if #a == 0 then tx(t, 2, 6, "Nothing with " .. q .. ".", colors.lightGray) end end
+  return a
+end
+function U.setFind(id, q) U.fq = q ~= "" and { id = id, q = q:upper():sub(1, 10) } or nil; U.pg = 0 end
+function U.findKey(c)      -- a key while a list with a search bar is on the screen
+  local q = U.fq and U.fq.id == U.fS and U.fq.q or ""
+  if c == "DEL" then q = q:sub(1, -2) elseif c:match("^[%w_]$") then q = q .. c else return end
+  U.setFind(U.fS, q)
+end
 function SC.places(t)
   local L = {}; for n, p in pairs(H.pads) do L[#L + 1] = { n = n, p = p, d = dist(p.x, p.z) } end; table.sort(L, function(a, b) if a.d ~= b.d then return a.d < b.d end return a.n < b.n end)
-  tx(t, 2, 3, #L == 0 and "NO PLACES YET" or "LANDING PADS AND PLACES", colors.lightGray); pager(t, #L, 5, 3)
-  if #L == 0 then for i, s in ipairs(wrap("Stand on the pad and tap SAVE THIS SPOT, or type coordinates. HOME is saved by itself at the first takeoff.", 48)) do tx(t, 2, 5 + i, s, colors.lightGray) end end
+  tx(t, 2, 3, #L == 0 and "NO PLACES YET" or "LANDING PADS AND PLACES", colors.lightGray); local all = #L; L = U.find(t, "places", L); pager(t, #L, 5, 3)
+  if all == 0 then for i, s in ipairs(wrap("Stand on the pad and tap SAVE THIS SPOT, or type coordinates. HOME is saved by itself at the first takeoff.", 48)) do tx(t, 2, 5 + i, s, colors.lightGray) end end
   for i = 1, 5 do local q = L[U.pg * 5 + i]; if q then local y = 3 + i * 2; local on = M.tname == q.n and M.mode == "GOTO" and flying()
     btn(t, 2, y, 34, y, "", on and colors.blue or colors.gray, nil, function() U.place = q.n; U.scr = "place" end); U.hits[#U.hits][6] = q.n
     tx(t, 3, y, "\4 " .. q.n, colors.lime, on and colors.blue or colors.gray); tx(t, 17, y, km(q.d) .. " " .. compass(dirTo(q.p.x, q.p.z)), colors.white, on and colors.blue or colors.gray)
@@ -342,7 +363,7 @@ function U.draw(t)
   for i, b in ipairs(TABS) do local x = 1 + (i - 1) * 10; local on = U.tab == b[1]; btn(t, x, 1, i == 5 and W or x + 8, 1, b[2], on and colors.cyan or colors.gray, nil, function() U.tab = b[1]; U.scr = nil; U.pg = 0; U.ent = nil; U.zd = nil end) end
   local s, c = U.status(); local a = U.alert(); tx(t, 2, 2, s, c); if a then local x = max(#s + 4, W - #a); tx(t, x, 2, a, colors.red) end
   if M.mode == "STICK" and U.tab == "fly" and not U.scr then U.scr = "stick" end
-  SC[U.scr or U.tab](t)
+  U.fS = nil; SC[U.scr or U.tab](t); if not U.fS and U.scr ~= "entry" and U.scr ~= "place" then U.fq = nil end
   if U.toast and now() - U.toastT < 6 then tx(t, 1, 16, (" " .. U.toast .. (" "):rep(W)):sub(1, W), U.toastBad and colors.white or colors.black, U.toastBad and colors.red or colors.lime)
   elseif not (U.tab == "map" and (U.sel or U.zd)) and not U.scr and M.msg ~= "" and S.t - (M.msgT or -1e9) < 25 then tx(t, 2, 16, M.msg, colors.lightBlue) end
 end
@@ -376,8 +397,10 @@ function U.event(ev, a, b, c)
   elseif ev == "file_transfer" then local ok, e = pcall(function() local e; for _, f in ipairs(a.getFiles()) do local s = f.readAll(); f.close(); e = H.newMap(s or ""); if not e then return nil end end; return e end); if e then toast(e, true) else toast("READING THE TERRAIN MAP") end      -- heights.dat, dragged onto the screen
   elseif ev == "monitor_resize" or ev == "peripheral" or ev == "peripheral_detach" then U.screens()
   elseif ev == "char" and U.scr == "entry" then U.key(a)
+  elseif ev == "char" and U.fS then U.findKey(a)
   elseif ev == "key" or ev == "key_up" then local n = keys.getName(a)
-    if U.scr == "entry" then if ev == "key" then if n == "backspace" then U.key("DEL") elseif n == "enter" or n == "numPadEnter" then U.enter() end end
+    if U.fS and ev == "key" and n == "backspace" then U.findKey("DEL")
+    elseif U.scr == "entry" then if ev == "key" then if n == "backspace" then U.key("DEL") elseif n == "enter" or n == "numPadEnter" then U.enter() end end
     elseif M.mode == "STICK" and KEYS[n] and not (ev == "key" and b) then local k = KEYS[n]; U.stk = U.stk or {}; U.held = U.held or {}; U.held[n] = ev == "key" or nil
       if ev == "key" then U.stk[k[1]] = k[2] elseif (U.stk[k[1]] or 0) * k[2] > 0 then U.stk[k[1]] = 0 end; U.stkT = now(); U.sendStick() end
   else return false end

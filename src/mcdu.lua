@@ -752,7 +752,23 @@ function MC.newRwy(s)
   F.cmd("rwy set " .. s); return true
 end
 
+-- the search of every list: what contains q, names that begin with it first; otherwise the order stays
+function MC.match(q, L, name)
+  if q == "" then return L end
+  local a, b = {}, {}; q = q:upper()
+  for _, v in ipairs(L) do local i = tostring(name and name(v) or v):upper():find(q, 1, true); if i == 1 then a[#a + 1] = v elseif i then b[#b + 1] = v end end
+  for _, v in ipairs(b) do a[#a + 1] = v end
+  return a
+end
 local function listPage(title, keys, rowFn, row6)
+  -- what stands in the scratchpad searches the list. Nothing found: the whole list, so that a new name can be typed as before
+  local q = not spMsg and sp:match("^[%w%-]+$") and sp ~= "CLR" and sp or ""
+  local hit = q ~= "" and MC.match(q, keys) or {}
+  if q ~= MC.lq then scroll = q ~= "" and 0 or scroll; MC.lq = q end
+  if #hit > 0 then
+    title = fmt("%s %d/%d", title, #hit, #keys); keys = hit; local fn0 = rowFn
+    rowFn = function(k) local r = fn0(k); for _, o in ipairs({ "onL", "onR" }) do local f = r[o]; if f then r[o] = function(s) if s == q then sp = ""; s = "" end; return f(s) end end end; return r end
+  end
   scroll = clamp(scroll, 0, max(0, #keys - 5))
   local rows = {}
   for r = 1, 5 do
@@ -1538,6 +1554,25 @@ end
 function EZ.toLand(t, y)      -- this line is a button: the landing page
   tx(t, 25, y, "\16", colors.cyan); EZ.hits[#EZ.hits + 1] = { 2, y, 25, y, function() EZ.scr = "land"; EZ.pg = 0 end, "LANDING" }
 end
+-- the search bar of a list, in row 4 (id = which list, name = the word of an entry that is searched): gives back what fits.
+-- A tap opens the keys, on a real keyboard one just types
+function EZ.find(t, id, L, name)
+  local f = EZ.fnd; if f and f.id ~= id then f = nil end
+  if #L < 2 and not (f and f.name ~= "") then EZ.fnd = nil; return L end
+  f = f or { id = id, name = "", max = 9, focus = "name", find = true, t = 0 }; EZ.fnd = f; EZ.fndS = true
+  if f.on and ezNow() - f.t > 30 then f.on = nil end      -- (forgotten keys must not hold up the next takeoff)
+  local r = MC.match(f.name, L, name); local bg, fg = f.on and colors.white or colors.lightGray, colors.black      -- (a light field: something to type into)
+  fill(t, 2, 4, 25, 4, bg)
+  if f.name == "" and not f.on then tx(t, 3, 4, "SEARCH", fg, bg)
+  else tx(t, 3, 4, f.name .. (f.on and floor(ezNow() * 2) % 2 == 0 and "_" or ""), fg, bg) end
+  EZ.hits[#EZ.hits + 1] = { 2, 4, 25, 4, function() f.on = true; f.t = ezNow(); EZ.padOff = nil end, "SEARCH" }
+  if f.name ~= "" then
+    local n = fmt("%d of %d", #r, #L); tx(t, 22 - #n, 4, n, #r == 0 and colors.red or colors.gray, bg)
+    btn(t, 23, 4, 25, 4, "X", colors.red, colors.white, function() f.name = ""; f.on = nil; EZ.pg = 0 end); EZ.hits[#EZ.hits][6] = "END SEARCH"
+    if #r == 0 then tx(t, 2, 6, "Nothing with " .. f.name .. ".", colors.lightGray, colors.black) end
+  end
+  return r
+end
 -- the trip as a list: every stop can be moved or removed with one tap (also in flight)
 local function scrRoute(t)
   tx(t, 2, 3, "F-PLAN", colors.cyan, colors.black)
@@ -1626,6 +1661,7 @@ function EZ.scrLegAdd(t)
   local p = APTS[bestRwy(last) or PLAN.dest] or S
   local l = {}; for _, a in ipairs(aptList()) do if a.apt ~= last then a.d = sqrt((a.x - p.x) ^ 2 + (a.z - p.z) ^ 2); l[#l + 1] = a end end
   table.sort(l, function(a, b) return a.d < b.d end)
+  local all = #l; l = EZ.find(t, "legadd", l, function(a) return a.apt end)
   local per = 5; pager(t, #l, per)
   for i = 1, per do
     local a = l[EZ.pg * per + i]; local y = 3 + i * 2
@@ -1639,7 +1675,7 @@ function EZ.scrLegAdd(t)
       tx(t, 3, y, a.apt, colors.white, colors.gray); local d = bad or kmTxt(a.d); tx(t, 25 - #d, y, d, bad and colors.red or colors.lightGray)
     end
   end
-  if #l == 0 then tx(t, 2, 5, "No other airport saved.", colors.lightGray, colors.black); tx(t, 2, 6, "AIRPORTS > + NEW RUNWAY", colors.lightGray) end
+  if all == 0 then tx(t, 2, 5, "No other airport saved.", colors.lightGray, colors.black); tx(t, 2, 6, "AIRPORTS > + NEW RUNWAY", colors.lightGray) end
   bottom(t, { { "BACK", colors.gray, nil, function() EZ.scr = "legs" end } })
 end
 function EZ.arr(i)      -- the direction in which the plane arrives at stop i
@@ -1871,6 +1907,7 @@ local function scrStops(t)
   local l = {}
   for k, w in pairs(WPDB) do l[#l + 1] = { k = k, x = w.x, z = w.z, d = dist(w.x, w.z) } end
   table.sort(l, function(a, b) return a.d < b.d end)
+  local all = #l; l = EZ.find(t, "stops", l, function(a) return a.k end)
   local per = 5
   pager(t, #l, per)
   for i = 1, per do
@@ -1884,7 +1921,7 @@ local function scrStops(t)
       tx(t, 3, y, fmt("%-9s %s", a.k:sub(1, 9), kmTxt(a.d)), colors.white, colors.gray)
     end
   end
-  if #l == 0 then
+  if all == 0 then
     tx(t, 2, 5, "No saved waypoints yet.", colors.lightGray, colors.black)
     tx(t, 2, 6, "AIRPORTS > SAVE WPT HERE", colors.lightGray); tx(t, 2, 7, "saves where the plane is", colors.lightGray)
     tx(t, 2, 9, "Or tap a place on the", colors.lightGray); tx(t, 2, 10, "MAP: adds a waypoint.", colors.lightGray)
@@ -1901,6 +1938,7 @@ local function scrTrips(t)
   local ks = sortedKeys(ROUTES)
   local function pad(n) return (n:gsub("%d+", function(d) return ("0"):rep(4 - #d) .. d end)) end      -- FAR 2 comes before FAR 10
   table.sort(ks, function(a, b) return pad(a) < pad(b) end)
+  local all = #ks; ks = EZ.find(t, "trips", ks)
   local per = 5
   pager(t, #ks, per)
   for i = 1, per do
@@ -1916,7 +1954,7 @@ local function scrTrips(t)
       tx(t, 3, y, fmt("%-9s %s", n:sub(1, 9), g > 0 and "lands " .. g + 1 .. "x" or s == 0 and "direct" or s .. (s == 1 and " wpt" or " wpts")):sub(1, 18), colors.white, colors.gray)
     end
   end
-  if #ks == 0 then
+  if all == 0 then
     tx(t, 2, 5, "No saved flight plans.", colors.lightGray, colors.black)
     tx(t, 2, 6, "FPLN > SAVE F-PLN keeps", colors.lightGray); tx(t, 2, 7, "the one you have now.", colors.lightGray)
   end
@@ -1968,7 +2006,7 @@ function EZ.pad(t)
   if not EZ.touch or not (f and not EZ.padOff or more) then return end
   local k = f and f.focus or "name"; local mark = f and f.fresh == k and f[k] ~= ""
   fill(t, 27, 3, 51, 15, colors.black); EZ.hits[#EZ.hits + 1] = { 26, 3, 51, 15, function() end }      -- (between two keys: nothing)
-  local nm = f and f.zone and k == "y" and "UP TO Y" or ({ name = "NAME", y = "GROUND Y", x1 = "START X", z1 = "START Z", x2 = "END X", z2 = "END Z", v = "NUMBER", len = "LENGTH", r = "RADIUS" })[k] or k:upper()
+  local nm = f and f.find and "SEARCH" or f and f.zone and k == "y" and "UP TO Y" or ({ name = "NAME", y = "GROUND Y", x1 = "START X", z1 = "START Z", x2 = "END X", z2 = "END Z", v = "NUMBER", len = "LENGTH", r = "RADIUS" })[k] or k:upper()
   tx(t, 27, 3, nm, colors.cyan, colors.black); tx(t, 36, 3, ((f and f[k] or not f and EZ.name or "") .. "_"):sub(1, 9), mark and colors.black or colors.white, mark and colors.cyan or colors.black)
   local function key(x1, y, x2, l, c, bg) btn(t, x1, y, x2, y + 1, l, bg or colors.gray, colors.white, function() if #c > 1 then MC.key(c) else MC.char(c) end end) end
   if k == "name" then
@@ -1981,8 +2019,9 @@ function EZ.pad(t)
       local x = 27 + (i - 1) % 3 * 9; key(x, 5 + floor((i - 1) / 3) * 2, x + 6, c == "CLR" and "DELETE" or c, c, c == "CLR" and colors.brown or (i + floor((i - 1) / 3)) % 2 == 0 and colors.blue or colors.gray)
     end
   end
-  if f then btn(t, 27, 14, 38, 15, "NEXT FIELD", colors.green, colors.white, function() MC.key("ENTER"); f.fresh = f.focus end) end
-  btn(t, 40, 14, 51, 15, "CLOSE KEYS", colors.lightGray, colors.black, function() EZ.padOff = true; EZ.nameOn = nil end)
+  if f and f.find then btn(t, 27, 14, 38, 15, "DELETE ALL", colors.brown, colors.white, function() MC.key("DEL") end)
+  elseif f then btn(t, 27, 14, 38, 15, "NEXT FIELD", colors.green, colors.white, function() MC.key("ENTER"); f.fresh = f.focus end) end
+  btn(t, 40, 14, 51, 15, "CLOSE KEYS", colors.lightGray, colors.black, function() EZ.padOff = true; EZ.nameOn = nil; if f and f.find then f.on = nil end end)
 end
 -- A normal (grey) computer sends no clicks. There the arrows left and right go from button to button and Enter taps the marked one.
 function EZ.grey() if EZ.isGrey == nil then EZ.isGrey = win ~= nil and term.isColour ~= nil and not term.isColour() end; return EZ.isGrey end
@@ -2156,7 +2195,7 @@ local function scrRwy(t)
 end
 local function scrPlaces(t)
   tx(t, 2, 3, "AIRPORTS", colors.cyan, colors.black)
-  local l = aptList()
+  local l = aptList(); local all = #l; l = EZ.find(t, "places", l, function(a) return a.apt end)
   local per = 4
   pager(t, #l, per)
   local here = hereApt()
@@ -2179,8 +2218,8 @@ local function scrPlaces(t)
       btn(t, 21, y, 25, y + 1, "EDIT", colors.blue, colors.white, function() openRwyForm(a.apt) end)
     end
   end
-  if #l > 0 then tx(t, 2, 4, "Tap one to fly there", colors.lightGray, colors.black) end
-  if #l == 0 then tx(t, 2, 6, "No airports yet.", colors.lightGray, colors.black); tx(t, 2, 8, "Drive onto a runway, then", colors.lightGray); tx(t, 2, 9, "tap + NEW RUNWAY.", colors.lightGray) end
+  if all == 1 then tx(t, 2, 4, "Tap it to fly there", colors.lightGray, colors.black) end
+  if all == 0 then tx(t, 2, 6, "No airports yet.", colors.lightGray, colors.black); tx(t, 2, 8, "Drive onto a runway, then", colors.lightGray); tx(t, 2, 9, "tap + NEW RUNWAY.", colors.lightGray) end
   bottom(t, {
     { "+ NEW RUNWAY", colors.blue, nil, function() openRwyForm(nil) end },
     { "SAVE WPT HERE", colors.gray, nil, function()
@@ -2631,14 +2670,15 @@ local function scrAir(t)
     { "ADD A FILE", colors.blue, nil, function() return "DRAG A SABLE .JSON FILE ONTO THIS SCREEN" end },
   })
 end
-local function scrPick(t, title, back)
+local function scrPick(t, title, back, hello)
   local FR = A.FR or {}
   local l = aptList()
   local here = hereApt()
   local list = {}
   for _, a in ipairs(l) do if a.apt ~= here then list[#list + 1] = a end end
-  local per = 4
-  tx(t, 2, 3, #list > per and title:gsub("?", "") or title, colors.cyan, colors.black); pager(t, #list, per)
+  local per, all = 4, #list; hello = all <= per and hello or nil
+  tx(t, 2, 3, hello or all > per and title:gsub("?", "") or title, hello and colors.lime or colors.cyan, colors.black)
+  list = EZ.find(t, "pick", list, function(a) return a.apt end); pager(t, #list, per)
   for i = 1, per do
     local a = list[EZ.pg * per + i]
     local y = 3 + i * 3 - 1
@@ -2657,7 +2697,7 @@ local function scrPick(t, title, back)
     local bd = 40
     for k, r in pairs(APTS) do local d = abs((r.crs - S.hdg + 180) % 360 - 180); if aptOf(k) == here and d < bd then own, bd = k, d end end
   end
-  if #list == 0 then
+  if all == 0 then
     if here then
       tx(t, 2, 6, FR.first and "FIRST FLIGHT" or "Only this airport saved.", FR.first and colors.lime or colors.lightGray, colors.black)
       tx(t, 2, 7, "Take off, fly round and", colors.lightGray); tx(t, 2, 8, "land here again:", colors.lightGray)
@@ -2673,8 +2713,8 @@ local function scrPick(t, title, back)
   if S.onGround then b[#b + 1] = { "MORE", colors.gray, nil, function() EZ.scr = "more" end } end
   local L = A.FR.legs()
   if S.onGround and M.phase == "PARKED" and L[1] and here == aptOf(PLAN.dest) then b[#b + 1] = { "GO ON TO " .. L[1], colors.green, nil, function() EZ.scr = nil; A.FR.last = nil; return A.FR.legNext() end } end
-  if #list > 0 and M.phase == "PARKED" and not A.rwyUnder(40, 400) and not here then b[#b + 1] = { "+ RUNWAY HERE", colors.blue, nil, function() openRwyForm(nil) end } end
-  if own and #list > 0 then b[#b + 1] = { "ROUND TRIP", colors.blue, nil, function() return EZ.goRound(own) end } end
+  if all > 0 and M.phase == "PARKED" and not A.rwyUnder(40, 400) and not here then b[#b + 1] = { "+ RUNWAY HERE", colors.blue, nil, function() openRwyForm(nil) end } end
+  if own and all > 0 then b[#b + 1] = { "ROUND TRIP", colors.blue, nil, function() return EZ.goRound(own) end } end
   if M.phase == "PARKED" or M.phase == "AIR" then b[#b + 1] = { "ANY PLACE", colors.blue, nil, EZ.goFree }; EZ.anyP = nil end
   if not S.onGround then b[#b + 1] = { ezArmed("near") and "TAP AGAIN" or "LAND NEAREST", ezArmed("near") and colors.orange or colors.blue, nil, ezNearest } end
   if #b > 0 then bottom(t, b) end
@@ -3055,7 +3095,7 @@ EZ.HELP = {
   fly1 = "It flies by itself. DIVERT: another airport. LAND NEAREST: the runway it can be on soonest. HOLD HERE: circles and waits. - and + change speed, heading or altitude, AUTO gives it back.",
   map = "Tap an airport, then FLY HERE. Tap an empty place to fly over it on the way. + and - zoom, ALL shows the whole trip. ZONES: places it must not fly over.",
   route = "The trip from top to bottom. Tap a waypoint to edit it, the arrows move it, X removes it. Tap LAND to choose the runway.",
-  places = "All saved runways. Tap one to fly there. Green length: long enough. Red: this plane cannot land there. + NEW RUNWAY saves the one you stand on.",
+  places = "All saved runways. Tap one to fly there. SEARCH finds a name. Green length: long enough. Red: this plane cannot land there. + NEW RUNWAY saves the one you stand on.",
   perf = "Nothing here has to be set. Light blue: the computer decides. Yellow with a dot: your own number. Tap the number and it is automatic again.",
   plane = "What this plane needs and what it has learned about itself. Only to look at.",
   more = "Saved plans, logbook, messages. TAXI rolls slowly on the ground, SYSTEMS checks the plane. Type a name first if you want your own.",
@@ -3063,9 +3103,9 @@ EZ.HELP = {
   auto = "Sound, flaps and the test of the controls. After a rebuild do CONTROLS CHECK once: it needs 600 m of free ground ahead.",
   drive = "Moves the plane on the ground. TURN ROUND makes a half circle and lines up again. ROLL goes straight on for 30 s. STOP ends it.",
   land = "Choose the end of the runway it lands on. Steeper glideslope: better over hills, needs more runway.",
-  stops = "Tap a saved place, or TYPE X AND Z of any place (F3 shows them). X deletes a saved one.",
+  stops = "Tap a saved place (SEARCH finds a name), or TYPE X AND Z of any place (F3 shows them). X deletes a saved one.",
   circ = "What it does at this place. OVER IT: holds above it. ROUND IT: a circle with the place in the middle. AREA: flies over all of it in lanes, for example to map it.",
-  pick = "Tap an airport to fly there. ANY PLACE: fly to any place first, circle it or sweep an area, and choose where to land later with DIVERT.",
+  pick = "Tap an airport to fly there. SEARCH: type a part of its name. ANY PLACE: fly to any place first, circle it or sweep an area, and choose where to land later with DIVERT.",
   hill = "The computer cannot see hills. Low land there: tap NO. Else go to the top of the hill, press F3 and type X Y Z here. Not sure: I DON'T KNOW, it comes in steep.",
   zones = "Places it must not fly over, for example guns. It flies round them. Tap the map where one is, then NO-FLY ZONE: a circle, or tap its CORNERS. HEIGHT: above that it may fly.",
   other = "BACK goes one page back. The top row always works. Ask for a word below: WORDS." }
@@ -3514,12 +3554,12 @@ function EZ.scrZones(t)
       if not (tonumber(f.x) and tonumber(f.z) and tonumber(f.r)) then f.focus = not tonumber(f.x) and "x" or not tonumber(f.z) and "z" or "r"; EZ.padOff = nil; return "TYPE X, Z AND THE RADIUS" end
       local e, ok = A.FR.nfPut({ n = f.name, x = tonumber(f.x), z = tonumber(f.z), r = tonumber(f.r), top = tonumber(f.y) }); if ok then EZ.zf = nil end; return e end } }); return
   end
-  local L, per = A.FR.nfL or {}, 4; pager(t, #L, per)
+  local L, per = A.FR.nfL or {}, 4; local all = #L; L = EZ.find(t, "zones", L, function(q) return q.n end); pager(t, #L, per)
   for k = 1, per do local q = L[EZ.pg * per + k]; local y = 2 + k * 3
     if q then btn(t, 2, y, 19, y + 1, "", colors.gray, colors.white, function() EZ.ms = nil; EZ.znOpen(q) end); EZ.hits[#EZ.hits][6] = "CHANGE " .. q.n
       tx(t, 3, y, q.n .. (q.p and " " .. #q.p .. " corn." or " r " .. kmTxt(q.r)), q.off and colors.lightGray or colors.white, colors.gray); tx(t, 3, y + 1, q.top and "up to Y " .. q.top or "any height", colors.lightGray, colors.gray)
       btn(t, 21, y, 25, y + 1, q.off and "OFF" or "ON", q.off and colors.gray or colors.red, q.off and colors.lightGray or colors.white, function() F.cmd("zone " .. q.n .. (q.off and " on" or " off")); return tostring(M.msg) end); EZ.hits[#EZ.hits][6] = "SWITCH " .. q.n end end
-  if #L == 0 then for i, l in ipairs({ "Places it must not fly", "over, for example guns.", "It flies round them.", "", "Tap the map where one", "is, then NO-FLY ZONE." }) do tx(t, 2, 4 + i, l, colors.white, colors.black) end end
+  if all == 0 then for i, l in ipairs({ "Places it must not fly", "over, for example guns.", "It flies round them.", "", "Tap the map where one", "is, then NO-FLY ZONE." }) do tx(t, 2, 4 + i, l, colors.white, colors.black) end end
   bottom(t, { { "BACK", colors.gray, nil, function() EZ.scr = nil; EZ.tab = "map" end }, { "DRAW ON MAP", colors.blue, nil, function() EZ.scr = nil; EZ.tab = "map"; EZ.znOpen({ x = round(EZ.mv and EZ.mv.cx or S.x), z = round(EZ.mv and EZ.mv.cz or S.z), r = 500 }, true); return "TAP THE MAP WHERE IT IS" end },
     { "TYPE NUMBERS", colors.blue, nil, function() EZ.zf = { name = "", x = "", z = "", r = "", y = "", focus = "x", zone = true }; EZ.padOff = nil end } })
 end
@@ -3623,7 +3663,7 @@ local function renderEasy(t)
   end
   pcall(ezStats, t); if big then fill(t, 1, 3, 51, 19, colors.black) end
   -- left: the screen for the moment
-  local scr = EZ.scr; EZ.scr0 = scr; if scr == "help" and not EZ.hb then EZ.scr = nil; scr = nil end
+  EZ.fndS = nil; local scr = EZ.scr; EZ.scr0 = scr; if scr == "help" and not EZ.hb then EZ.scr = nil; scr = nil end
   local tab = EZ.tab or "fly"
   do
     local cur = (scr == "more" or scr == "log" or scr == "msgs" or scr == "extra" or scr == "drive") and "more" or tab
@@ -3697,10 +3737,10 @@ local function renderEasy(t)
       elseif M.phase == "TAKEOFF" then tx(t, 2, 7, "Rotate: lifting off.", colors.lightGray) end
     elseif PLAN.dest and (not arrived or EZ.round == PLAN.dest) or EZ.lst() then scrReady(t)
     else
-      scrPick(t, "DESTINATION?", false)
-      if arrived then tx(t, 2, 4, "Welcome to " .. aptOf(PLAN.dest) .. "!", colors.lime, colors.black) end
+      scrPick(t, "DESTINATION?", false, arrived and "Welcome to " .. aptOf(PLAN.dest) .. "!" or nil)
     end
   else scrFly(t) end
+  if not EZ.fndS then EZ.fnd = nil end      -- another page: the search is over
   EZ.pad(t)
   -- message row: a danger first, then the answer to the last tap, then what else the computer has to say
   local m, bg, fg = (EZ.toast and ezNow() - EZ.toastT < (EZ.arm and EZ.toastT - EZ.armT < 1 and EZ.toastT >= EZ.armT and 10 or 6)) and EZ.toast or nil, colors.black, colors.orange
@@ -3776,12 +3816,17 @@ function MC.dump(full)
 end
 
 -- ------------------------------------------------------------- input ---
-function EZ.typing() return (EZ.scr == "rwy" and EZ.form) or (EZ.scr == "hill" and EZ.hq) or (EZ.scr == "spot" and EZ.spot) or (EZ.scr == "zones" and EZ.zf) or (EZ.scr == "saveas" and EZ.sv) or ((EZ.scr == "dial" or EZ.scr == "tline") and EZ.dl and EZ.dl.focus and EZ.dl) or (EZ.extF and EZ.extF.scr == EZ.scr and EZ.extF) or nil end      -- the form that takes the keys
+function EZ.typing() return (EZ.scr == "rwy" and EZ.form) or (EZ.scr == "hill" and EZ.hq) or (EZ.scr == "spot" and EZ.spot) or (EZ.scr == "zones" and EZ.zf) or (EZ.scr == "saveas" and EZ.sv) or ((EZ.scr == "dial" or EZ.scr == "tline") and EZ.dl and EZ.dl.focus and EZ.dl) or (EZ.extF and EZ.extF.scr == EZ.scr and EZ.extF) or (EZ.fndS and EZ.fnd and EZ.fnd.on and EZ.fnd) or nil end      -- the form that takes the keys
 local PAGEKEY = { DIR = "DIR", PROG = "PROG", PERF = "PERF", INIT = "INIT", DATA = "DATA", FPLN = "FPLN", FCU = "FCU" }
 function MC.key(k)
   if EASY then
     if EZ.grey() and (k == "NEXT" or k == "PREV" or k == "ENTER" and not EZ.touch) then EZ.selKey(k); return end
     local f = EZ.typing()
+    if f and f.find then      -- the search: the arrows still turn the pages
+      f.t = ezNow(); if k == "CLR" then f.name = f.name:sub(1, -2); EZ.pg = 0 elseif k == "DEL" then f.name = ""; EZ.pg = 0 elseif k == "ENTER" then f.on = nil
+      elseif k == "UP" or k == "PREV" then EZ.pg = EZ.pg - 1 elseif k == "DN" or k == "NEXT" then EZ.pg = EZ.pg + 1 end
+      return
+    end
     if f then
       f.fresh = nil
       if k == "CLR" then f[f.focus] = f[f.focus]:sub(1, -2)
@@ -3837,6 +3882,8 @@ function MC.char(c)
   if EASY then
     c = c:upper()
     local f = EZ.typing()
+    if not f and EZ.fndS and EZ.fnd and c:match("^%w$") then f = EZ.fnd; f.on = true end      -- a list with a search bar: typing is searching
+    if f and f.find then f.t = ezNow(); EZ.pg = 0 end
     if f then
       local k = f.focus
       if f.fresh == k and c:match("^[%w-]$") then f[k] = "" end      -- the first key after tapping a field replaces what is in it

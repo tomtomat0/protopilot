@@ -41,3 +41,4 @@ if __name__ == "__main__":
     if len(sys.argv) > 5: n = int(sys.argv[5]); g = m[:n]; g = g[::max(1, len(g) // 60)]; make("map-flight.gif", [(p, .18, None) for p in g] + [(g[-1], 2.5, None)])
     make("zone.gif", [(b("map_route"), 1.4, (24, 9)), (b("map_spot"), 1.6, "NO-FLY ZONE"), (b("zone_new"), 1.8, "SMALLER"), (b("zone_moved"), 1.8, "SAVE"), (b("zone_saved"), 1.8, None), (b("zone_round"), 3.5, None)])
     make("hover.gif", [(h("fly_parked"), 1.6, "TAKE OFF"), (h("fly_takeoff"), 1.2, None), (h("fly_tune"), 2, None), (h("fly_hover"), 1.4, "PLACES"), (h("places"), 1.6, (45, 6)), (h("fly_enroute"), 2, None), (h("fly_landing"), 2.4, None)])
+    if (A / "shot_keys").exists(): make("search.gif", [(a("list"), 1.8, "SEARCH"), (a("keys"), 1.2, (34.5, 5)), (a("c"), 1, (28.5, 5)), (a("ca"), 1.8, "CASTLE"), (a("chosen"), 3, None)])

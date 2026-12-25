@@ -3,7 +3,7 @@ import os
 import sys
 from pathlib import Path
 
-VERSION = "3.5.5"
+VERSION = "3.5.6"
 HERE = Path(__file__).resolve().parent
 APP = HERE.parent
 

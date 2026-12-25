@@ -205,6 +205,9 @@ Row 2 has tabs: **FLY**, **MAP**, **FPLN** (flight plan), **AIRPORTS**, **PERF**
   computer decides. The two buttons left of it set your own value (speed in steps of 5, or 2 on slow planes, heading in
   steps of 10 degrees, height in steps of 10 m); the number turns yellow. Tap AUTO to hand it back. While you set the
   heading, the trip waits. The panel hides while circling, landing or flying by hand.
+- **SEARCH** stands above every list with more than one entry (destination, DIVERT, AIRPORTS, waypoints, SAVED F-PLANS, the next landing,
+  NO-FLY ZONES). It finds a part of a name; names that begin with it come first. Tap it for the keys, or just type on the computer. The red X
+  shows everything again, and so does leaving the page.
 - **FPLN** lists the stops of the trip. Each row has up, down and X (remove, one tap). **Tap the name of a stop** for more
   choices: DIRECT TO (two taps, in flight) goes straight there and skips the stops before it; HOLD THERE: YES makes
   the plane circle over that stop until you tap EXIT HOLD. *Altitude* sets the height it should have at that stop, for example to be high enough before a mountain; AS CRUISE takes it back. The blue button under it says how strictly: AT THIS ALTITUDE, AT OR ABOVE THIS or AT OR BELOW THIS. It levels off softly, so allow about 6 m. After a height below the cruise height (exact, or not higher) the plane stays that low for the rest of the flight. Heights it would not fly anyway cannot be set: it keeps 80 m above the airport it is going to. *Speed to it* sets the speed on the way to that stop; AUTO takes it back. High up, thin air may need more speed than you set; then it flies faster. Stops already behind the plane say `done`. + WAYPOINT picks a saved spot
@@ -951,7 +954,7 @@ With the mod **HUD Glasses CC**: put its HUD modem next to the computer, hold th
 A program for your PC. Its six steps: choose the aircraft, look at it, will it fly, tune, install, after flying.
 - **Windows:** double-click `Protopilot.exe`. Nothing else is needed. Windows may warn about an unknown program: *More info*, *Run anyway*.
 - **Linux:** unpack `Protopilot-linux.tar.gz`, double-click `Protopilot-linux`.
-- **Mac, or if you prefer to use your own Python:** unpack `Protopilot-3.5.5.zip` and double-click the start file.
+- **Mac, or if you prefer to use your own Python:** unpack `Protopilot-3.5.6.zip` and double-click the start file.
 - It opens in its own window. Closing the window ends the program.
 - It works for planes, helicopters, multicopters, VTOLs and airships.
 - The one-file versions bring all they need. The zip runs on Python 3.9 or newer; if Windows has none, its start file offers to install it: press Y. Its test flights borrow the Java of your Minecraft launcher and the Lua inside CC: Tweaked.
@@ -988,7 +991,7 @@ They get their own flight core with its own touch screen, not this MCDU.
 - **The screen** needs a golden monitor of 3x2 blocks or more that touches the computer or is joined to it by wired modem, or the computer's own window. A monitor that only the peripheral router reaches shows the page but cannot be touched. It has five pages:
   - **FLY:** TAKE OFF and LAND HERE (two taps each), HOVER, HOME, and - and + for ALT, SPD and HDG. FLY HEADING flies that way until you stop it, CIRCLE goes round, STICK lets you steer with buttons or the keys W A S D, SPACE, SHIFT, Q and E. While it comes down, GO AROUND takes it up again. STOP TAKEOFF works until it lifts off.
   - **MAP:** tap a spot, then FLY THERE (two taps, it hovers there), + WAYPOINT, SAVE PLACE or MOVE MAP.
-  - **PLACES:** your landing pads. FLY & LAND (two taps) goes there. SAVE THIS SPOT and TYPE X Z add one. Tap a name for HOVER ABOVE IT and ADD TO ROUTE; ROUTE > FLY ROUTE flies all its points in turn.
+  - **PLACES:** your landing pads. SEARCH finds a part of a name (also in the list of no-fly zones); on the computer itself just type. FLY & LAND (two taps) goes there. SAVE THIS SPOT and TYPE X Z add one. Tap a name for HOVER ABOVE IT and ADD TO ROUTE; ROUTE > FLY ROUTE flies all its points in turn.
   - **TUNE:** the limits for speed, climb, sink and tilt, the terrain line, the cruise altitude, the engine check, and REPEAT TEST FLIGHT.
   - **PLANE:** the engines and what the check before takeoff found, MESSAGES and RADIO LINK. At the bottom of MESSAGES: *RECORD OFF* switches the recording of flights on (it is off by default) and off again, *DELETE* (two taps) removes the recordings (up to about 96 KB). Also as commands: `flightlog on`, `flightlog off`, `flightlog delete`.
 - **Airships:** put the engines a little above the centre of mass, towards the middle of the balloon, and heavy blocks in the keel. Engines far below make it lean and crawl.
@@ -1193,6 +1196,7 @@ Altitude and speed constraints go on the right-hand line keys of the F-PLN page:
   - STORED ROUTES: select a route to load it, or save the active route under a name.
   - POSITION.
   - APPR opens the approach page of your destination, EASY MODE goes back to the touch display.
+  - **Search:** in all three lists, letters in the scratchpad search the names while you type; the title counts them (`WAYPOINTS 2/16`). Select a line of the result as if the scratchpad were empty. If nothing fits, the whole list stays, so you can still type a new name.
   - In WAYPOINTS and RUNWAYS, select an item to copy its name into the scratchpad. In all three lists, `CLR` deletes it.
 - **FCU 1/2:**
   - SPD: a number selects a speed (from the slowest safe speed to VMO); an empty selection returns to managed speed.
