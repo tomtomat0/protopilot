@@ -1020,7 +1020,12 @@ local function checked()      -- setup check: the file stays as it was tuned, on
   if ST.extOk then local d = type(P.wheelPark) == "number" and ST.ext - P.wheelPark or 0; P.wheelPark = ST.ext      -- how far the wheels really stand out
     if abs(d) < 2 then if type(P.gearOffset) == "number" then P.gearOffset = floor((P.gearOffset + d) * 100 + 0.5) / 100 end
       if type(P.distPark) == "table" then for k, v in pairs(P.distPark) do if type(v) == "number" then P.distPark[k] = max(r1(v + d), 0.2) end end end end end
-  P.engines = engineList()
+  P.engines = engineList(); P.frameK = ST.k
+  -- What the autopilot had turned round by itself before (in flight, or in the controls check) was right for the flaps as they were then. They have just been seen
+  -- to move: with the old corrections still there, everything confirmed here went the wrong way afterwards.
+  local function readT(p) local ok, t = pcall(function() local f = fs.open(p, "r"); local s = f.readAll(); f.close(); return textutils.unserialize(s) end); return ok and type(t) == "table" and t or nil end
+  local function fresh(p, t) for _, x in ipairs({ "", ".tmp", ".bak" }) do if fs.exists(p .. x) then fs.delete(p .. x) end end; if t and next(t) then local h = fs.open(p, "w"); h.write(textutils.serialize(t)); h.close() end end
+  local c = readT("/fms_cfg.txt"); if c then c.sign = nil end; fresh("/fms_cfg.txt", c); fresh("/frame.txt", { k = ST.k })
   if type(P.mass) == "number" and type(ST.mass) == "number" and abs(ST.mass / P.mass - 1) > 0.03 then
     N[1] = ("It weighs %d now, the file says %d. Was it"):format(floor(ST.mass + 0.5), floor(P.mass + 0.5)); N[2] = "changed since the import? Then import it again." end
   P.mass = ST.mass or P.mass

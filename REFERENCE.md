@@ -393,12 +393,13 @@ These say directly what to do:
 - `TAIL COMES UP: BIGGER ELEVATOR, OR A NOSE WHEEL`: the plane stands on a tail wheel, and its elevator is too weak to hold the tail down while the wheels drag. Put the tail wheel under the nose and the main wheels about 2 blocks behind the balance point, all legs equally long. Moving the main wheels further forward does not help. The desktop program works out the number of blocks. A bigger elevator helps too.
 - `TAIL CAME UP: ONCE MORE, AT FULL POWER`: on this plane the drag of the wheels lifts the tail before the wings carry it. The autopilot has stopped safely and tries once more by itself, with full power and full up elevator, so that it is through that speed range in one or two seconds. It watches the nose and stops again if it comes down too far. Once a plane has flown like that, it does so on every takeoff.
 - `TAIL CAME UP: TAXI BACK AND TAKE OFF AGAIN`: the same, but there is less than 500 m of runway left. Turn round, go back to the start and press **TAKE OFF** again. If it stops a second time, the plane needs a rebuild: a nose wheel instead of the tail wheel, with the main wheels about 4 blocks further back, or a much bigger elevator.
-- `TAIL CAME UP: ELEVATOR REVERSED, TAKE OFF AGAIN`: the computer now tries the elevator the other way round. If the tail comes up once more, it was not that: see the line above.
+- `A CONTROL SEEMS REVERSED`: it answered the wrong way. Look at it on the page [CONTROLS](#controls-that-go-the-wrong-way) before you take off again.
+- `TAIL CAME UP: ELEVATOR REVERSED, TAKE OFF AGAIN`: only with auto-fix on. The computer now tries the elevator the other way round. If the tail comes up once more, it was not that: see the line above.
 - `AIR TOO THIN UP HERE: TRY FROM A LOWER RUNWAY`: the same aircraft may well fly from lower ground.
 - `THIN AIR: NEEDS A LONGER OR A LOWER RUNWAY`: it was still getting faster when the runway ended. High up it needs more speed, so more runway.
 - `TAIL COMES UP: LOWER RUNWAY OR BIGGER ELEVATOR`: like *TAIL COMES UP* above, but thin air is part of the cause.
 
-**An elevator connected the wrong way round:** on its first takeoff the computer notices when the nose does not follow. It pushes the elevator the other way for about half a second and compares. If that is the right way, it keeps it, and says so. It remembers this only until the computer restarts, because you may turn the bearing round yourself: best correct the sign in setup.
+**An elevator connected the wrong way round:** the computer does not turn it round by itself unless auto-fix is on (see [CONTROLS](#controls-that-go-the-wrong-way)). With auto-fix on, it tries the elevator the other way for about half a second when the nose does not follow on the first takeoff, and keeps what works. That stays after a restart.
 
 `THE NOSE DIRECTION WAS READ WRONG: CORRECTED`: the plane lies differently in its physics body than assumed (after a
 rebuild). The computer corrected it and stopped the takeoff; start again. Only the push of its own engines counts for
@@ -697,11 +698,25 @@ You need the mods Create Aeronautics, CC: Tweaked, **CC: Relative Routing** (it 
 
 Every button also has a key, shown in brackets, for grey computers. If the setup is interrupted, restart the computer: engines and flaps go to zero and it begins again. To repeat it later, hold Ctrl+T until Protopilot has stopped, then type `setup`. `setup test` goes through everything without changing the saved plane.
 
-If the nose stays down on the first takeoff, the computer tries the elevator the other way round by itself (THE CONTROLS WORKED THE WRONG WAY: CORRECTED). This does not always save the plane.
+If the nose stays down on the first takeoff, the elevator may be reversed: look at it on the page [CONTROLS](#controls-that-go-the-wrong-way).
 
 On the first long straight stretch above 60 m the plane makes small movements for 30 seconds to measure how it answers. To repeat that: PERF > SYSTEMS > TUNE. After that it checks in every turn how quickly it really rolls and corrects the value by itself, so a measurement that went wrong does not stay. (Up to 3.5.10 it could stay, and the plane then swung from side to side on the approach.)
 
 Engines on one side only do not work. Without a rudder it flies; without a typewriter it flies too, but nobody can take over by hand. Any number of engines, one or several steered wheels and any weight work. A big advanced monitor becomes a touch display. A throttle lever may touch the computer or stand anywhere else on the aircraft: then the peripheral router reads it. Not beside a wheel, and not on a full block that touches a wheel: its redstone brakes the wheel (see [Thrust lever](#thrust-lever)). Planes that park nose-high on a tail wheel are the least tested kind.
+
+## Controls that go the wrong way
+
+You do not need the whole setup for this. Park, then tap PERF > SYSTEMS > CONTROLS. The controls need power.
+
+- **NOSE UP, ROLL RIGHT, NOSE RIGHT** move that group for 6 seconds. Look from outside: for NOSE UP the rear edge at the tail goes up, for ROLL RIGHT the rear edge of the right wing goes up and the left one down, for NOSE RIGHT the rear edge of the rudder goes to the right.
+- **TURN ROUND** (two taps) reverses the group beside it and moves it again, so that you can check.
+- **Only one of them** does the same for a single flap. The grey button goes to the next flap and moves it.
+- **Nose** shows which way the computer thinks the nose points. If that is wrong, IT IS NOT turns it a quarter to the right.
+- **AS IN SETUP** takes back every change since setup, also those the computer made by itself. The title says whether anything is different from setup.
+- **NUMBERS** shows the sizes from setup: distance to the wing tip, tail end and nose tip, their heights when parked, and the direction of the nose wheel. Change one, tap SAVE twice, and the computer restarts. The old file stays as `aircraft.old`.
+- **Auto-fix** is off. The computer then never turns a control round by itself. It says `A CONTROL SEEMS REVERSED` and stops the takeoff if it still can. **In the air it only warns: a reversed control will most likely crash the plane, so check the directions before the first flight.** Switched on, it swaps the control in flight, as versions up to 3.5.15 always did. That can save a plane, but it can also be wrong.
+
+What the plane has learned, its runways and its speeds stay. `setup check` also asks for the directions again and forgets older corrections. In PRO mode: `controls`, `controls move roll`, `controls turn roll`, `controls flap 2 turn`, `controls nose`, `controls setup`, `controls set span 22`, `autofix on`.
 
 ## After rebuilding the plane: controls check
 
@@ -714,8 +729,8 @@ be seen while parked. The computer can measure it on the ground, once the plane 
 2. Tap PERF > SYSTEMS > CONTROLS CHECK (two taps), or type `/ctlchk` in PRO mode.
 3. The plane rolls straight ahead at about 40 m/s (far below flying speed), moves the elevators, ailerons and rudder both
    ways, measures how the plane answers, coasts to a stop and parks.
-4. The message says the result, for example `CONTROLS: PITCH OK, ROLL OK, YAW OK`. An axis that was reversed is corrected
-   and remembered (`... WAS REVERSED - CORRECTED`). `NO ANSWER` means the answer was too small to judge; nothing is changed.
+4. The message says the result, for example `CONTROLS: PITCH OK, ROLL OK, YAW OK`. `ROLL IS REVERSED` means: turn
+   it round on the page CONTROLS. With auto-fix on it is corrected at once (`... WAS REVERSED - CORRECTED`). `NO ANSWER` means the answer was too small to judge; nothing is changed.
 
 It stops by itself if the plane leaves the ground, leans, turns more than 12 degrees off its line or rolls more than 2.2 km.
 Moving the thrust lever by hand also stops it.
@@ -1061,7 +1076,7 @@ With the mod **HUD Glasses CC**: put its HUD modem next to the computer, hold th
 A program for your PC. Its six steps: choose the aircraft, look at it, will it fly, tune, install, after flying.
 - **Windows:** double-click `Protopilot.exe`. Nothing else is needed. Windows may warn about an unknown program: *More info*, *Run anyway*.
 - **Linux:** unpack `Protopilot-linux.tar.gz`, double-click `Protopilot-linux`.
-- **Mac, or if you prefer to use your own Python:** unpack `Protopilot-3.5.15.zip` and double-click the start file.
+- **Mac, or if you prefer to use your own Python:** unpack `Protopilot-3.5.16.zip` and double-click the start file.
 - It opens in its own window. Closing the window ends the program.
 - It works for planes, helicopters, multicopters, VTOLs and airships.
 - The one-file versions bring all they need. The zip runs on Python 3.9 or newer; if Windows has none, its start file offers to install it: press Y. Its test flights borrow the Java of your Minecraft launcher and the Lua inside CC: Tweaked.

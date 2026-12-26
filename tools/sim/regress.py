@@ -199,7 +199,7 @@ J += [("rto_40", "scen_rto", dict(_Q("40", "600"), DUR="150", MEMFS="1"), "flew 
 J += [("rotaxi" + n, "scen_rotaxi", dict({"MEMFS": "1"}, **e), "ALL PASS", " FAIL ") for n, e in (("", {}), ("rto", {"RTO": "1"}), ("leg", {"LEGS": "1"}), ("pro", {"PRO": "1"}), ("tap", {"SETUP": "src/setup.lua", "PLANE": "tools/sim/planes60/14.lua"}))]
 # an aircraft from the desktop program, 1.4 x its weight in thrust: flies off only with the nose up early (the same airliner did so for real, 2026-12-25). It was called too weak
 J += [("weakjet", "../../importer/ppimport/lua/pp_flight", {"MEMFS": "1", "SYNC": "1", "NO_THRFILE": "1", "ROUTER": "0", "RUD": "5", "PLANE": "tools/sim/plane_weakjet.lua", "SETUP": "importer/ppimport/lua/pp_setup.lua"}, ("ARRIVED", "run=1"), "NOSE STAYS DOWN")]      # (run: 1150 blocks, 2700 without the early nose)
-J += [("nose_" + m, "scen_noseback", dict(_W, MEMFS="1", EL="63", HH="0", MODE=m), "PASS nose", "FAIL") for m in ("push", "slope", "wrong", "quarter")]      # rolling backwards is no wrong nose direction
+J += [("nose_" + m, "scen_noseback", dict(_W, MEMFS="1", EL="63", HH="0", MODE=m, FIX=x), "PASS nose", "FAIL") for m, x in (("push", "on"), ("slope", "on"), ("wrong", "on"), ("quarter", "on"))] + [("noseoff_" + m, "scen_noseback", dict(_W, MEMFS="1", EL="63", HH="0", MODE=m, FIX="off"), "PASS nose", "FAIL") for m in ("push", "wrong", "quarter")]      # rolling backwards is no wrong nose direction
 W = {"MEMFS": "1", "THRX": "1.1", "PP": "noseW=0.9", "GNDMU": "4", "Q": "0"}
 J += [("weakto", "scen_shortto", dict(W, LEN="1600"), "SHORTTO 1600: PASS", "lift at -"), ("weakto3", "scen_shortto", dict(W, LEN="1600", THRFILE="3"), "SHORTTO 1600: PASS", "lift at -"),
       ("weakrwy", "scen_shortto", dict(W, LEN="600", THRFILE="3"), ("SHORTTO 600: PASS", "ENGINES WEAKER, RUNWAY"), "SHORTTO 600: FAIL"), ("weakno", "scen_shortto", dict(W, LEN="600"), "T/O RWY SHORT", "FAIL")]
@@ -220,6 +220,12 @@ def run(j):
     L = [l for l in t.splitlines() if re.search(r"END|AIRBOOT|TWICE|askew|lowest|leg 1:|ground at|CRUISE|CONTROLS|CRASH|RESTART|RTO|GO AROUND|HILL|FAIL", l)]
     if ok and "-v" not in sys.argv: shutil.rmtree(box, ignore_errors=True)
     return n, ok, (" !" + ",".join(bad) if bad else "") + " | ".join(x[:230] for x in L[-3:]), box
+# reversed controls: setup check forgets old corrections, the page CONTROLS, and auto-fix off (the default) and on
+_C = {"MEMFS": "1", "SETUP": "src/setup.lua", "PRE": D + "/ctl14.txt", "SETUPARG": "check", "PLANE": "tools/sim/planes60/14.lua"}
+J += [("ctlset", "scen_ctlset", _C, "CTLSET PASS", "CTLSET FAIL"), ("ctlset_sign", "scen_ctlset", dict(_C, STALE="fms_cfg={sign={pitch=-1,roll=1,yaw=1}}"), "CTLSET PASS", "CTLSET FAIL"),
+      ("ctlset_inv", "scen_ctlset", dict(_C, STALE="frame={k=0,inv={roll=true,yaw=true}}"), "CTLSET PASS", "CTLSET FAIL"), ("ctlpage", "scen_ctlpage", _C, "ALL PASS", "SOME FAIL"),
+      ("ctlchk_off", "scen_ctlchk", {"SURFINV": "roll", "GNDSOFT": "1", "FIX": "off"}, "ROLL IS REVERSED", "CORRECTED"),
+      ("flip_off", "scen_flip", {"MEMFS": "1", "SETUP": "src/setup.lua", "PLANE": "tools/sim/planes60/14.lua", "FIX": "off"}, "NOFIX PASS", "NOFIX FAIL")]
 PUBLIC = not os.path.isdir(os.path.join(D, "proofs"))      # the copy on GitHub: without the real landscapes and the data of other people's aircraft
 def gone(box):      # -> the file a test needs and that is not in this copy
     m = PUBLIC and box and re.search(r"cannot open (?:file )?'?([^\s'()]+)|([^\s:'()]+): No such file", open(os.path.join(box, "out.txt"), encoding="utf8", errors="replace").read())

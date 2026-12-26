@@ -10,7 +10,7 @@ local mx = { p = 0, r = 0, v = 0, d = 0, ra = 0 }
 function S.every(F, SIM, P, el)
   local M = F.M
   if M.msg ~= last then last = M.msg; L(el, "MSG " .. last) end
-  if el > 3 and not did.a then did.a = true; did.x, did.z = SIM.x, SIM.z; F.cmd("ctlchk") end
+  if el > 3 and not did.a then did.a = true; did.x, did.z = SIM.x, SIM.z; F.cmd("autofix " .. (os.getenv("FIX") or "on")); F.cmd("ctlchk") end
   if M.phase == "CHECK" then
     mx.p = math.max(mx.p, SIM.th); mx.r = math.max(mx.r, math.abs(SIM.ph)); mx.v = math.max(mx.v, SIM.V); mx.ra = math.max(mx.ra, SIM.y - 68.86)
   end

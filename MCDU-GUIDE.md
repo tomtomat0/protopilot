@@ -425,7 +425,9 @@ Every other message is in the [reference](REFERENCE.md#what-the-message-row-says
 
 **The computer was switched off in flight?** Switch it on again. It needs about two seconds, holds the plane straight, and goes on with the trip.
 
-**The flaps work the wrong way round after a rebuild?** Tap **PERF → SYSTEMS → CONTROLS CHECK**. The plane rolls about 600 m straight ahead, tests every flap and corrects what is reversed. Make sure that 800 m ahead are flat and free.
+**The flaps work the wrong way round?** Park and tap **PERF → SYSTEMS → CONTROLS**. Tap NOSE UP, ROLL RIGHT and NOSE RIGHT and look from outside. **TURN ROUND** reverses a group that goes the wrong way. The computer does not do this by itself: it only warns you, unless you switch **Auto-fix** on there.
+
+**Not sure?** After the first flight, **CONTROLS CHECK** on the same page rolls about 600 m straight ahead and tells you which group is reversed. Make sure that 800 m ahead are flat and free.
 
 **You rebuilt the plane?** Read it in again with the desktop program, or run `setup` again.
 

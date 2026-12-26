@@ -2560,6 +2560,48 @@ function EZ.scrFlaps(t)
   bottom(t, { { "BACK", colors.gray, nil, function() EZ.scr = "auto" end }, L and { ezArmed("flm") and "TAP AGAIN" or "MEASURE AGAIN", ezArmed("flm") and colors.orange or colors.blue, nil,
     function() if M.phase == "APPROACH" or M.phase == "FLARE" then return "NOT DURING THE LANDING" end; if not ezArm("flm") then return "FORGETS WHAT IT KNOWS ABOUT THE FLAPS - TAP AGAIN" end; F.cmd("flap test"); return "THEY ARE TRIED IN THE NEXT LEVEL FLIGHT" end } or nil })
 end
+-- CONTROLS: look at one group or one flap while parked and turn it round, without the whole setup
+function EZ.scrCtl(t)
+  local FR = A.FR; tx(t, 2, 3, "CONTROLS", colors.cyan, colors.black)
+  local ch = FR.ctAny(); tx(t, 12, 3, ch and "not as in setup" or "as in setup", ch and colors.yellow or colors.lightGray, colors.black)
+  tx(t, 2, 4, "Tap one, look from outside", colors.lightGray, colors.black)
+  local function turn(y, id, rev, fn) local on = ezArmed(id)
+    btn(t, 15, y, 25, y, on and "TAP AGAIN" or "TURN ROUND", on and colors.orange or rev and colors.yellow or colors.gray, rev and not on and colors.black or colors.white, function()
+      if not ezArm(id) then return "ONLY IF IT WENT THE WRONG WAY. TAP AGAIN" end; EZ.arm = nil; return fn() end); EZ.hits[#EZ.hits][6] = "TURN " .. id end
+  local y = 5
+  for _, ax in ipairs({ "pitch", "roll", "yaw" }) do if #(CFG.surfaces[ax] or {}) > 0 then local n = FR.ctN[ax]
+    btn(t, 2, y, 13, y, n, FR.ct and FR.ct.ax == ax and not FR.ct.one and colors.green or colors.blue, colors.white, function() return FR.ctMove(ax) end)
+    turn(y, n, FR.ctRev(ax), function() return FR.ctTurn(ax) end); y = y + 1 end end
+  local L = FR.ctList(); local i = (EZ.ctI or 1); if i > #L then i = 1 end; local e = L[i]
+  if e then
+    tx(t, 2, 9, "Only one of them:", colors.lightGray, colors.black)
+    btn(t, 2, 10, 25, 10, ("%d of %d, %s \16"):format(i, #L, e.side), colors.gray, colors.white, function() EZ.ctI = i % #L + 1; local q = L[EZ.ctI]; return FR.ctMove(q.ax, q.k) end); EZ.hits[#EZ.hits][6] = "NEXT FLAP"
+    btn(t, 2, 11, 13, 11, "MOVE IT", FR.ct and FR.ct.one == e.k and colors.green or colors.blue, colors.white, function() return FR.ctMove(e.ax, e.k) end)
+    turn(11, "FLAP", e.rev, function() return FR.ctOne(e.k, e.ax) end)
+  end
+  local h = round(S.hdg or 0) % 360; local w = ({ "NORTH", "EAST", "SOUTH", "WEST" })[floor(h / 90 + 0.5) % 4 + 1]
+  tx(t, 2, 13, "Nose: " .. w, colors.white, colors.black)
+  local on = ezArmed("nose"); btn(t, 15, 13, 25, 13, on and "TAP AGAIN" or "IT IS NOT", on and colors.orange or colors.gray, colors.white, function()
+    if not ezArm("nose") then return "TURNS IT A QUARTER TO THE RIGHT. TAP AGAIN" end; EZ.arm = nil; return FR.ctNose(1) end); EZ.hits[#EZ.hits][6] = "TURN NOSE"
+  local fx = FR.set.fix; tx(t, 2, 15, "Auto-fix", colors.lightGray, colors.black)
+  btn(t, 15, 15, 25, 15, fx and "ON" or "OFF", fx and colors.green or colors.gray, colors.white, function() return FR.setFix(not fx) end); EZ.hits[#EZ.hits][6] = "AUTO-FIX"
+  bottom(t, { { "BACK", colors.gray, nil, function() EZ.scr = "auto" end },
+    { "NUMBERS", colors.blue, nil, function() local v = FR.ctNow(); if type(v) == "string" then return v end; EZ.ctV, EZ.ctW = v, {}; for k, x in pairs(v) do EZ.ctW[k] = x end; EZ.scr = "ctnum" end },
+    ch and { ezArmed("ctb") and "TAP AGAIN" or "AS IN SETUP", ezArmed("ctb") and colors.orange or colors.gray, nil, function() if not ezArm("ctb") then return "TAKES BACK EVERY CHANGE SINCE SETUP. TAP AGAIN" end; EZ.arm = nil; return FR.ctBack() end } or nil })
+end
+function EZ.scrCtNum(t)      -- the numbers setup asked for, one by one
+  local FR, V, W = A.FR, EZ.ctV, EZ.ctW; if not W then EZ.scr = "ctl"; return end
+  tx(t, 2, 3, "NUMBERS FROM SETUP", colors.cyan, colors.black); tx(t, 2, 4, "Blocks, from the middle", colors.lightGray, colors.black)
+  local ch
+  for i, q in ipairs(FR.ctV) do local k, v = q[1], W[q[1]]; if v ~= V[k] then ch = true end
+    if k == "steer" then tx(t, 2, 12, "Nose wheel", v ~= V[k] and colors.yellow or colors.lightGray, colors.black)
+      btn(t, 15, 12, 25, 12, "TURN ROUND", v ~= V[k] and colors.yellow or colors.gray, v ~= V[k] and colors.black or colors.white, function() W[k] = -v; return "STEERS THE OTHER WAY AFTER SAVE" end); EZ.hits[#EZ.hits][6] = "TURN WHEEL"
+    elseif v then local function put(d) return function() W[k] = clamp(round((v + d * q[3]) * 10) / 10, q[4], q[5]) end end
+      stepRow(t, 4 + i, q[2], fmt(v % 1 == 0 and "%d" or "%.1f", v), put(-1), put(1), v ~= V[k] and colors.yellow or colors.white); EZ.hits[#EZ.hits][6] = q[2] .. " +"; EZ.hits[#EZ.hits - 1][6] = q[2] .. " -" end end
+  tx(t, 2, 14, "SAVE restarts the", colors.lightGray, colors.black); tx(t, 2, 15, "computer.", colors.lightGray, colors.black)
+  bottom(t, { { "BACK", colors.gray, nil, function() EZ.ctW = nil; EZ.scr = "ctl" end },
+    ch and { ezArmed("cts") and "TAP AGAIN" or "SAVE", ezArmed("cts") and colors.orange or colors.green, nil, function() if not ezArm("cts") then return "SAVES THEM AND RESTARTS THE COMPUTER. TAP AGAIN" end; EZ.arm = nil; return FR.ctSave(W) end } or nil })
+end
 local function scrAuto(t)
   local FR = A.FR or {}
   local set = FR.set or {}
@@ -2580,9 +2622,11 @@ local function scrAuto(t)
   btn(t, 10, 7, 25, 7, ezArmed("eng") and "TAP AGAIN: OFF" or off and "CHECK OFF" or "CHECK ON", ezArmed("eng") and colors.orange or off and colors.gray or colors.green, colors.white, function()
     if not off and not ezArm("eng") then return "A STOPPED ENGINE IS THEN NOT NOTICED. TAP AGAIN" end; return FR.setEng(off) end); EZ.hits[#EZ.hits][6] = "ENGINE CHECK"
   if S.onGround then
-    tx(t, 2, 8, "CONTROLS CHECK: a short", colors.lightGray, colors.black); tx(t, 2, 9, "roll ahead that tests", colors.lightGray); tx(t, 2, 10, "every flight control.", colors.lightGray)
+    tx(t, 2, 8, "Wrong way?", colors.lightGray, colors.black); btn(t, 13, 8, 25, 8, "CONTROLS \16", colors.blue, colors.white, function() EZ.scr = "ctl" end); EZ.hits[#EZ.hits][6] = "CONTROLS"
+    tx(t, 2, 9, "CONTROLS CHECK: a short", colors.lightGray, colors.black); tx(t, 2, 10, "roll ahead to test them.", colors.lightGray)
   else
-    tx(t, 2, 8, "TUNE CONTROLS: fits the", colors.lightGray, colors.black); tx(t, 2, 9, "autopilot to this plane", colors.lightGray); tx(t, 2, 10, "with small movements.", colors.lightGray)
+    tx(t, 2, 8, "Wrong way?", colors.lightGray, colors.black); btn(t, 13, 8, 25, 8, "CONTROLS \16", colors.blue, colors.white, function() EZ.scr = "ctl" end); EZ.hits[#EZ.hits][6] = "CONTROLS"
+    tx(t, 2, 9, "TUNE: small movements fit", colors.lightGray, colors.black); tx(t, 2, 10, "the autopilot to it.", colors.lightGray)
   end
   tx(t, 2, 12, "Speeds, angles, bank and", colors.lightGray, colors.black); tx(t, 2, 13, "approaches: page PERF", colors.lightGray)
   local b = { { "BACK", colors.gray, nil, function() EZ.scr = EZ.bk end } }
@@ -3183,6 +3227,8 @@ EZ.HELP = {
   more = "Saved plans, logbook, messages. TAXI rolls slowly on the ground, SYSTEMS checks the plane. Type a name first if you want your own.",
   rwy = "Stand at the start of the runway and look along it: only set the length. Or tap HERE at both ends. Then SAVE.",
   auto = "Sound, flaps and the test of the controls. After a rebuild do CONTROLS CHECK once: it needs 600 m of free ground ahead.",
+  ctl = "Moves the controls while you look from outside. If one goes the wrong way, tap TURN ROUND beside it. Auto-fix ON: the computer swaps a reversed control by itself, also in flight.",
+  ctnum = "The sizes from setup. Change what is wrong and tap SAVE twice. What the plane has learned stays.",
   drive = "Moves the plane on the ground. TURN ROUND makes a half circle and lines up again. ROLL goes straight on for 30 s. STOP ends it.",
   land = "Choose the end of the runway it lands on. Steeper glideslope: better over hills, needs more runway.",
   stops = "Tap a saved place (SEARCH finds a name), or TYPE X AND Z of any place (F3 shows them). X deletes a saved one.",
@@ -3797,7 +3843,7 @@ local function renderEasy(t)
   do
     local cur = (scr == "more" or scr == "log" or scr == "msgs" or scr == "extra" or scr == "drive") and "more" or tab
     if scr == "help" then local q = EZ.hb.scr; if q == "more" or q == "log" or q == "msgs" or q == "extra" or q == "drive" then cur = "more" end end
-    if scr == "app" or scr == "auto" or scr == "app2" or scr == "drill" or scr == "flaps" then cur = "perf" elseif scr == "trips" or scr == "saveas" then cur = "more" end
+    if scr == "app" or scr == "auto" or scr == "app2" or scr == "drill" or scr == "flaps" or scr == "ctl" or scr == "ctnum" then cur = "perf" elseif scr == "trips" or scr == "saveas" then cur = "more" end
     local x = 1
     for _, tb in ipairs({ { "fly", "FLY" }, { "map", "MAP" }, { "route", "FPLN" }, { "places", "AIRPORTS" }, { "perf", "PERF" }, { "plane", "PLANE" }, { "more", "MORE" } }) do
       local w = #tb[2] + 2
@@ -3826,6 +3872,8 @@ local function renderEasy(t)
   elseif scr == "app2" then EZ.scrApp2(t)
   elseif scr == "drill" then EZ.scrDrill(t)
   elseif scr == "flaps" then EZ.scrFlaps(t)
+  elseif scr == "ctl" then EZ.scrCtl(t)
+  elseif scr == "ctnum" then EZ.scrCtNum(t)
   elseif scr == "hill" then EZ.scrHill(t)
   elseif scr == "tline" then EZ.scrLine(t)
   elseif scr == "zones" then EZ.scrZones(t)

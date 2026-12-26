@@ -277,7 +277,7 @@ function FR.mixOut()
   -- right (roll-right lifts that edge) and "pos" on the left, so flap counts -1 on the right and +1 on the left.
   for i = 1, #mx do
     local m = mx[i]
-    local d = clamp(round((m.pitch or 0) * surfLvl.pitch + (m.roll or 0) * surfLvl.roll + (m.yaw or 0) * surfLvl.yaw + (m.flap or 0) * flapLvl + (m.lf or 0) * FR.lfLv), -15, 15)
+    local d = FR.ctO and ((FR.ctO == "*" or FR.ctO == m[1] .. "," .. m[2] .. "," .. m[3]) and clamp(round(15 * (m[FR.ctAx] or 0)), -15, 15) or 0) or clamp(round((m.pitch or 0) * surfLvl.pitch + (m.roll or 0) * surfLvl.roll + (m.yaw or 0) * surfLvl.yaw + (m.flap or 0) * flapLvl + (m.lf or 0) * FR.lfLv), -15, 15)
     if d >= 0 then setRS(m, m.pos, d); setRS(m, m.neg, 0) else setRS(m, m.neg, -d); setRS(m, m.pos, 0) end
   end
 end
@@ -420,12 +420,15 @@ end
 FR.axF = { { -1, 0, 0 }, { 0, 0, 1 }, { 1, 0, 0 }, { 0, 0, -1 } }
 FR.axR = { { 0, 0, -1 }, { -1, 0, 0 }, { 0, 0, 1 }, { 1, 0, 0 } }
 FR.file = loadT("/frame.txt", nil) or {}
+CFG.k0 = CFG.frameK or 0      -- as setup said
 CFG.frameK = (tonumber(FR.file.k) or CFG.frameK or 0) % 4      -- (a profile knows it too, in case /frame.txt is lost)
 CFG.surfaces0 = CFG.surfaces
 function FR.surf()                     -- pick the surface wiring that fits how the plane lies in its body
   -- FR.file.inv[axis] = the controls check found that axis answering the wrong way round: its two faces are swapped
-  local q, inv = (CFG.frameK % 2 == 1), FR.file.inv or {}
+  -- FR.file.fl["x,y,z"] = the same for one flap alone, said by the player (page CONTROLS)
+  local q, inv, one = (CFG.frameK % 2 == 1), FR.file.inv or {}, FR.file.fl or {}
   local key = (q and "Q" or "0") .. (inv.pitch and "p" or "") .. (inv.roll and "r" or "") .. (inv.yaw and "y" or "")
+  do local L = {}; for k in pairs(one) do L[#L + 1] = k end; table.sort(L); key = key .. table.concat(L, ";") end
   if key == FR.surfKey then return end
   local first = (FR.surfKey == nil and key == "0")
   local want = {}
@@ -433,7 +436,7 @@ function FR.surf()                     -- pick the surface wiring that fits how 
     want[ax] = {}
     for i, o in ipairs(list) do
       local e = {}; for k2, v2 in pairs(o) do e[k2] = v2 end
-      if inv[ax] then e.pos, e.neg = o.neg, o.pos end
+      if (inv[ax] or false) ~= (one[o[1] .. "," .. o[2] .. "," .. o[3]] or false) then e.pos, e.neg = o.neg, o.pos end
       want[ax][i] = e
     end
   end
@@ -1136,7 +1139,8 @@ local function learn(k, v)
   FR.appC = nil
   if not FR.lrn() and type(LPERF[k]) == "table" and #LPERF[k] > 0 and not (LPERF.def and LPERF.def[k]) then
     local to = k:sub(1, 2) == "to"
-    if (to and v or v / FR.vapX()) > 1.25 * pmax(LPERF[k]) + 20 * min(FR.sv or 1, 1) then FR.lrOff(to and "takeoff" or "landing") end
+    -- (one or two takeoffs of another aircraft: the next ones take up to a third more, toNeed counts on it too)
+    local n = #LPERF[k]; if (to and v or v / FR.vapX()) > (to and CFG.profile and (n == 1 and 1.6 or n == 2 and 1.4) or 1.25) * pmax(LPERF[k]) + 20 * min(FR.sv or 1, 1) then FR.lrOff(to and "takeoff" or "landing") end
     return
   end
   if type(LPERF[k]) ~= "table" then LPERF[k] = {} end
@@ -2052,7 +2056,7 @@ FR.WORDS = {
   { "^NOT LANDING", 2, "ALTITUDE SET BY HAND: TAP AUTO AT ALT TO LAND" }, { "^APPROACH LEFT", 2, "MANUAL FLIGHT: APPROACH CANCELLED" },
   { "^APPR: RWY TOO", 2, "THIS RUNWAY IS TOO SHORT FOR THIS PLANE" }, { "^APPR: ", 1, "ESTABLISHED ON FINAL APPROACH", nil, "info" },
   { "^ARRIVED (.+)", 1, "ARRIVED AT %1", nil, "info" }, { "^TOUCHDOWN", 1, "TOUCHDOWN" }, { "^LIFTOFF", 1, "LIFTOFF" },
-  { "^ALT CEILING", 1, "SERVICE CEILING: THE AIR IS TOO THIN ABOVE" }, { "SIGN FLIPPED", 2, "THE CONTROLS WORKED THE WRONG WAY: CORRECTED" },
+  { "^ALT CEILING", 1, "SERVICE CEILING: THE AIR IS TOO THIN ABOVE" }, { "REVERSED: SEE CONTROLS", 2, "A CONTROL SEEMS REVERSED: PERF > SYSTEMS > CONTROLS" }, { "^NOSE DIRECTION SEEMS", 2, "NOSE DIRECTION SEEMS WRONG: PERF > SYSTEMS > CONTROLS" }, { "NOT AS IN SETUP", 1, "CONTROLS WERE TURNED ROUND: PERF > SYSTEMS > CONTROLS" }, { "SIGN FLIPPED", 2, "THE CONTROLS WORKED THE WRONG WAY: CORRECTED" },
   { "^NOSE DIRECTION", 2, "THE NOSE DIRECTION WAS READ WRONG: CORRECTED" }, { "^END OF ROUTE", 2, "END OF THE FLIGHT PLAN: PICK A DESTINATION" },
   { "^NO CLEAR CIRCLE", 2, "NO ROOM FOR THAT CIRCLE: HOLDS HERE. OTHER RADIUS OR DIVERT", function() return M.hold ~= nil end }, { "^THAT CIRCLE IS BLOCKED", 2, "SOMETHING STANDS THERE: STAYS ON THE OLD CIRCLE" }, { "^NO PLACE LEFT", 2, "NO PLACE LEFT IN THE PLAN: HOLDS HERE. TAP DIVERT TO LAND", function() return M.hold ~= nil end },
   { "^HOLD DONE", 2, "HOLD DONE: TAP DIVERT TO LAND SOMEWHERE", function() return M.hold ~= nil end }, { "^AREA FLOWN: WHERE", 2, "AREA FLOWN: TAP DIVERT TO LAND SOMEWHERE", function() return PLAN.dest == nil end }, { "^AREA", 1 }, { "^LANE %d", 1 }, { "^NOTHING COMES", 0 }, { "^CIRCLE ROUND", 0 },
@@ -2207,6 +2211,10 @@ function FR.check()
   if not FR.badT or S.gs < FR.badV then FR.badT, FR.badV = now(), S.gs end      -- (slowing down: the engines work against it)
   if now() - FR.badT < 1.0 or S.gs < FR.badV + 0.5 then return end
   FR.badT = nil
+  if not FR.set.fix then
+    if M.phase == "TAKEOFF" then M.phase = "ROLLOUT"; M.tdT = now() - 2; M.td = nil; M.auto = false elseif FR.noseT and S.clk - FR.noseT < 15 then return end
+    FR.noseT = S.clk; FR.sgS = FR.sgS or {}; FR.sgS.nose = S.clk; msg("NOSE DIRECTION SEEMS WRONG: SEE CONTROLS"); return
+  end
   CFG.frameK = (CFG.frameK - q) % 4
   FR.file.k = CFG.frameK; saveT("/frame.txt", FR.file)
   FR.surf()
@@ -4585,6 +4593,7 @@ function FR.twAsk()
     else D = A.b - (S.q - A.q3) / (t - A.t3) end      -- (and here: did it begin to sink with the nose-up command?)
   end
   FR.twA = nil; if abs(D) < 0.12 then return end
+  if D > 0 and not FR.set.fix then FR.sgSay("pitch", "RTO: "); return end
   if D > 0 then CFG.sign.pitch = -(CFG.sign.pitch or 1); I.q.i = 0; saveT("/fms_cfg.txt", { sign = CFG.sign }); msg("RTO: ELEV SIGN FLIPPED, ONCE MORE") end
   if abs(D) > 0.22 then FR.elK = true; if D < 0 and not FR.prop then FR.twF = true end end      -- (plain enough: the next takeoff does not ask)
 end
@@ -5851,7 +5860,7 @@ function FR.chkEnd(why)
 end
 function FR.chkDone()
   local c = FR.chk
-  local inv, txt, chg, res = FR.file.inv or {}, {}, false, {}
+  local inv, txt, chg, res, bad = FR.file.inv or {}, {}, false, {}, false
   for _, ax in ipairs({ "pitch", "roll", "yaw" }) do
     local a, b = c.m[ax .. "+"], c.m[ax .. "-"]
     local v = (a and b and a.n > 0 and b.n > 0) and (a.s / a.n - b.s / b.n) or 0
@@ -5859,8 +5868,11 @@ function FR.chkDone()
     if abs(v) < FR.chkMin[ax] then txt[#txt + 1] = ax:upper() .. " NO ANSWER"
     elseif v > 0 then txt[#txt + 1] = ax:upper() .. " OK"
     else
-      if inv[ax] then inv[ax] = nil else inv[ax] = true end
-      chg = true; txt[#txt + 1] = ax:upper() .. " WAS REVERSED"
+      if not FR.set.fix then bad = true; FR.sgS = FR.sgS or {}; FR.sgS[ax] = S.clk; txt[#txt + 1] = ax:upper() .. " IS REVERSED"
+      else
+        if inv[ax] then inv[ax] = nil else inv[ax] = true end
+        chg = true; txt[#txt + 1] = ax:upper() .. " WAS REVERSED"
+      end
     end
   end
   c.res = res
@@ -5868,8 +5880,8 @@ function FR.chkDone()
   saveT("/frame.txt", FR.file)
   if chg then FR.surf() end
   -- everything answers: a plane that was changed is accepted as it is now (a missing part stays missing)
-  if FR.st.s == "CHANGED" and not table.concat(txt):find("NO ANSWER") then FR.stKeep(true) end
-  FR.chkEnd("CONTROLS: " .. table.concat(txt, ", ") .. (chg and " - CORRECTED" or ""))
+  if FR.st.s == "CHANGED" and not bad and not table.concat(txt):find("NO ANSWER") then FR.stKeep(true) end
+  FR.chkEnd("CONTROLS: " .. table.concat(txt, ", ") .. (chg and " - CORRECTED" or bad and " - TURN IT ROUND ON CONTROLS" or ""))
 end
 function FR.chkTick(dt)
   local c = FR.chk
@@ -5916,7 +5928,94 @@ function FR.chkTick(dt)
   end
 end
 
+-- ===== the page CONTROLS: look at one group or one flap while parked, turn it round, put a single number of the setup right =====
+-- Without the whole setup, and without losing what the aircraft has learned.
+FR.ctN = { pitch = "NOSE UP", roll = "ROLL RIGHT", yaw = "NOSE RIGHT", flap = "FLAPS DOWN" }
+function FR.ctWhy() if M.phase ~= "PARKED" or not S.onGround or S.V > 0.5 then return "ONLY WHEN PARKED" end end
+function FR.ctList()      -- every flap once: where it is, seen from the balance point, and what it does
+  local by, L = {}, {}; local af, ar, o0 = FR.axF[CFG.frameK + 1], FR.axR[CFG.frameK + 1], CFG.rrOff or { 0, 0, 0 }
+  for _, ax in ipairs({ "pitch", "roll", "yaw", "flap" }) do for _, s in ipairs(CFG.surfaces[ax] or {}) do
+    local k = s[1] .. "," .. s[2] .. "," .. s[3]; local e = by[k]
+    if not e then local x, z = s[1] - o0[1], s[3] - o0[3]
+      e = { k = k, ax = ax, f = x * af[1] + z * af[3], r = x * ar[1] + z * ar[3], rev = FR.file.fl and FR.file.fl[k] or false }; by[k] = e; L[#L + 1] = e end
+  end end
+  local lo, hi = 1e9, -1e9; for _, e in ipairs(L) do lo, hi = min(lo, e.r), max(hi, e.r) end      -- (the router need not stand in the middle)
+  for _, e in ipairs(L) do local r = e.r - (lo + hi) / 2; e.side = abs(r) < 1 and "in the middle" or round(abs(r)) .. (r < 0 and " left" or " right") end
+  return L
+end
+function FR.ctRev(ax) return ((FR.file.inv or {})[ax] or false) ~= ((CFG.sign[ax] or 1) < 0) end      -- turned round since setup, by whom ever
+function FR.ctAny() for _, ax in ipairs({ "pitch", "roll", "yaw" }) do if FR.ctRev(ax) then return true end end; return next(FR.file.fl or {}) ~= nil or CFG.frameK ~= (tonumber(CFG.k0) or 0) % 4 end
+function FR.ctEnd() if FR.ct then FR.ct, FR.ctO, FR.ctAx = nil, nil, nil; setSurface("pitch", 0); setSurface("roll", 0); setSurface("yaw", 0) end end
+function FR.ctTick(phase, stick)
+  local c = FR.ct; if phase ~= "PARKED" or stick or S.V > 0.5 or now() > c.till or now() < c.till - 9 then return FR.ctEnd() end
+  if c.one or c.ax == "flap" then FR.ctO, FR.ctAx = c.one or "*", c.ax == "flap" and "lf" or c.ax; FR.mixOut() else setSurface(c.ax, 1) end
+end
+function FR.ctMove(ax, one)      -- 6 seconds the way the autopilot moves it for NOSE UP, ROLL RIGHT, NOSE RIGHT
+  local w = FR.ctWhy(); if w then return w end
+  if not FUEL.hydOk then return "NO CONTROL POWER: THE FLAPS CANNOT MOVE" end
+  FR.ctEnd(); FR.ct = { ax = ax, one = one, till = now() + 6 }; if FR.wake then FR.wake() end
+  return FR.ctN[ax] .. ": " .. ({ pitch = "REAR EDGE AT THE TAIL MUST BE UP", roll = "RIGHT WING REAR EDGE UP, LEFT DOWN", yaw = "RUDDER REAR EDGE TO THE RIGHT", flap = "REAR EDGES MUST BE DOWN" })[ax]
+end
+function FR.ctKeep() FR.elK, FR.sgS, FR.noseT = nil, nil, nil; FR.file.own = FR.ctAny() or nil; FR.rev = nil; FR.file.k = CFG.frameK; saveT("/frame.txt", FR.file); FR.surf() end
+function FR.ctTurn(ax)
+  local w = FR.ctWhy(); if w then return w end
+  local r = not FR.ctRev(ax); FR.file.inv = FR.file.inv or {}; FR.file.inv[ax] = r or nil
+  CFG.sign[ax] = 1; saveT("/fms_cfg.txt", { sign = CFG.sign }); FR.ctEnd(); FR.ctKeep(); FR.ctMove(ax)
+  return FR.ctN[ax] .. (r and " IS TURNED ROUND. LOOK: IS IT RIGHT NOW?" or " IS AS IN SETUP AGAIN. LOOK AT IT")
+end
+function FR.ctOne(k, ax)
+  local w = FR.ctWhy(); if w then return w end
+  local t = FR.file.fl or {}; FR.file.fl = t; t[k] = not t[k] or nil; if next(t) == nil then FR.file.fl = nil end
+  FR.ctEnd(); FR.ctKeep(); FR.ctMove(ax, k); return "THIS FLAP IS " .. (FR.file.fl and FR.file.fl[k] and "TURNED ROUND" or "AS IN SETUP AGAIN") .. ". LOOK AT IT"
+end
+function FR.ctNose(n)      -- quarter turns to the right
+  local w = FR.ctWhy(); if w then return w end
+  CFG.frameK = (CFG.frameK - n) % 4; FR.ctEnd(); FR.ctKeep(); return "THE NOSE IS NOW READ A QUARTER TURN FURTHER RIGHT"
+end
+function FR.ctBack()
+  local w = FR.ctWhy(); if w then return w end
+  FR.file.inv, FR.file.fl = nil, nil; for _, ax in ipairs({ "pitch", "roll", "yaw" }) do CFG.sign[ax] = 1 end; saveT("/fms_cfg.txt", { sign = CFG.sign })
+  CFG.frameK = (tonumber(CFG.k0) or 0) % 4; FR.ctEnd(); FR.ctKeep(); return "THE CONTROLS ARE AS IN SETUP AGAIN"
+end
+-- single numbers of the setup: they go into /aircraft.txt (the old one stays as aircraft.old), the computer restarts, and nothing learned is lost
+FR.ctV = { { "span", "To wing tip", 1, 1, 300 }, { "tipH", "Tip height", 0.5, 0.2, 60 }, { "tail", "To tail end", 1, 1, 300 }, { "tailH", "Tail height", 0.5, 0.2, 60 },
+  { "nose", "To nose tip", 1, 1, 300 }, { "noseH", "Nose height", 0.5, 0.2, 60 }, { "steer", "Nose wheel", 0, -1, 1 } }
+function FR.ctVal(P)      -- the numbers as they are in a profile
+  local D, G = P.distPark or {}, P.geom or {}
+  return { span = P.halfSpan, tipH = D.wr, tail = G.tail or P.tailArm, tailH = D.tail, nose = G.nose or P.noseLen, noseH = D.nose, steer = P.steerSign or 1 }
+end
+function FR.ctNow() local P = loadT("/aircraft.txt", nil); return P and FR.ctVal(P) or "THIS AIRCRAFT HAS NO SETUP FILE" end
+function FR.ctSave(new)
+  local w = FR.ctWhy(); if w then return w end
+  local P = loadT("/aircraft.txt", nil); if not P then return "THIS AIRCRAFT HAS NO SETUP FILE" end
+  local V, n = FR.ctVal(P), 0
+  for _, q in ipairs(FR.ctV) do local k, x = q[1], tonumber(new[q[1]])
+    if x and x ~= V[k] then
+      if k == "steer" then x = x < 0 and -1 or 1 elseif x < q[4] or x > q[5] then return q[2]:upper() .. (": %g TO %g"):format(q[4], q[5]) end
+      n = n + 1; P.distPark, P.geom = P.distPark or {}, P.geom or {}
+      if k == "span" then P.halfSpan = x elseif k == "tipH" then P.distPark.wr, P.distPark.wl = x, x; P.tipMargin = max(min(1.5, x * 0.3), 0.4)
+      elseif k == "tail" then P.tailArm, P.geom.tail = x, x elseif k == "tailH" then P.distPark.tail = x; P.tailMargin = max(min(1.2, x * 0.4), 0.3)
+      elseif k == "nose" then P.noseLen, P.geom.nose = x, x elseif k == "noseH" then P.distPark.nose = x else P.steerSign = x end
+    end
+  end
+  if n == 0 then return "NOTHING WAS CHANGED" end
+  local ok = pcall(function() if fs.exists("/aircraft.old") then fs.delete("/aircraft.old") end; local h = fs.open("/aircraft.old", "w"); local f = fs.open("/aircraft.txt", "r"); h.write(f.readAll()); f.close(); h.close() end)
+  saveT("/aircraft.txt", P); if LOST.full and LOST.full["/aircraft.txt"] then return "NO ROOM ON THE COMPUTER: NOTHING CHANGED" end
+  FR.ctBoot = now() + 1.5; return "SAVED. THE COMPUTER RESTARTS"
+end
+function FR.ctCmd(a)      -- controls | controls move|turn pitch|roll|yaw | controls flap N [turn] | controls nose | controls setup | controls set NAME VALUE
+  local w, x = (a[2] or ""):lower(), (a[3] or ""):lower(); local ax = ({ pitch = "pitch", roll = "roll", yaw = "yaw", flap = CFG.surfaces.flap and "flap" })[x]
+  if w == "move" and ax then return FR.ctMove(ax) elseif w == "turn" and ax and ax ~= "flap" then return FR.ctTurn(ax)
+  elseif w == "flap" then local e = FR.ctList()[tonumber(x) or 0]; if not e then return "FLAPS: 1 TO " .. #FR.ctList() end; if (a[4] or ""):lower() == "turn" then return FR.ctOne(e.k, e.ax) end; return FR.ctMove(e.ax, e.k)
+  elseif w == "nose" then return FR.ctNose(1) elseif w == "setup" then return FR.ctBack()
+  elseif w == "set" and tonumber(a[4]) then for _, q in ipairs(FR.ctV) do if q[1]:lower() == x then return FR.ctSave({ [q[1]] = tonumber(a[4]) }) end end; return "NAMES: SPAN TIPH TAIL TAILH NOSE NOSEH STEER" end
+  local L = {}; for _, q in ipairs({ "pitch", "roll", "yaw" }) do if FR.ctRev(q) then L[#L + 1] = FR.ctN[q] end end; for i, e in ipairs(FR.ctList()) do if e.rev then L[#L + 1] = "FLAP " .. i end end
+  return #L > 0 and "TURNED ROUND SINCE SETUP: " .. table.concat(L, ", ") or "CONTROLS: AS IN SETUP"
+end
 local function control()
+  if not FR.ctSaid and S.onGround and S.clk > 3 then FR.ctSaid = true      -- turned round by itself earlier (an older version, or auto-fix), not by the player
+    if not FR.file.own and FR.ctAny() then msg("SOME CONTROLS ARE NOT AS IN SETUP: SEE CONTROLS") end end
+  if FR.ctBoot and now() > FR.ctBoot then FR.ctBoot = nil; if os.reboot then os.reboot() end end
   FR.check(); FR.groundTick(); FR.idTick(); FR.resumeTick(); FR.callouts()
   if FR.refit and M.phase == "AIR" and (not M.liftT or FR.nAir) then       -- the wings turned out different: speeds follow
     FR.refit = nil; local old = CFG.Vcrz; FR.fit()
@@ -5957,6 +6056,7 @@ local function control()
       setSurface("yaw", st * 0.6)
       setSurface("roll", 0)
       setSurface("pitch", kW and -1 or (kS and 1 or 0))
+      if FR.ct then FR.ctTick(phase, anyStick) end
       if kBrake then setBrake(1, true) else setBrake(phase == "PARKED" and 1 or 0) end
       setFlap(0)
       if phase == "PARKED" then
@@ -6126,7 +6226,10 @@ local function control()
         -- (not while it is still being wound up: under full power the nose sinks into its wheel meanwhile. The first real propeller plane had a good
         -- elevator turned round that way at 30 m/s and tumbled. And not when setup has watched it move)
         FR.upF = (surfCmd.pitch * (CFG.sign.pitch or 1) > 0.9) and (FR.upF or 0) + dt or 0
-        if S.q < -0.8 and FR.upF > 0.5 and FR.first and not CFG.checked then M.askN = M.askN or S.clk      -- (a gust does that too: it is tried out first, below)
+        if S.q < -0.8 and FR.upF > 0.5 and FR.first and FR.set.fix and not CFG.checked then M.askN = M.askN or S.clk      -- (a gust does that too: it is tried out first, below)
+        elseif S.q < -0.8 and FR.upF > 0.5 and not CFG.checked and not FR.set.fix then
+          if FR.canStop() then M.phase = "ROLLOUT"; M.tdT = now() - 2; M.td = nil; M.auto = false; FR.sgSay("pitch", "RTO: "); return end
+          FR.sgSay("pitch")
         elseif S.q < -0.8 and FR.upF > 0.5 and not CFG.checked then
           CFG.sign.pitch = -(CFG.sign.pitch or 1); saveT("/fms_cfg.txt", { sign = CFG.sign })
           msg("ELEV SIGN FLIPPED"); M.rotT = S.clk
@@ -6150,7 +6253,7 @@ local function control()
           or not M.try0 and not FR.elOk() and S.q - h[1][2] < 0.1 and S.ra > 0.3 and S.ra < 1.5 and S.V > 15 and S.pitch < FR.rotP[1] + 0.3 and S.q < 0.1 and up > 0.7 and S.clk - M.rotT > 1) and (M.noNose or 0) + S.dt or 0
         if FR.nwR then FR.nwAft() end
         if M.askN and (S.pitch > FR.rotP[1] + 0.3 or not S.onGround or M.try0 or FR.elOk()) then M.askN = nil end
-        if M.noNose > 0.4 or M.askN and S.clk - M.askN > 0.5 then M.askN = nil; M.try1 = S.clk; FR.nwP, FR.nwQ, FR.nwD, FR.nwB, FR.nwI, FR.nw1, FR.nw2 = S.pitch, S.q, nil, nil, I.q.i, S.q, 0; M.try0 = M.try0 and 2 or (M.vT and S.clk - M.vT > 1.5) and 2 or 1; local h = FR.nwH; FR.nwA = min(S.clk > h[1][1] and (S.q - h[1][2]) / (S.clk - h[1][1]) or 0, 0); CFG.sign.pitch = -(CFG.sign.pitch or 1); I.q.i = 0; msg("TRYING THE ELEVATOR THE OTHER WAY") end      -- (said to be corrected only when that was it: a nose too heavy read "the controls worked the wrong way")
+        if FR.set.fix and M.noNose > 0.4 or M.askN and S.clk - M.askN > 0.5 then M.askN = nil; M.try1 = S.clk; FR.nwP, FR.nwQ, FR.nwD, FR.nwB, FR.nwI, FR.nw1, FR.nw2 = S.pitch, S.q, nil, nil, I.q.i, S.q, 0; M.try0 = M.try0 and 2 or (M.vT and S.clk - M.vT > 1.5) and 2 or 1; local h = FR.nwH; FR.nwA = min(S.clk > h[1][1] and (S.q - h[1][2]) / (S.clk - h[1][1]) or 0, 0); CFG.sign.pitch = -(CFG.sign.pitch or 1); I.q.i = 0; msg("TRYING THE ELEVATOR THE OTHER WAY") end      -- (said to be corrected only when that was it: a nose too heavy read "the controls worked the wrong way")
       elseif M.try1 > 0 and FR.nwAsk() then
         if S.q < 0.3 then I.q.i = min(I.q.i + (S.dt or 0.05), 0.6) end      -- (all of it, soon: wound up slowly a good one had not raised the nose yet when the time was up)
       elseif M.try1 > 0 and (S.clk - M.try1 > 2.5 or FR.nwD or S.ra > 1.5 and S.clk - M.try1 > 1.2) then      -- (lifted off meanwhile: the check in the air decides)
@@ -6220,6 +6323,7 @@ local function control()
     end
     -- control-sign safety net: correcting command saturated but attitude still diverging
     local function flip(axis)
+      if not FR.set.fix then return FR.sgSay(axis) end
       CFG.sign[axis] = -(CFG.sign[axis] or 1); saveT("/fms_cfg.txt", { sign = CFG.sign })
       I.q.i, I.p.i = 0, 0; msg(axis:upper() .. " SIGN FLIPPED")
       if axis == "pitch" then FR.rev = nil; FR.sgT = S.clk end      -- (what was seen before belongs to the old sign: it swapped the right one back a second later)
@@ -6893,6 +6997,17 @@ function FR.engForget()
   FR.dead, FR.deadN, FR.eng, FR.prSaw, FR.prNo, FR.lgNo = {}, 0, {}, nil, nil, nil; thrApply(CFG.thrScale); FR.capStart()
   if FR.em then FR.em, FR.emT, FR.emB, FR.emOk, M.fpaS, I.gam.i = nil, nil, 0, 0, S.fpa, 0 end
 end
+-- AUTO-FIX for reversed controls (page CONTROLS, or /autofix on): off, the autopilot turns no control round by itself. It says which one seems reversed, stops the takeoff
+-- if it still can, and leaves the rest to the player. On: it swaps it and flies on, as every version up to 3.5.15 did.
+FR.sgN = { pitch = "ELEVATOR", roll = "AILERONS", yaw = "RUDDER" }
+function FR.setFix(on)
+  FR.set.fix = on or nil; saveT("/apset.txt", FR.set); if on then FR.sgS = nil end
+  return on and "AUTO-FIX ON: REVERSED CONTROLS ARE SWAPPED" or "AUTO-FIX OFF: REVERSED CONTROLS ARE ONLY REPORTED"
+end
+function FR.sgSay(ax, pre)      -- seems reversed, and nobody turns it round: said again every 15 s as long as it goes on
+  FR.sgS = FR.sgS or {}; local t = FR.sgS[ax]; if t and S.clk - t >= 0 and S.clk - t < 15 and not pre then return end
+  FR.sgS[ax] = S.clk; msg((pre or "") .. FR.sgN[ax] .. " SEEM" .. (ax == "roll" and "" or "S") .. " REVERSED: SEE CONTROLS")
+end
 function FR.setEng(on)
   FR.set.noEng = not on or nil; saveT("/apset.txt", FR.set); if not on then FR.engForget() end
   return on and "ENGINE CHECK ON" or "ENGINE CHECK OFF: A STOPPED ENGINE IS NOT NOTICED"
@@ -7477,6 +7592,9 @@ local function cmd(line)
     if M.phase ~= "TAKEOFF" or not S.onGround then msg("NOT ON THE TAKEOFF ROLL")
     elseif M.rotate and not FR.first or not FR.canStop() then msg("TOO LATE TO STOP: IT TAKES OFF") else FR.stopTO("BUTTON") end
   elseif c == "ctlchk" then FR.chkStart()
+  elseif c == "controls" then msg(FR.ctCmd(a))
+  elseif c == "autofix" then      -- autofix on | off
+    msg((a[2] == "on" or a[2] == "off") and FR.setFix(a[2] == "on") or "AUTO-FIX FOR REVERSED CONTROLS: " .. (FR.set.fix and "ON" or "OFF"))
   elseif c == "parts" then      -- parts ok: the plane was changed on purpose, take it as it is now
     if a[2] == "ok" and M.phase == "PARKED" then FR.stKeep(true); FR.notes = {}; msg("NOTED: THIS IS HOW THE PLANE IS NOW") else msg("PARTS OK: ONLY WHEN PARKED") end
   elseif c == "tune" then msg(FR.tuneStart())
@@ -8536,6 +8654,7 @@ function FR.stWarn()      -- what speaks against a takeoff: the words, and true 
   local st, GO = FR.st, ". TAKE OFF AGAIN = GO ANYWAY"
   for _, p in ipairs(st.bad) do if p.kind == "bearing" then return p.id .. " IS MISSING: CANNOT TAKE OFF", true end end
   if st.noSurf then return "PLANE WAS CHANGED: RUN SETUP BEFORE YOU FLY", true end      -- the signals go where no surface is
+  if FR.sgS and next(FR.sgS) then return ((FR.sgS.nose and "NOSE DIRECTION") or FR.sgN[next(FR.sgS)] or "CONTROLS") .. " SEEMED WRONG" .. GO end
   if #st.bad > 0 then return (#st.bad == 1 and st.bad[1].id .. " IS MISSING" or #st.bad .. " PARTS ARE MISSING") .. GO end
   local f, fw = FR.stFuel()
   if #f > 0 then return "ENGINE " .. f[1] .. " HAS NO FUEL" .. GO end

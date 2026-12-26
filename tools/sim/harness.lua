@@ -1007,6 +1007,7 @@ if SPEC then
   for k, w in (E("SETUPBAD") or ""):gmatch("(%d+:%d+)=(%a+)") do SIM.propBad[k] = w end
   if E("PRE") then local f = assert(io0.open(E("PRE"))); local t = f:read("a"); f:close(); local P0 = assert(load("return " .. t:gsub("^%s*return%s*", "")))()      -- /aircraft.txt is there already (MUT: changed first)
     P0.check = true; if E("MUT") then assert(load("local P = ... " .. E("MUT")))(P0) end; MEM["/aircraft.txt"] = textutils.serialize(P0) end
+  for n, v in (E("STALE") or ""):gmatch("([%w_]+)=(%b{})") do MEM["/" .. n .. ".txt"] = v end      -- STALE="frame={...} fms_cfg={...}": left over from the time before this setup
   local function go(a)
     local co = coroutine.create(function() return setup_(a) end); local r = table.pack(coroutine.resume(co))
     while coroutine.status(co) ~= "dead" do
