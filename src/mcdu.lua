@@ -50,7 +50,7 @@ end
 local function flash(s, col) spMsg = { s, col or C.amber } end
 local function ete(d)
   local gs = S.onGround and CFG.Vcrz or max(S.gs or S.V or 0, 20)
-  local t = d / gs
+  local t = A.FR.rt(d / gs)
   if t >= 3600 then return fmt("%d:%02dh", floor(t / 3600), floor(t % 3600 / 60)) end
   return fmt("%d:%02d", floor(t / 60), floor(t % 60))
 end
@@ -1212,7 +1212,7 @@ local function rwyNm(id) return id and (id:match("/(.*)$") or id) or "" end
 local function autoCrz(d, r) return A.FR.autoCrz(d, r) end
 local function mins(d, L, i)      -- L: the way with its planned circles, from place i on (they take 4 to 6 minutes a round and were left out). "+" = one without an end
   local c, e = 0, nil; if L then c, e = A.FR.circT(L, i) end
-  local m = (A.FR.timeTo(d) + c) / 60; return ((m < 1) and "<1 min" or fmt("%d min", round(m))) .. (e and "+" or "")
+  local m = A.FR.rt(A.FR.timeTo(d) + c) / 60; return ((m < 1) and "<1 min" or fmt("%d min", round(m))) .. (e and "+" or "")
 end
 local function kmTxt(d) return (d >= 10000) and fmt("%.0f km", d / 1000) or fmt("%.1f km", d / 1000) end
 
@@ -1391,7 +1391,7 @@ local function flyAlert()
     if FR.deadN >= #(CFG.engines or { 1, 2 }) then return "! NO ENGINE IS RUNNING" end
     for i in pairs(FR.dead or {}) do return FR.prNo and "! " .. (FR.prNo == true and "A PROPELLER" or FR.prNo) .. " STOPPED" or "! ENGINE " .. i .. " STOPPED" end
   end
-  if U.low and U.endur then return fmt("! FUEL FOR %d MIN ONLY", max(0, floor(U.endur / 60))) end
+  if U.low and U.endur then return fmt("! FUEL FOR %d MIN ONLY", max(0, floor(A.FR.rt(U.endur) / 60))) end
   if U.said then return "! FUEL MAY NOT REACH" end
   if PLAN.dest and M.phase == "AIR" and M.lat == "LNAV" and M.vert == "ALT" and not M.auto then return "! NO DESCENT: ALT AUTO" end
   local m = FR.lowNow and FR.lowNow(); if m then return "BELOW MSA " .. m, colors.orange end
@@ -1792,7 +1792,7 @@ function EZ.scrCirc(t)
   end
   if orb then local o = { x = 0, z = 0, alt = w and w.alt, spd = w and w.spd, hold = h }; local r = A.FR.orbR(o)
     stepRow(t, 7, "Radius", EZ.mTx(orb), function() return set("orb", EZ.stp(orb, -1, 50, 30000), "orb") end, function() return set("orb", EZ.stp(orb, 1, 50, 30000), "orb") end, colors.yellow)
-    tx(t, 2, 8, (r > orb * 1.03 and "tightest here: " .. kmTxt(r) or "one round: " .. max(1, round(6.28 * r / max((A.FR.patV(o)), 5) / 60)) .. " min"), r > orb * 1.03 and colors.orange or colors.lightGray, colors.black)
+    tx(t, 2, 8, (r > orb * 1.03 and "tightest here: " .. kmTxt(r) or "one round: " .. max(1, round(A.FR.rt(6.28 * r / max((A.FR.patV(o)), 5)) / 60)) .. " min"), r > orb * 1.03 and colors.orange or colors.lightGray, colors.black)
   else
   -- the bends stay as they are, the straight pieces between them get longer
   local lt = h.legD and 999 or h.legT or 60; local sz = (lt < 30 and 1) or (lt < 90 and 2) or 3
@@ -1849,7 +1849,7 @@ function EZ.arPage(t, i, w)
   local c = round(h.crs or 0) % 180; local function dir(d) return function() return set(function(q) q.crs = (c + d) % 180 end) end end
   stepRow(t, 9, "Lanes run", ({ [0] = "N - S", [45] = "NE-SW", [90] = "W - E", [135] = "NW-SE" })[c] or fmt("%03d", c), dir(-15), dir(15))
   local o = A.FR.arRoute(w, i, S.x, S.z); local n = o[1] and o[1].arN or 0; local gap = max(a.s, a.w / 40)
-  if n > 0 then local T = A.FR.circT({ { x = w.x, z = w.z, alt = w.alt, spd = w.spd, hold = h, id = w.id } }, 1) / 60; tx(t, 2, 11, fmt("%d lane%s, about %s", max(1, math.ceil(a.w / gap - 0.05)), n == 1 and "" or "s", T > 99 and fmt("%.1f h", T / 60) or max(1, round(T)) .. " min"), colors.white, colors.black) else tx(t, 2, 11, "flown already", colors.lime, colors.black) end
+  if n > 0 then local T = A.FR.circT({ { x = w.x, z = w.z, alt = w.alt, spd = w.spd, hold = h, id = w.id } }, 1); T = A.FR.rt(T) / 60; tx(t, 2, 11, fmt("%d lane%s, about %s", max(1, math.ceil(a.w / gap - 0.05)), n == 1 and "" or "s", T > 99 and fmt("%.1f h", T / 60) or max(1, round(T)) .. " min"), colors.white, colors.black) else tx(t, 2, 11, "flown already", colors.lime, colors.black) end
   if gap > a.s + 1 then tx(t, 2, 12, "gap " .. EZ.mTx(round(gap)) .. ": 40 at most", colors.orange, colors.black) end
   local at = w.alt or PLAN.crz or CFG.crzAlt
   local function high(d) return function() local v = round(clamp((floor(at / 10 + 0.5) + d) * 10, CLO(), CHI())); return set(function(_, q) q.alt = v; q.altType = "@" end, true) or "OVER THE AREA AT " .. hgt(v) end end
@@ -3013,7 +3013,7 @@ local function scrCard(t)
   local v = L.sink or 0
   row(5, "Landing", ((v < 1 and "very soft") or (v < 2 and "soft") or (v < 3 and "firm") or "hard") .. fmt(", %.1f", v), v < 3 and colors.lime or colors.orange)
   row(6, "Centre", fmt("%.1f m off", L.side or 0))
-  row(7, "Trip", kmTxt(L.d or 0) .. fmt(", %d min", max(1, round((L.t or 0) / 60))))
+  row(7, "Trip", kmTxt(L.d or 0) .. fmt(", %d min", max(1, round((not A.FR.set.gt and L.rt or L.t or 0) / 60))))
   if L.fuel then row(8, "Fuel", fmt("%.1f buckets used", L.fuel / 1000)) end
   local _, _, rem = A.rwyUnder(20, 30)
   if type(rem) == "number" then
@@ -3047,17 +3047,17 @@ local function scrFly(t)
     bar(t, 2, 5, 24, 1 - rem / tot, colors.cyan, colors.gray)
     tx(t, 2, 6, kmTxt(rem) .. " to go  \7  " .. (M.hold and "-" or mins(rem, F.ROUTE())), colors.white, colors.black)
     local U = FR.fuel or {}
-    if U.endur and U.endur < 36000 then tx(t, 2, 7, EZ.fuelTx(floor(U.endur / 60), not M.hold and floor((U.endur - A.FR.timeTo(rem)) / 60), U.said or U.low), (U.said or U.low) and colors.orange or colors.lightGray, colors.black) end
+    if U.endur and U.endur < 36000 then tx(t, 2, 7, EZ.fuelTx(floor(FR.rt(U.endur) / 60), not M.hold and floor(FR.rt(U.endur - A.FR.timeTo(rem)) / 60), U.said or U.low), (U.said or U.low) and colors.orange or colors.lightGray, colors.black) end
     if not al and M.phase == "AIR" and M.lat == "LNAV" and not M.hold then
       local Rt, li = F.ROUTE(); local cur = Rt and Rt[li]; local nx
       if M.vert == "VNAV" and S.vs > 3 and NAV.hTgt then nx = "climb to " .. hgt(NAV.hTgt)
       elseif cur and cur.kind == "avd" then nx = "going round a hill"
-      elseif cur and cur.kind == "wp" and NAV.wpDist then nx = "next: " .. tostring(cur.name):sub(1, 9) .. ", " .. fmt("%d min", max(1, round(NAV.wpDist / max(S.gs, 5) / 60)))
+      elseif cur and cur.kind == "wp" and NAV.wpDist then nx = "next: " .. tostring(cur.name):sub(1, 9) .. ", " .. fmt("%d min", max(1, round(FR.rt(NAV.wpDist / max(S.gs, 5)) / 60)))
       elseif cur and cur.kind == "ma" then nx = "missed approach"      -- (it said "descending" while the engines caught it after an abort)
       elseif M.vert == "VNAV" and S.vs < -3 then nx = "descending"
       elseif M.vert == "VNAV" and NAV.todDist and NAV.hTgt and cur and cur.kind ~= "ma" then      -- where the way down begins; as low as the approach already: at its final
         local d = rem - ((NAV.hTgt > (NAV.fafAlt or 0) + 10) and NAV.todDist or A.APP(APTS[PLAN.dest]).fafDist)
-        if d > 0 then nx = (d < 60 * S.gs) and "top of descent now" or fmt("descent in %d min", round(d / max(S.gs, 5) / 60)) end
+        if d > 0 then nx = (d < 60 * S.gs) and "top of descent now" or fmt("descent in %d min", max(1, round(FR.rt(d / max(S.gs, 5)) / 60))) end
       end
       if nx then tx(t, 2, 4, nx:sub(1, 24), colors.lightGray, colors.black) end
     end
@@ -3071,7 +3071,7 @@ local function scrFly(t)
     if L then bar(t, 2, 5, 24, (L.ar - 1) / max(L.arN, 1), colors.cyan, colors.gray); local a = FR.arLeft and FR.arLeft(); tx(t, 2, 6, a and fmt("%d min left in the area", max(1, round(a / 60))) or "over the area", colors.white, colors.black)
     elseif W and not M.hold and rem then tx(t, 2, 5, kmTxt(rem) .. " to go", colors.white, colors.black); tx(t, 2, 6, (EZ.patTx(W) or ""):sub(1, 24), c)
     else tx(t, 2, 5, W and "Ready to land? DIVERT" or "No destination chosen:", c, colors.black); tx(t, 2, 6, W and "chooses the runway." or "tap DIVERT", c) end
-    if U.endur and U.endur < 36000 then tx(t, 2, 7, EZ.fuelTx(floor(U.endur / 60)), U.low and colors.orange or colors.lightGray, colors.black) end
+    if U.endur and U.endur < 36000 then tx(t, 2, 7, EZ.fuelTx(floor(FR.rt(U.endur) / 60)), U.low and colors.orange or colors.lightGray, colors.black) end
   end
   local panel = M.ap and M.phase == "AIR" and not M.hold and not FR.em
   if panel then apPanel(t) else
@@ -3187,7 +3187,7 @@ function EZ.scrLog(t)
       local w = (v < 1 and "very soft") or (v < 2 and "soft") or (v < 3 and "firm") or "hard"
       tx(t, 2, y, ((L.from and L.from ~= aptOf(L.dest)) and (L.from .. "\16") or "") .. tostring(aptOf(L.dest) or "?"), colors.white, colors.black)
       tx(t, 26 - #w, y, w, v < 3 and colors.lime or colors.orange)
-      tx(t, 2, y + 1, fmt("%s %dmin, %.1fm off", (kmTxt(tonumber(L.d) or 0):gsub(" ", "")), max(1, round((tonumber(L.t) or 0) / 60)), tonumber(L.side) or 0):sub(1, 24), colors.lightGray)
+      tx(t, 2, y + 1, fmt("%s %dmin, %.1fm off", (kmTxt(tonumber(L.d) or 0):gsub(" ", "")), max(1, round((not A.FR.set.gt and tonumber(L.rt) or tonumber(L.t) or 0) / 60)), tonumber(L.side) or 0):sub(1, 24), colors.lightGray)
     end
   end
   if #l == 0 then tx(t, 2, 5, "No landings yet.", colors.lightGray, colors.black) end
@@ -3289,7 +3289,7 @@ function EZ.scrFuel(t)
   row(5, "Told by", q and ({ FILE = "pp_fuel.lua", EVENT = "a program", WIRE = "a computer" })[FR.fuelW] or k and "own reading" or "nobody", k and colors.lime or colors.white)
   if k then
     if q and q.cap then row(6, "In the tanks", round(100 * min(q.a / q.cap, 1)) .. "%") elseif tot and k ~= "s" then row(6, "In the tanks", tostring(round(tot))) elseif not tot then row(6, "In the tanks", "cannot tell") end
-    row(7, "Lasts for", tot and b and min(floor(tot / b / 60), 9999) .. " min" or "not known yet")
+    row(7, "Lasts for", tot and b and min(floor(FR.rt(tot / b) / 60), 9999) .. " min" or "not known yet")
   else tx(t, 2, 6, "It assumes there is", colors.lightGray, colors.black); tx(t, 2, 7, "enough and never warns.", colors.lightGray) end
   tx(t, 2, 9, "Any program can tell it:", colors.lightGray, colors.black); tx(t, 2, 10, "see FUEL in the manual.", colors.lightGray)
   local on = FR.set.tank; tx(t, 2, 12, "Read tanks", colors.lightGray, colors.black)
@@ -3320,7 +3320,8 @@ function EZ.scrExtra(t)
   local dn, fw = 0, 0; for _, r in ipairs(FR.radars or {}) do if r.dir == "down" then dn = dn + 1 else fw = fw + 1 end end
   local s = (FR.radarBusy or FR.radarWant) and "searching ..." or (dn > 0 and fw > 0 and "below and ahead") or (dn > 0 and "below") or (fw > 0 and "ahead") or "none"
   tx(t, 2, 5, "Radar", colors.lightGray, colors.black); tx(t, 26 - #s, 5, s, (dn + fw > 0) and colors.lime or colors.white)
-  btn(t, 2, 6, 25, 7, "LOOK FOR RADARS", colors.blue, colors.white, function()
+  tx(t, 2, 8, "Times", colors.lightGray, colors.black); btn(t, 15, 8, 25, 8, FR.set.gt and "GAME TIME" or "REAL TIME", FR.set.gt and colors.gray or colors.green, colors.white, function() return FR.setTimes(FR.set.gt) end); EZ.hits[#EZ.hits][6] = "TIMES SHOWN"
+  btn(t, 2, 6, 25, 6, "LOOK FOR RADARS", colors.blue, colors.white, function()
     if M.phase ~= "PARKED" then return "ONLY WHEN PARKED" end
     if FR.radarBusy or FR.radarWant then return "STILL LOOKING" end
     F.cmd("radar"); return "LOOKING FOR RADARS, UP TO A MINUTE" end)
@@ -3387,7 +3388,7 @@ end
 local DIRS = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" }
 local function ezStats(t)
   -- flight time / distance flown bookkeeping
-  if M.phase == "TAKEOFF" and EZ.lastPh ~= "TAKEOFF" then EZ.flown = 0; EZ.tStart = ezNow(); EZ.maxH = 0; EZ.round = nil end
+  if M.phase == "TAKEOFF" and EZ.lastPh ~= "TAKEOFF" then EZ.flown = 0; EZ.tStart = ezNow(); EZ.aStart = A.FR.pc and A.FR.pc.A; EZ.maxH = 0; EZ.round = nil end
   EZ.lastPh = M.phase
   if not S.onGround and EZ.px then EZ.flown = (EZ.flown or 0) + min(sqrt((S.x - EZ.px) ^ 2 + (S.z - EZ.pz) ^ 2), 200) end
   EZ.px, EZ.pz = S.x, S.z; EZ.track()
@@ -3407,11 +3408,11 @@ local function ezStats(t)
   local steamC = F.FUEL.hydOk and colors.lime or colors.red
   local ctl, FR = CFG.steam and "STEAM" or "CTRLS", A.FR or {}
   local function lava(x, y)
-    local q = FR.fuelTold and FR.fuelTold(); if q and (q.cap or q.b) then cell(x, y, "FUEL", q.cap and round(100 * min(q.a / q.cap, 1)) .. "%" or min(floor(q.a / q.b / 60), 999) .. "min"); return end
+    local q = FR.fuelTold and FR.fuelTold(); if q and (q.cap or q.b) then cell(x, y, "FUEL", q.cap and round(100 * min(q.a / q.cap, 1)) .. "%" or min(floor(FR.rt(q.a / q.b) / 60), 999) .. "min"); return end
     if CFG.fuelBox or not CFG.profile then cell(x, y, "LAVA", fuelB and (fuelB .. "B") or "...")
     else cell(x, y, "WEIGHT", tostring(round(S.mass or 0))) end
   end
-  local ft = EZ.tStart and (ezNow() - EZ.tStart) or nil
+  local ft = EZ.tStart and (not A.FR.set.gt and EZ.aStart and A.FR.pc.A - EZ.aStart or ezNow() - EZ.tStart) or nil
   if S.onGround then
     cell(1, 1, "HDG", fmt("%03d%s", h, DIRS[floor((h + 22.5) / 45) % 8 + 1]))
     cell(2, 1, ctl, steam, steamC)
@@ -3808,7 +3809,7 @@ function EZ.scrMap(t)
   local function row(yy, l, v, col) tx(t, 2, yy, l, colors.lightGray, colors.black); tx(t, 9, yy, v:sub(1, 42), col or colors.white, colors.black) end
   if A.FR.em then row(17, "NEXT", "forced landing straight ahead", colors.red)
   elseif not S.onGround and act and (M.lat == "LNAV" or M.lat == "LOC") then
-    local d = NAV.wpDist or dist(act.x, act.z); local s2 = d / max(S.gs or S.V, 5)
+    local d = NAV.wpDist or dist(act.x, act.z); local s2 = A.FR.rt(d / max(S.gs or S.V, 5))
     if M.hold and act.hold and act.hold.orb then row(17, "NEXT", "round " .. (M.hold.lap or 0) + 1 .. (act.hold.laps and " of " .. act.hold.laps or "") .. " about " .. tostring(act.name), colors.purple) else
     row(17, "NEXT", fmt("%s  %s  in %d:%02d", act.app and (act.name == PLAN.dest and "runway" or "final approach") or tostring(act.name):sub(1, 9), kmTxt(d), floor(s2 / 60), floor(s2 % 60)), colors.lime) end
   elseif S.onGround then row(17, "NEXT", trip[1] and "tap TAKE OFF on FLY" or #apts == 0 and "AIRPORTS: save your runway" or "tap an airport to fly there", colors.lightGray)

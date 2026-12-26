@@ -55,6 +55,7 @@ function L.mine()
   local hp = H.pads.HOME; if hp then p.hx, p.hz = round(hp.x), round(hp.z) end      -- "send it home"
   p.no = L.need and L.need() or nil      -- what still has to be done on board before the remote may send it
   local f = S.fuel; if f and f.endur and f.endur < 36000 then p.fuel = floor(f.endur / 60) end
+  p.rt = H.pcF and H.pcF ~= 1 and round(H.pcF * 100) / 100 or nil      -- (eta and fuel are game time, the tower shows real time)
   local n, x, z = target(); local function lab(k) return k == "HOME" and L.name() .. " PAD" or word(k, 12) end      -- ("HOME" of one is not "HOME" of another)
   p.dest = n and lab(n) or nil; p.tx, p.tz = x and round(x), z and round(z)
   if gnd and not n then local h, d = H.nearest(); if h and d < 25 then n, x, z = h, H.pads[h].x, H.pads[h].z end end

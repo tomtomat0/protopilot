@@ -145,12 +145,12 @@ def do(task, emit, stop):
         analysis = analyze.analyze(model)
         try:
             from . import air
-            analysis["air"] = air.of(model.get("source"))
+            analysis["air"] = air.flat(air.clean(task["air"])) if task.get("air") else air.of(model.get("source"))
         except Exception as e:      # then the mod's default air counts
             analysis["air"] = None
             emit("progress", text="The air curve of the world could not be read: %s" % explain(e))
         if analysis["air"]:
-            emit("progress", text="This world has its own air (%s)" % analysis["air"]["name"])
+            emit("progress", text=("I count with your air curve (%s)" if task.get("air") else "This world has its own air (%s)") % analysis["air"]["name"])
         emit("progress", text="Weight, balance and parts are known")
         emit("progress", stage="tune", text="Tuning the autopilot ..." if task.get("flights", True) else "Preparing the autopilot (no test flights) ...")
 

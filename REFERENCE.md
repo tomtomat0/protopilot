@@ -288,7 +288,7 @@ Row 2 has tabs: **FLY**, **MAP**, **FPLN** (flight plan), **AIRPORTS**, **PERF**
 
 **TAXI after a landing or a rejected takeoff:** below 16 m/s the FLY page shows a **TAXI** button, so that the plane can leave the runway without stopping first. With a typewriter you steer by hand at once; set some thrust with +, or it soon stands. Without one it rolls on slowly, with LEFT, AHEAD and RIGHT. The landing is in the logbook as usual, only the length of its roll is not learned. A trip with further landings waits for you (NOT FLYING ON: YOU TAXI). Typed command: `taxi` (above that speed: TAXI: ONLY BELOW 16 M/S).
 
-**MORE > EXTRAS.** Look for radars, forget the ground heights, save them or not (*SAVE OFF* / *SAVE ON*), *Override* (see [Override](#override-more--extras)), *FUEL* (see [Fuel reports](#fuel-reports-from-other-programs)), *MONITORS* (blocks that cover a part of a monitor; in PRO mode `/screen top left 1`, `/screen top all`), the plane's icon on the map, the version, PRO MODE.
+**MORE > EXTRAS.** Look for radars, forget the ground heights, save them or not (*SAVE OFF* / *SAVE ON*), *Override* (see [Override](#override-more--extras)), *Times* (real time or game time), *FUEL* (see [Fuel reports](#fuel-reports-from-other-programs)), *MONITORS* (blocks that cover a part of a monitor; in PRO mode `/screen top left 1`, `/screen top all`), the plane's icon on the map, the version, PRO MODE.
 
 ## HOLD HERE
 
@@ -887,9 +887,17 @@ Two ways to import a file:
 - Drag the .json file onto the plane computer's own screen (the computer's window, not the monitors).
 - Put the file into the computer's `/air` folder as `NAME.json`.
 
-**In the desktop program** the curve decides the top height, the speeds and the test flights. An aircraft picked from a world gets that world's own curve (data packs that are switched on, and mods). For a schematic you choose it in step 4, **Change how it flies > Air of the world**: normal, a world on this computer, or a file (`.json`, or a data pack `.zip` or mod `.jar`; you can also drop it on the page). The choice is remembered for that aircraft. It is a copy: if the world's curve changes later, choose it again. It is not written to the aircraft, which uses the curve chosen under PLANE > AIR CURVES.
+**In the desktop program** the curve decides the top height, the speeds and the test flights. An aircraft picked from a world gets that world's own curve (data packs that are switched on, and mods). For any other air, choose it in step 4 under **Air of the world**: normal, one of your own curves, or a world on this computer. The choice is remembered for that aircraft. It is a copy: if the world's curve changes later, choose it again. It is not written to the aircraft, which uses the curve chosen under PLANE > AIR CURVES.
 
-**Bring a curve into the desktop program:** drop the server's data pack (.zip) or .json file on the page. Or copy the curve as text and paste it there (Ctrl+V). A piece like `"pressure_function": [ ... ]` is enough.
+**Test with a server's curve, without any world:**
+
+1. In step 4 click **Add a curve ...** (or **Add an air curve ...** under the list of worlds in step 1).
+2. Paste the curve. A piece like `"pressure_function": [ ... ]` is enough. Or choose the `.json` file, the data pack (`.zip`) or the mod (`.jar`).
+3. Give it a name and click **Save and use it**. Then start the test flights.
+
+The curve stays in the list for all your aircraft. **Change or delete it ...** appears when it is chosen. You can also just drop the file on the page or paste the text with Ctrl+V: it is saved and used at once.
+
+On the command line: `python protopilot_import.py import PLANE.nbt --air curve.json`.
 
 **Give a test world the same air:** click **Air of a test world ...** under the list of worlds in step 1 (or **Give a test world this air ...** in step 4), choose the air and the world, then **Set the air**. It counts from the next time the world is opened. *Normal air* takes it back. The program writes a small data pack called `protopilot_air` into the world and touches no other data pack.
 
@@ -926,7 +934,9 @@ If the plane is rebuilt with other dimensions, change `geom`, `distPark`, `halfS
   - *Read tanks* sees only the engines' own tanks and the tanks named at setup. While they are kept full, it cannot know how much is left in the tank behind them.
 - **Ion, creative and solid fuel thrusters** cannot tell the computer their fuel. Let a program tell it, or watch it yourself.
 - **Circling with little fuel:** it leaves the circle in time for the nearest runway (`FUEL LOW: LANDING AT ...`). If a landing then fails, it flies a short way round for the next try. If the fuel ends before any runway is reached, it lands under power in the field ahead (`TOO LITTLE FUEL: LANDING IN THE FIELD AHEAD`), only over flat land. Afterwards the screen says `LANDED IN A FIELD`; your destination is kept: fill the tanks, tap WHERE NEXT? and take off from there. 
-- **The server is slow (less than 20 ticks a second):** the autopilot counts the ticks of the game, so it flies the same way, only in slow motion. Simulated down to 5 ticks a second. Up to 3.5.16 the planes used the real clock: below about 15 ticks a second they could swing badly and crash. The times on the screens are game time, so an arrival takes longer than shown.
+- **The server is slow (less than 20 ticks a second):** the autopilot counts the ticks of the game, so it flies the same way, only in slow motion. Simulated down to 5 ticks a second. Up to 3.5.16 the planes used the real clock: below about 15 ticks a second they could swing badly and crash. 
+- **Times on the screens are real time:** arrival, trip time and how long the fuel lasts. The computer measures how fast the server really ran during the last minute and adjusts them, so they also fit at 10 ticks a second or when the speed keeps changing. If the server gets slower or faster on the way, they change with it. MORE > EXTRAS > *Times* switches to game time (`/times game` in PRO mode; on helicopters TUNE > *TIMES SHOWN* or `times game`). Speeds are always per second of the game, and so are the lengths you set yourself, like the minutes of a holding pattern.
+- **After the update from an older version** a plane measures its controls once more by itself, on the first long, level stretch, and a helicopter repeats its small test movements at the next takeoff with somebody on board. Up to 3.5.16 (helicopters: 3.5.17) a slow server could make them measure wrong. With learning switched off, a plane keeps its old values.
 - **The game's computer stands still for some seconds (server lag):** the plane flies on with the controls as they were. When it happens again within a minute, the autopilot steers more gently for 30 seconds.
 - **Switching the engine check off:** PERF > SYSTEMS > *Engines: CHECK ON* (two taps), or `/engcheck off` in PRO mode. Then the autopilot never says that an engine stopped or gets weaker, stops no takeoff for it and starts no emergency landing for it. Switched off in flight, it also forgets a false alarm and flies on. The setting stays until you change it, also after a restart. **But if an engine really stops, nothing helps you any more:** the plane tries to fly on as if all engines were running, and will probably crash. The checks for fuel, terrain and traffic stay on.
 - **Practice (above 60 m, PRO mode):** `/drill 1 15` switches engine 1 off for 15 seconds, `/drill off` ends it. If the plane cannot hold its height without that engine, the practice ends by itself (`PRACTICE ENDED`), but it has lost height by then.
@@ -1085,7 +1095,7 @@ With the mod **HUD Glasses CC**: put its HUD modem next to the computer, hold th
 A program for your PC. Its six steps: choose the aircraft, look at it, will it fly, tune, install, after flying.
 - **Windows:** double-click `Protopilot.exe`. Nothing else is needed. Windows may warn about an unknown program: *More info*, *Run anyway*.
 - **Linux:** unpack `Protopilot-linux.tar.gz`, double-click `Protopilot-linux`.
-- **Mac, or if you prefer to use your own Python:** unpack `Protopilot-3.5.17.zip` and double-click the start file.
+- **Mac, or if you prefer to use your own Python:** unpack `Protopilot-3.5.18.zip` and double-click the start file.
 - It opens in its own window. Closing the window ends the program.
 - It works for planes, helicopters, multicopters, VTOLs and airships.
 - The one-file versions bring all they need. The zip runs on Python 3.9 or newer; if Windows has none, its start file offers to install it: press Y. Its test flights borrow the Java of your Minecraft launcher and the Lua inside CC: Tweaked.

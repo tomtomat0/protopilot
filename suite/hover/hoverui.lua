@@ -66,7 +66,7 @@ function U.alert()      -- what stays wrong is said as long as it is wrong
   if H.bad then return "NOT CONNECTED: " .. table.concat(H.bad, ", ") end
   if H.deadList and #H.deadList > 0 then return "ENGINE FAILED: " .. table.concat(H.deadList, ", ") end
   if X.fadeOn and flying() then return "POWER IS FADING: LANDING" end
-  local f = S.fuel; if f and f.endur and f.endur < 300 then return fmt("FUEL FOR %d MIN ONLY", floor(f.endur / 60)) end
+  local f = S.fuel; if f and f.endur and f.endur < 300 then return fmt("FUEL FOR %d MIN ONLY", floor(H.rt(f.endur) / 60)) end
   if flying() and (S.short or 0) > 0.08 * S.grav then return "FULL POWER: NOT ENOUGH LIFT" end
   local l = H.lineY(); if l and M.phase == "AIR" and S.y < l - 1 and M.mode ~= "GOTO" and not (H.HM and H.HM.map and not H.HM.sU) then return "BELOW THE TERRAIN LINE" end
   if H.HM and H.HM.zNow and M.phase == "AIR" then return "IN NO-FLY ZONE " .. H.HM.zNow end
@@ -122,8 +122,8 @@ function U.gauges(t)
   g(5, "ALTITUDE", fmt("Y %d", round(S.y - X.gear))); g(6, "V/S", fmt("%+.1f m/s", S.vy), S.vy < -3 and colors.orange or nil)
   g(7, "SPEED", fmt("%.1f m/s", S.gs)); g(8, "HEADING", fmt("%03d %s", round(S.hdg) % 360, compass(S.hdg)))
   local p = maxPower(); g(9, "POWER", ""); bar(t, 11, 9, 10, p, p > 0.92 and colors.red or p > 0.8 and colors.orange or colors.lime); tx(t, 22, 9, fmt("%d%%", round(p * 100)), colors.white)
-  local f = S.fuel; if f and f.frac then g(10, "FUEL", ""); bar(t, 11, 10, 10, f.frac, f.frac < 0.15 and colors.red or colors.lime); tx(t, 22, 10, f.endur and clock(f.endur) or fmt("%d%%", round(f.frac * 100))) end
-  if M.mode == "GOTO" and M.tx and flying() then local d = dist(M.tx, M.tz); g(11, "TO GO", km(d) .. (S.gs > 1 and d > 15 and ", " .. clock(d / S.gs) or ""), colors.cyan)
+  local f = S.fuel; if f and f.frac then g(10, "FUEL", ""); bar(t, 11, 10, 10, f.frac, f.frac < 0.15 and colors.red or colors.lime); tx(t, 22, 10, f.endur and clock(H.rt(f.endur)) or fmt("%d%%", round(f.frac * 100))) end
+  if M.mode == "GOTO" and M.tx and flying() then local d = dist(M.tx, M.tz); g(11, "TO GO", km(d) .. (S.gs > 1 and d > 15 and ", " .. clock(H.rt(d / S.gs)) or ""), colors.cyan)
   elseif H.pads.HOME then g(11, "HOME", dist(H.pads.HOME.x, H.pads.HOME.z) < 3 and "HERE" or km(dist(H.pads.HOME.x, H.pads.HOME.z)) .. " " .. compass(dirTo(H.pads.HOME.x, H.pads.HOME.z))) end
   if S.tilt > 12 then g(12, "TILT", fmt("%d deg", round(S.tilt)), S.tilt > 30 and colors.red or colors.orange) end
   local l, bad = mapLine(); if l then tx(t, 2, 13, l:sub(1, 24), bad and colors.orange or colors.lime) end
@@ -135,7 +135,7 @@ function SC.fly(t)
     local L = wrap(M.refused or r.why or r.warn[1] or "ALL GOOD. READY FOR TAKEOFF.", 24, 8); local c = (M.refused or r.why) and colors.red or r.warn[1] and colors.orange or colors.lime
     for i, s in ipairs(L) do tx(t, 27, 4 + i, s, c) end
     if r.TW then tx(t, 27, 13, fmt("LIFT %d%% OF ITS WEIGHT", round(r.TW * 100)), r.TW < 1.15 and colors.orange or colors.lightGray) end
-    if not K.tuned and r.ok then tx(t, 2, 14, "FIRST FLIGHT: SMALL TEST", colors.purple); tx(t, 2, 15, "MOVEMENTS AFTER LIFT-OFF", colors.purple) end
+    if (not K.tuned or H.old()) and r.ok then tx(t, 2, 14, K.tuned and "NEW VERSION: SMALL TEST" or "FIRST FLIGHT: SMALL TEST", colors.purple); tx(t, 2, 15, "MOVEMENTS AFTER LIFT-OFF", colors.purple) end
     bottom(t, { important("to", "TAKE OFF", r.ok and colors.green or colors.gray, function() cmd("takeoff"); U.chkT = nil end), { "GO TO..", colors.blue, function() U.tab = "places"; U.scr = nil end } }); return
   end
   U.row(t, 5, "ALT", fmt("Y%d", round((M.mode == "GOTO" and M.cy or M.hy or S.y) - X.gear)), 1, 10, "alt"); U.row(t, 7, "SPD", M.vsel and fmt("%g", M.vsel) or "AUTO", 1, 4, "spd")
@@ -289,7 +289,7 @@ function SC.tune(t)
   if not flying() then btn(t, 30, 11, 50, 11, armed("tn") and "TAP AGAIN" or "REPEAT TEST FLIGHT", armed("tn") and colors.orange or colors.blue, nil, function() if arm("tn") then cmd("forget"); cmd("tune") end end) end
   tx(t, 2, 13, "TERRAIN LINE", colors.lightGray); btn(t, 16, 13, 26, 13, C.terr and fmt("Y %d", C.terr) or "OFF", colors.blue, nil, function() U.scr = "line" end)
   tx(t, 30, 13, "CRUISE ALT", colors.lightGray); btn(t, 43, 13, 50, 13, C.cruise and fmt("Y %d", round(C.cruise)) or "AUTO", colors.blue, nil, function() U.ask("CRUISE ALTITUDE", { { label = "Y (EMPTY = AUTO)", kind = "num", opt = true } }, function(v) cmd("alt " .. (v[1] and tostring(v[1]) or "")) end) end)
-  tx(t, 2, 15, "SERVER TIME", colors.lightGray); btn(t, 16, 15, 26, 15, C.clock == "ticks" and "GAME TICKS" or "REAL", colors.blue, nil, function() cmd("clock " .. (C.clock == "ticks" and "wall" or "ticks")) end)
+  tx(t, 2, 15, "TIMES SHOWN", colors.lightGray); btn(t, 16, 15, 26, 15, C.gt and "GAME TIME" or "REAL TIME", colors.blue, nil, function() cmd("times " .. (C.gt and "real" or "game")) end)
   tx(t, 30, 15, armed("eng") and "STOPS NOT SEEN" or "ENGINE CHECK", armed("eng") and colors.orange or colors.lightGray)      -- (off: a stopped engine is not noticed)
   btn(t, 45, 15, 50, 15, armed("eng") and "SURE?" or C.noEng and "OFF" or "ON", armed("eng") and colors.orange or C.noEng and colors.gray or colors.green, nil, function() if C.noEng then cmd("engcheck on") elseif arm("eng") then cmd("engcheck off") end end)
 end
@@ -317,7 +317,7 @@ end
 function SC.extra(t)
   local k, f = H.fuelKey(), S.fuel or {}; tx(t, 2, 3, "FUEL", colors.cyan); tx(t, 28, 3, "MONITORS", colors.cyan)
   tx(t, 2, 5, "Told by", colors.lightGray); local q = H.fuelTold(); tx(t, 11, 5, q and ({ FILE = "pp_fuel.lua", EVENT = "a program", WIRE = "a computer" })[H.fuelW] or k and "own reading" or "nobody", k and colors.lime or colors.white)
-  if k then tx(t, 2, 6, "Tanks", colors.lightGray); tx(t, 11, 6, f.frac and fmt("%d%%", round(f.frac * 100)) or "-"); tx(t, 2, 7, "Lasts", colors.lightGray); tx(t, 11, 7, f.endur and f.endur < 6e5 and fmt("%d min", floor(f.endur / 60)) or "not known")
+  if k then tx(t, 2, 6, "Tanks", colors.lightGray); tx(t, 11, 6, f.frac and fmt("%d%%", round(f.frac * 100)) or "-"); tx(t, 2, 7, "Lasts", colors.lightGray); tx(t, 11, 7, f.endur and f.endur < 6e5 and fmt("%d min", floor(H.rt(f.endur) / 60)) or "not known")
   else tx(t, 2, 6, "It assumes there is", colors.lightGray); tx(t, 2, 7, "enough and never warns.", colors.lightGray) end
   btn(t, 2, 9, 24, 10, C.tank and "READ TANKS: ON" or "READ TANKS: OFF", C.tank and colors.green or colors.gray, nil, function() cmd("fuel own " .. (C.tank and "off" or "on")) end)
   tx(t, 2, 12, "Any program can tell it:", colors.lightGray); tx(t, 2, 13, "see FUEL in the manual.", colors.lightGray)
@@ -335,7 +335,7 @@ function SC.extra(t)
 end
 function SC.log(t)
   local L = H.msgs; tx(t, 2, 3, "MESSAGES (NEWEST FIRST)", colors.lightGray); pager(t, #L, 11, 3)
-  for i = 1, 11 do local m = L[#L - U.pg * 11 - i + 1]; if m then tx(t, 2, 4 + i, fmt("%5s ", clock(max(0, S.t - m.t))), colors.lightGray); tx(t, 9, 4 + i, m.s:sub(1, 42)) end end
+  for i = 1, 11 do local m = L[#L - U.pg * 11 - i + 1]; if m then tx(t, 2, 4 + i, fmt("%5s ", clock(H.rt(max(0, S.t - m.t)))), colors.lightGray); tx(t, 9, 4 + i, m.s:sub(1, 42)) end end
   local kb = H.logSize and math.ceil(H.logSize() / 1000) or 0      -- the recording of the flights: on, off, delete
   bottom(t, { back(), { C.log and "RECORD ON" or "RECORD OFF", C.log and colors.green or colors.gray, function() cmd("flightlog " .. (C.log and "off" or "on")) end },
     kb > 0 and { armed("lgd") and "TAP AGAIN" or "DELETE " .. kb .. " KB", armed("lgd") and colors.orange or colors.brown, function() if arm("lgd") then cmd("flightlog delete") end end } or nil })

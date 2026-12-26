@@ -66,6 +66,7 @@ local function mine()      -- what the others are told, and what this aircraft c
     if Q.res then p.ty = Q.res.y or round(S.y) elseif M.phase == "APPROACH" or M.phase == "FLARE" then p.ty = w and round(w.y + (CFG.gearOffset or 0))
     elseif M.vert == "ALT" then p.ty = M.altSel elseif M.vert == "VNAV" then local h = NAV.hTgt or S.y; if h < S.y - 8 and w and not M.hold then h = min(h, A.APP(w.rw).fafAlt or h) end; p.ty = round(h) end
   end
+  p.rt = FR.pcF and FR.pcF ~= 1 and round(FR.pcF * 100) / 100 or nil      -- real seconds in a second of the game: eta and fuel are game time, the tower shows real time
   if w then p.rwy, p.rx, p.rz, p.rcrs, p.rlen, p.re = w.id, w.x, w.z, w.crs, w.len, w.y end
   return p
 end

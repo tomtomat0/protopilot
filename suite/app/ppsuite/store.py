@@ -69,6 +69,27 @@ def prefs(**k):
     return d
 
 
+def airs(keep=None, name=None, drop=None):
+    """The air pressure curves the player has added, for all aircraft, the last used one first: [{name, base, gravity, points}].
+    keep: a clean curve to add. The same points again: the old one moves to the front, and takes the new name if there is one. drop: a name to take out"""
+    L = [c for c in prefs().get("airs") or [] if isinstance(c, dict) and c.get("points")]
+    if keep is None and drop is None:
+        return L
+    if drop is not None:
+        L = [c for c in L if c.get("name") != drop]
+    else:
+        what = lambda c: (c.get("base"), c.get("gravity"), c["points"])      # noqa: E731
+        old = next((c for c in L if what(c) == what(keep)), None)
+        L = [c for c in L if c is not old]
+        n = want = (name or (old or keep).get("name") or "Your curve")[:60]
+        i = 2
+        while any(c.get("name") == n for c in L):      # another curve has this name
+            n, i = "%s %d" % (want[:56], i), i + 1
+        L = [dict(keep, name=n)] + L
+    prefs(airs=L[:40])
+    return L[:40]
+
+
 def quick(name, data=None, most=600):
     """Pictures and lists of schematics that have not changed since, so that a big folder opens at once the next time. data None: what is there, or None.
     Only for speed: nothing is lost when it is deleted."""

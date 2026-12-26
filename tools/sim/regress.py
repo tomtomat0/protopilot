@@ -228,6 +228,8 @@ J += [("ctlset", "scen_ctlset", _C, "CTLSET PASS", "CTLSET FAIL"), ("ctlset_sign
       ("ctlset_inv", "scen_ctlset", dict(_C, STALE="frame={k=0,inv={roll=true,yaw=true}}"), "CTLSET PASS", "CTLSET FAIL"), ("ctlpage", "scen_ctlpage", _C, "ALL PASS", "SOME FAIL"),
       ("ctlchk_off", "scen_ctlchk", {"SURFINV": "roll", "GNDSOFT": "1", "FIX": "off"}, "ROLL IS REVERSED", "CORRECTED"),
       ("flip_off", "scen_flip", {"MEMFS": "1", "SETUP": "src/setup.lua", "PLANE": "tools/sim/planes60/14.lua", "FIX": "off"}, "NOFIX PASS", "NOFIX FAIL")]
+# the times on the screens are real time: compared with the landing as it really came
+J += [("times" + n, "scen_times", dict(e, MEMFS="1"), "ALL PASS", "FAIL") for n, e in (("", {"WANT": "1"}), ("_10", {"TPS": "10", "WANT": "2"}), ("_5", {"TPS": "5", "WANT": "4"}), ("_wild", {"TPS": "8-20"}))]
 # a slow server: 10 ticks a second, 5, and one that changes all the time (all of J at 10: TPS=10 python3 tools/sim/regress.py ...)
 J += [(n + "_tps" + t.replace("-", "to"), sc, dict(e, TPS=t), a, b) for n, sc, e, a, b in J for t in ("10", "5", "8-20") if n in ("mission", "aptslow", "apt6", "askew", "terr1", "mtnbelly", "ga5", "rwy900", "flip_14")]
 PUBLIC = not os.path.isdir(os.path.join(D, "proofs"))      # the copy on GitHub: without the real landscapes and the data of other people's aircraft

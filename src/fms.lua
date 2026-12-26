@@ -457,7 +457,7 @@ FR.lateK, FR.lateG = 0.5, 1      -- share of the angle still to go, and of a rat
 function FR.slow() return (CFG.profile or FR.late2) and FR.lateT and S.clk - FR.lateT < 30 and FR.lateD or nil end
 local function updateState()
   local t = now()
-  local dt = clamp(t - S.t, 0.05, 0.5); S.t = t; S.dt = dt; S.clk = (S.clk or 0) + dt      -- S.clk: flying time; stands still when the game does
+  local dt = clamp(t - S.t, 0.05, 0.5); S.t = t; S.dt = dt; S.clk = (S.clk or 0) + dt; FR.paceTick(t)      -- S.clk: flying time; stands still when the game does
   local p, o = rawPose.position, rawPose.orientation
   local w, x, y, z = o.a, o.v.x, o.v.y, o.v.z
   -- after a pause of the computer: the time the aircraft really flew on, told by the distance (the clock may jump one round earlier than the
@@ -4209,8 +4209,11 @@ function FR.tuneStart()
   return "TUNING: SMALL BANK AND PITCH CHANGES, 30 S"
 end
 -- a new aircraft measures itself: on the first long, straight, level stretch, without being asked
+-- (once more after the update to 3.5.18: until 3.5.16 the time came from the real clock, and on a slow server the controls seemed up to four times too weak. The rolling was never put
+-- right by itself. LEARN.mdl.ck = measured by the clock of the game. Not with learning switched off: then the values stay as they are)
+function FR.again() local m = LEARN.mdl; return LEARN.tuned and m and not m.ck and FR.lrn() or false end
 function FR.autoTune()
-  if not CFG.profile or LEARN.tuned or FR.tune or (FR.atN or 0) >= 4 then return end
+  if not CFG.profile or LEARN.tuned and not FR.again() or FR.tune or (FR.atN or 0) >= 4 then return end
   local ok = M.phase == "AIR" and M.ap and not M.liftT and not M.gaT and not M.hold and FR.clear() > (FR.hillOver() > 0 and 34 or 62) and abs(S.roll) < 4 and abs(S.vs) < max(1, 0.015 * S.V)
     and (M.lat ~= "LNAV" or (NAV.wpDist or 0) > S.V * 34 + 600)
   if not ok then FR.atT = nil; return end
@@ -4229,7 +4232,8 @@ function FR.tuneTick()          -- returns extra bank and extra pitch
   if M.gaT or M.phase == "APPROACH" then FR.tune = nil; return 0, 0 end
   if t > 30 then
     local was = string.format("%.4f/%.4f", CFG.elEff, CFG.ailEff)
-    local r = FR.idTake(not one); FR.tune = nil; LEARN.tuned = not one and #r > 0 or nil; if one then FR.atN = 4 end saveT("/fms_learn.txt", LEARN)
+    local r = FR.idTake(not one); FR.tune = nil; LEARN.tuned = not one and #r > 0 or LEARN.mdl and not LEARN.mdl.ck and LEARN.tuned or nil; if one then FR.atN = 4 end
+    local m = LEARN.mdl; if m and not one then m.n = (m.n or 0) + 1; if r:find("PITCH") and r:find("ROLL") or m.n >= 3 then m.ck, m.n = 1, nil end end; saveT("/fms_learn.txt", LEARN)
     msg(#r > 0 and ("TUNED: " .. r) or "TUNING: NO CLEAR ANSWER"); return 0, 0
   end
   local b = (t < 16) and ((floor(t / 2) % 2 == 0) and 10 or -10) or 0
@@ -7453,7 +7457,7 @@ function FR.fastCrz(d, r)
   local yc = PLAN.crz or CFG.crzAlt or 140; local v0 = FR.spdOf("vCrz") or FR.set.fast and vel(yc) or max(CFG.Vcrz, FR.vAt(FR.aLim(), pressAt(yc)))
   return { y = by, v = bv, v0 = v0, dt = room and max(0, time(yc, v0) - time(by, bv)) or nil, vmo = bv >= CFG.Vmo - 0.5 }
 end
-function FR.fastSay(q) return ("CRUISE Y %d: %d m/s%s%s"):format(q.y, round(q.v), q.dt and q.dt >= 5 and (", %d:%02d FASTER"):format(floor(q.dt / 60), floor(q.dt % 60)) or "", q.vmo and "" or q.dt and ". SHORT TRIP" or "") end
+function FR.fastSay(q) local s = q.dt and FR.rt(q.dt); return ("CRUISE Y %d: %d m/s%s%s"):format(q.y, round(q.v), q.dt and q.dt >= 5 and (", %d:%02d FASTER"):format(floor(s / 60), floor(s % 60)) or "", q.vmo and "" or q.dt and ". SHORT TRIP" or "") end
 function FR.bestRwy(apt, only)      -- the direction in which the plane is on the ground soonest, and never one it must not or cannot use
   local l, best, bid = {}, 1e10, nil
   for id, r in pairs(AIRPORTS) do if r.apt == apt and (not only or id == only[1] or id == only[2]) then l[#l + 1] = id end end
@@ -7811,6 +7815,8 @@ local function cmd(line)
     msg(a[2] == "delete" and FR.logClear() or (a[2] == "on" or a[2] == "off") and FR.setLog(a[2] == "on") or ("FLIGHT LOG %s, %d KB"):format(FR.set.log and "ON" or "OFF", math.ceil(FR.logSize() / 1000)))
   elseif c == "learning" then      -- learning on | off
     msg((a[2] == "on" or a[2] == "off") and FR.setLrn(a[2] == "on") or "LEARNING IS " .. (FR.set.noLrn and "OFF" or "ON"))
+  elseif c == "times" then      -- times real | game
+    msg((a[2] == "real" or a[2] == "game") and FR.setTimes(a[2] == "real") or "TIMES ARE " .. (FR.set.gt and "GAME" or "REAL") .. " TIME")
   elseif c == "engcheck" then      -- engcheck on | off
     if a[2] ~= "on" and a[2] ~= "off" then msg("ENGINE CHECK: " .. (FR.set.noEng and "OFF" or "ON")) else msg(FR.setEng(a[2] == "on")) end
   elseif c == "screen" then      -- screen NAME left | right | top | bottom BLOCKS: so much of the monitor is covered at that edge; screen NAME all: nothing is
@@ -8194,6 +8200,17 @@ function FR.hmFile(txt)
 end
 function FR.stor() return LOST.full and "save" or FR.lw and FR.lw.low and "log" or nil end      -- storage full: "save" = settings cannot be saved, "log" = no room for flight logs
 function FR.wall() return os.epoch("utc") / 1000 end
+-- How many real seconds a second of the game takes just now: 1 at 20 ticks a second, 2 at 10. Only for times that a person reads (FR.rt): the autopilot itself counts in game time.
+-- The mean of the last minute or so, for the ticks of a server change all the time. Gaps of more than 10 s are a paused game, not a slow one.
+function FR.paceTick(t)
+  local P, r = FR.pc, FR.wall(); if not P then FR.pc = { r = r, t = t, R = 0, G = 0, A = 0 }; return end
+  local dr, dg = r - P.r, t - P.t; if dg <= 0 and dr >= 0 and dr <= 10 then return end
+  P.r, P.t = r, t; if dr < 0 or dr > 10 or dg <= 0 then return end
+  local k = math.exp(-dr / 60); P.R, P.G, P.A = P.R * k + dr, P.G * k + dg, P.A + dr      -- A: real seconds, without the pauses
+  if P.G >= 3 then local f = P.R / P.G; FR.pcF = abs(f - 1) < 0.04 and 1 or clamp(f, 0.05, 50) end
+end
+function FR.rt(s) return FR.set.gt and s or s * (FR.pcF or 1) end      -- seconds of the game -> as they are shown
+function FR.setTimes(real) FR.set.gt = not real or nil; saveT("/apset.txt", FR.set); return real and "TIMES ARE REAL TIME" or "TIMES ARE GAME TIME" end
 function FR.resumeTick()
   local t = now()
   -- (owner, 2026-12-25: a full storage is said on the log pages only, never on the main screens)
@@ -8328,7 +8345,7 @@ function FR.fuelSay()      -- one line: who tells the fuel, and how much it is
   local q, k = FR.fuelTold(), FR.fuelKey(); if not k then return "NO FUEL REPORT: ASSUMING ENOUGH" end
   local t = FR.fuelAll(); if not t then return "FUEL: THE TANKS CANNOT TELL" end
   local b = FR.fuel.burn or FR.fuelB(); local s = q and q.cap and round(100 * min(q.a / q.cap, 1)) .. "%" or k ~= "s" and tostring(round(t)) or nil
-  return "FUEL: " .. (s or "") .. (b and (s and ", " or "") .. min(floor(t / b / 60), 9999) .. " MIN" or "")
+  return "FUEL: " .. (s or "") .. (b and (s and ", " or "") .. min(floor(FR.rt(t / b) / 60), 9999) .. " MIN" or "")
 end
 function FR.setTank(on) FR.set.tank = on or nil; saveT("/apset.txt", FR.set); return on and "IT READS THE TANKS ITSELF" or "TANKS ARE NOT READ: IT ASSUMES THERE IS ENOUGH" end
 -- the listeners, each in a thread of its own: a broken program of somebody else must never stop the flying
@@ -8403,18 +8420,18 @@ function FR.tripTick()
   if ph == "TAKEOFF" then FR.last = nil; FR.trip = nil; return end
   if ph ~= "AIR" and ph ~= "APPROACH" and ph ~= "FLARE" then return end
   local T = FR.trip
-  if not T or T.sink then FR.trip = { t0 = S.clk, d = 0, x = S.x, z = S.z, from = FR.from, fuel = FR.fuelAll() }; FR.last = nil; return end
+  if not T or T.sink then FR.trip = { t0 = S.clk, a0 = FR.pc and FR.pc.A, d = 0, x = S.x, z = S.z, from = FR.from, fuel = FR.fuelAll() }; FR.last = nil; return end
   T.d = T.d + sqrt((S.x - T.x) ^ 2 + (S.z - T.z) ^ 2); T.x, T.z = S.x, S.z
 end
 function FR.tripTouch(sink)
   local T = FR.trip; if not T then return end
-  T.sink = max(sink, T.sink or 0); T.side = abs(NAV.xtk or 0); T.t1 = T.t1 or S.clk; T.dest = PLAN.dest
+  T.sink = max(sink, T.sink or 0); T.side = abs(NAV.xtk or 0); T.t1 = T.t1 or S.clk; T.a1 = T.a1 or FR.pc and FR.pc.A; T.dest = PLAN.dest
 end
 function FR.tripEnd()
   local T = FR.trip; FR.trip = nil
   if not T or not T.sink or not T.dest or not T.t1 then return end
   local dt = T.t1 - T.t0; local f1 = FR.fuelAll()
-  FR.last = { from = T.from, dest = T.dest, sink = T.sink, side = T.side, d = T.d, t = dt, fuel = T.fuel and f1 and FR.fuelKey() == "own" and not (FR.fuel.fed or LEARN.fed) and max(0, T.fuel - f1) or nil }      -- (buckets: only the own reading knows them)
+  FR.last = { from = T.from, dest = T.dest, sink = T.sink, side = T.side, d = T.d, t = dt, rt = T.a0 and T.a1 and floor(T.a1 - T.a0 + 0.5) or nil, fuel = T.fuel and f1 and FR.fuelKey() == "own" and not (FR.fuel.fed or LEARN.fed) and max(0, T.fuel - f1) or nil }      -- (buckets: only the own reading knows them)
   if T.d > 8000 and dt > 30 and (FR.lrn() or not LEARN.vavg) then LEARN.vavg = round((LEARN.vavg and (0.6 * LEARN.vavg + 0.4 * T.d / dt) or T.d / dt) * 10) / 10; saveT("/fms_learn.txt", LEARN) end
   local L = loadT("/logbook.txt", {}); L[#L + 1] = FR.last; while #L > 30 do table.remove(L, 1) end; saveT("/logbook.txt", L)
 end
@@ -8553,7 +8570,7 @@ function FR.fuelTick()
     -- short of fuel: a runway that is clearly closer than the destination is taken at once
     local best, bd = FR.pick()
     if M.auto and need and best and U.endur < need + 90 and bd + 2000 < 0.85 * (NAV.dtg or 0) then FR.cmd("divert"); msg("FUEL LOW: LANDING AT " .. tostring(PLAN.dest))
-    else msg(string.format("FUEL LOW: %d MIN LEFT", max(0, floor(U.endur / 60)))) end
+    else msg(string.format("FUEL LOW: %d MIN LEFT", max(0, floor(FR.rt(U.endur) / 60)))) end
   elseif need and U.endur < 1.15 * need + 60 and not U.said and not U.low then U.said = true; msg("FUEL MAY NOT REACH " .. tostring(PLAN.dest)) end
 end
 -- ===== self-test while parked =====

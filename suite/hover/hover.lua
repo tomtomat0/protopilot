@@ -13,7 +13,7 @@ local fmt = string.format
 local unpk = table.unpack or unpack
 
 local H = { VERSION = VERSION }
-local C = { clock = "wall", terrMargin = 10, delay = 0.10, wR = 2000, wZ = 120, wY = 12, wH = 1, eps = 2e-4, wkv = 0.3, wtilt = 0.6, p2t = 0.12, kL = 4.5, spk = 0.6, wboost = 0.8, spin = 1.8, sQ = 4, sR = 1, spKi = 0.1, spI = 0.15, tuneH = 3, minTW = 1.08 }
+local C = { terrMargin = 10, delay = 0.10, wR = 2000, wZ = 120, wY = 12, wH = 1, eps = 2e-4, wkv = 0.3, wtilt = 0.6, p2t = 0.12, kL = 4.5, spk = 0.6, wboost = 0.8, spin = 1.8, sQ = 4, sR = 1, spKi = 0.1, spI = 0.15, tuneH = 3, minTW = 1.08 }
 local S = { t = 0, dt = 0.05, x = 0, y = 0, z = 0, vx = 0, vy = 0, vz = 0, hdg = 0, pitch = 0, roll = 0, p = 0, q = 0, r = 0, V = 0, gs = 0, vs = 0, tilt = 0, press = 1, grav = 11, mass = 1, onGround = true, n = 0, short = 0 }
 local M = { phase = "PARKED", mode = "HOLD", stick = { f = 0, r = 0, u = 0, y = 0 }, route = {}, idx = 1, msg = "" }
 local K = { kF = 1, eta = { 1, 1, 1 }, tauK = 1, d0 = { 0, 0, 0 } }      -- what the first flight taught (saved in /hover_tune.txt)
@@ -22,8 +22,9 @@ local craft, A, SH, SLOW                    -- craft file, fast actuators, share
 local X = {}                                -- everything the controller remembers from frame to frame
 
 -- ---------------------------------------------------------------- time: the ONLY clock ---
--- "wall" = real time (right on a server that lags); "ticks" = the computer's own count of game ticks (accelerated or slowed game)
-function H.clock() if C.clock == "ticks" then return os.clock() end return os.epoch("utc") / 1000 end
+-- The computer's own count of game ticks, 0.05 s each: an aircraft moves just as far with every tick, however long the tick takes. (Until 3.5.17 it was the real clock, put right by the way
+-- really flown. On a server whose ticks change all the time that came too late, and the first flight measured the controls up to a third too weak)
+function H.clock() return os.clock() end
 
 -- ---------------------------------------------------------------- files ---
 function H.load(p, def)
@@ -44,7 +45,7 @@ function H.save(p, t)      -- first the new file, then the old one away: a compu
 end
 function H.msg(s) M.msg = s; M.msgT = S.t; local L = H.msgs; L[#L + 1] = { t = S.t, s = s }; if #L > 60 then table.remove(L, 1) end; H.newMsgs = (H.newMsgs or 0) + 1 end
 local msg = H.msg
-function H.saveCfg() H.save("/hover_cfg.txt", { terr = C.terr, terrMargin = C.terrMargin, clock = C.clock, pads = H.pads, lim = C.lim, cruise = C.cruise, noEng = C.noEng, log = C.log, tank = C.tank, mon = C.mon }) end
+function H.saveCfg() H.save("/hover_cfg.txt", { terr = C.terr, terrMargin = C.terrMargin, gt = C.gt, pads = H.pads, lim = C.lim, cruise = C.cruise, noEng = C.noEng, log = C.log, tank = C.tank, mon = C.mon }) end
 
 -- ---------------------------------------------------------------- the craft ---
 local function vec(t) if not t then return { 0, 0, 0 } end return { t.f or t[1] or 0, -(t.r or t[2] or 0), t.u or t[3] or 0 } end
@@ -604,25 +605,22 @@ function H.reads(fns)
   if S.n % 20 == 0 then fns[#fns + 1] = function() local ok, p = pcall(aerodynamics.getAirPressure, S.x, S.y, S.z); if ok and tonumber(p) then S.press = max(p, 0.02) end end end
   if S.n % 200 == 199 then fns[#fns + 1] = H.readMass end
 end
-function H.step(t, p, v)      -- the time that passed for the aircraft since the last reading
-  local dtw = X.tPrev and t - X.tPrev or 0.05; X.tPrev = t
-  local oc = os.clock(); local dc = X.ocP and oc - X.ocP or 0.05; X.ocP = oc
-  if dtw > 0.2 and dc < 0.55 * dtw and C.clock == "wall" and dc >= 0.01 then dtw = max(dc, 0.05); X.pw, X.pd = 0, 0 end      -- the whole server stood still (saving the world): real time went on, the game did not
-  local dt = clamp(dtw, 0.01, 0.6)
-  if C.clock ~= "wall" or S.n <= 3 then return dt end
-  -- real time against the way really flown: a server that runs slow (or fast) shows here
-  local V2 = v.x * v.x + v.y * v.y + v.z * v.z
-  if V2 <= 1 or dtw > 0.6 then X.pw, X.pd = 0, 0 else
-    X.pw = (X.pw or 0) + dtw; X.pd = (X.pd or 0) + ((p.x - S.x) * v.x + (p.y - S.y) * v.y + (p.z - S.z) * v.z) / V2
-    if X.pw > 0.6 then local k = clamp(X.pd / X.pw, 0.1, 20); X.pace = (X.pace or 1) + (k - (X.pace or 1)) * 0.5; if abs(X.pace - 1) < 0.1 then X.pace = 1 end; X.pw, X.pd = 0, 0 end
-  end
-  return max(round(clamp(dt * (X.pace or 1), 0.01, 0.6) * 20), 1) / 20      -- the game moves in steps of a twentieth of a second
+function H.step(t)      -- the time that passed for the aircraft since the last reading
+  local dt = X.tPrev and t - X.tPrev or 0.05; X.tPrev = t; H.paceTick(t); return clamp(dt, 0.01, 0.6)
 end
+-- real seconds in a second of the game, the mean of the last minute or so (FR.paceTick in fms.lua does the same): only for times that a person reads
+function H.paceTick(t)
+  local P, r = H.pc, os.epoch("utc") / 1000; if not P then H.pc = { r = r, t = t, R = 0, G = 0 }; return end
+  local dr, dg = r - P.r, t - P.t; if dg <= 0 and dr >= 0 and dr <= 10 then return end
+  P.r, P.t = r, t; if dr < 0 or dr > 10 or dg <= 0 then return end
+  local k = exp(-dr / 60); P.R, P.G = P.R * k + dr, P.G * k + dg; if P.G >= 3 then local f = P.R / P.G; H.pcF = abs(f - 1) < 0.04 and 1 or clamp(f, 0.05, 50) end
+end
+function H.rt(s) return s and (C.gt and s or s * (H.pcF or 1)) end
 function H.update()
   local P, v = raw.pose, raw.vel; if not P or not v then return false end
   local p, q = P.position, P.orientation
   local w, x, y, z = q.a or q.w, q.v and q.v.x or q.x, q.v and q.v.y or q.y, q.v and q.v.z or q.z
-  local t = H.clock(); local dt = H.step(t, p, v)
+  local t = H.clock(); local dt = H.step(t)
   S.dt = dt; S.t = S.t + dt; S.n = S.n + 1; S.clk = t
   X.hold = (X.hold or 0.05) + (min(dt, 0.4) - (X.hold or 0.05)) * (1 - exp(-dt / 8)); X.dtM = (X.dtM or 0.05) + (dt - (X.dtM or 0.05)) * 0.02      -- how long a command stays on, seen from the aircraft (lost frames count by their length), and the plain mean of the frames
   X.dtS = (X.dtS or 0.05) + (dt - (X.dtS or 0.05)) * (1 - exp(-dt / 4))      -- how coarse time is, over the last seconds: one long pause must not make it sluggish for a minute
@@ -1768,7 +1766,7 @@ function H.tuneEnd()
   if tw > 0 then K.tauK = clamp(exp(ts / tw), 0.4, 2.5) end; if sw > 0 then K.tauT = clamp(exp(ss / sw), 0.5, 2) end
   if tw + sw > 0 then C.delay = td / (tw + sw) end; K.delay = C.delay; X.lw = nil
   for i = 1, 3 do K.d0[i] = n.d0 and n.d0[i] or 0 end
-  K.tuned = true; K.mass = S.mass; H.tuneRes = n.res; X.tn = nil; X.inj = nil
+  K.tuned = true; K.ck = 1; M.again = nil; K.mass = S.mass; H.tuneRes = n.res; X.tn = nil; X.inj = nil
   H.save("/hover_tune.txt", K); H.recap(true)
   M.phase = "AIR"; msg("TEST MOVEMENTS DONE"); H.after()
 end
@@ -1791,7 +1789,7 @@ function H.fading()
   local P, f = K.kF * clamp(1 + k, 0.2, 2), X.fd; if not f or S.t - f.t > 2 or f.w ~= w then f = { P = P, top = P, t = S.t, w = w, L = {}, V = S.V }; X.fd = f end
   -- only in steady flight: air that streams past it up, down or faster than a moment ago shifts the reading by as much as a real loss
   if X.T.vy > 1.2 or X.T.vy < -1.2 or S.vy > 1.5 or not w and abs(S.V - f.V) > 3 then f.L = {}; f.P = nil; f.V = S.V; f.t = S.t; f.n = 0; if X.wing then f.top = 0 end; return end; f.P = f.P or P
-  local dt = S.t - f.t; f.t = S.t; f.P = f.P + (P - f.P) * (1 - exp(-dt / (w and 2 or 0.8))); f.top = max(f.P, f.top - (f.top - f.P) * dt / 90)
+  local dt = S.t - f.t; f.t = S.t; f.P = f.P + (P - f.P) * (1 - exp(-dt / (w and 2 or 0.8))); local s0 = f.L[1]; f.top = max(s0 and S.t - s0.t > 3 and f.P or min(f.P, f.top), f.top - max(f.top - f.P, 0) * dt / 90)      -- (the best counts from the third steady second on: levelling off after a climb read 10 % too much, and the normal flight behind it looked like a loss)
   local L = f.L; if not L[1] or S.t - L[#L].t >= 0.5 then L[#L + 1] = { t = S.t, P = f.P }; while S.t - L[1].t > (w and 10 or 6) do table.remove(L, 1) end end
   if #L < 9 or S.t - L[1].t < (w and 9 or 5) then return end
   local rate = (L[1].P - f.P) / (S.t - L[1].t); local a, b = L[floor(#L / 3) + 1], L[floor(2 * #L / 3) + 1]      -- lost per second, and in each third of the last six: a step has settled by then, a wobble has turned back
@@ -1863,18 +1861,18 @@ function H.frame()
   if X.lieT > 4 then M.phase = "SETTLE"; H.refuse("ON ITS SIDE: ENGINES OFF"); M.setT = S.t - 3; ph = "SETTLE"; X.lieT = 0 end
   if ph == "TAKEOFF" and not X.lift then H.runUp(T)
   elseif ph == "TAKEOFF" then
-    local top = M.y0 + (K.tuned and M.toH or C.tuneH)
+    local top = M.y0 + (K.tuned and not M.again and M.toH or C.tuneH)
     M.mode = "HOLD"; M.hy = top; H.guide(T); T.vy = max(climbTo(top), S.y < M.y0 + 1 and min(0.8, X.up * 2) or 0)
     if S.tilt > 28 + deg(X.gp0 or 0) and S.y < M.y0 + 1.2 then H.refuse("TIPS OVER: weight and lift are not in line. Check the centre of mass") end
     X.toT = S.y > (X.toY or -1e9) + 0.3 and S.t or (X.ship or #SLOW > 0 or (S.short or 0) < 0.02 * S.grav) and S.t or X.toT or S.t; X.toY = max(X.toY or -1e9, S.y)
     if S.t - X.toT > 20 then M.phase = "AIR"; H.goTo(S.x, S.z, { free = true, guess = M.y0 - X.gear }, nil, "HERE"); M.leg = "DESCEND"; M.weak = true; msg("TOO HEAVY TO CLIMB ANY HIGHER: LANDING HERE. Remove weight or add lift")
-    elseif S.y > top - 0.5 and abs(S.vy) < 0.8 then if K.tuned then M.phase = "AIR"; H.after() else      -- at rest first: it began while still sliding at 3 to 5 m/s, measured wrong or drifted away
+    elseif S.y > top - 0.5 and abs(S.vy) < 0.8 then if K.tuned and not M.again then M.phase = "AIR"; H.after() else      -- at rest first: it began while still sliding at 3 to 5 m/s, measured wrong or drifted away
         X.calm = (sqrt(S.vx ^ 2 + S.vz ^ 2) < 0.8 and S.tilt < 6) and (X.calm or 0) + S.dt or 0; X.calmT = X.calmT or S.t
         if X.calm > 0.6 or S.t - X.calmT > 12 or X.ship or S.V < 2 and S.tilt < 10 then X.calm, X.calmT = nil, nil; H.tuneStart() end end end
   elseif ph == "TUNE" then H.tuneTick(T)
     if M.phase == "TUNE" and (S.tilt > 25 or sqrt((S.x - M.hx) ^ 2 + (S.z - M.hz) ^ 2) > 15) then X.inj = nil; X.tn = nil; local v = K.vax ~= nil
       if (not v or S.V < 3.5 and S.tilt < 20) and not M.tuneTry and M.x0 then M.tuneTry = true; M.phase = "TAKEOFF"; M.hx, M.hz, M.hh = M.x0, M.z0, M.h0 or S.hdg; X.toT, X.toY = S.t, S.y; msg("DRIFTED AWAY: TEST MOVEMENTS ONCE MORE"); return end      -- back to where it took off and again
-      M.phase = "AIR"; H.after(); if v then H.nozzlesOff("DRIFTED AWAY IN THE TEST MOVEMENTS") else msg("TEST MOVEMENTS STOPPED: LANDING") end; H.holdHere()
+      M.phase = "AIR"; M.again = nil; H.after(); if v then H.nozzlesOff("DRIFTED AWAY IN THE TEST MOVEMENTS") else msg("TEST MOVEMENTS STOPPED: LANDING") end; H.holdHere()
       if M.tuneTry and M.x0 then M.route.on = nil; H.goTo(M.x0, M.z0, { free = true, guess = M.y0 - X.gear }, nil, "HERE"); M.leg = "CRUISE"; M.cy = S.y end end      -- it hovered low in the gusts for minutes until it hit the ground
   elseif ph == "AIR" then H.guide(T); if S.n % 20 == 7 then H.lowFuel() end; if S.n % 5 == 2 then H.fading() end
   elseif ph == "EMERG" then      -- not enough left to hover: keep it as level as it goes and come down as slowly as it goes
@@ -1891,6 +1889,8 @@ function H.frame()
 end
 
 -- ---------------------------------------------------------------- commands ---
+-- Measured before 3.5.18, by the real clock: the test movements once more, but only with somebody on board (the remote and the tower are not kept waiting for it)
+function H.old() return K.tuned and not K.ck or false end
 function H.takeoff(h, nxt)
   if M.phase ~= "PARKED" then return "ALREADY FLYING" end
   local g = H.gate and H.gate(); if g then return g end      -- (hoverlink.lua: somebody lands or takes off right here)
@@ -1899,7 +1899,7 @@ function H.takeoff(h, nxt)
   H.recap(true); X.noYaw = X.caps.yaw < 0.012 and "weak" or nil
   X.topY = nil; local hm = HM.id and HM.try(HM.before, h, nxt); if hm == "wait" then return elseif type(hm) == "string" then M.refused = hm; return hm end
   local l = not hm and H.lineY(); local ce = l and H.ceiling(); if ce and l > ce then M.refused = fmt("AIR TOO THIN: it can hover up to Y %d, the terrain line asks for Y %d", ce, l); return M.refused end
-  M.x0, M.z0, M.y0, M.h0 = S.x, S.z, S.y, S.hdg; M.toH = max(h or 8, 4); M.next = nxt; M.phase = "TAKEOFF"; M.toT = S.t; X.lift = nil; X.ramp = 0; X.shortT = 0; X.qn = nil; X.qe = { 0, 0, 0, 0, 0, 0 }; X.gate = nil; X.tdN = 0; X.toT = nil; X.toY = nil; X.cT = 0
+  M.x0, M.z0, M.y0, M.h0 = S.x, S.z, S.y, S.hdg; M.toH = max(h or 8, 4); M.again = H.old() and os.epoch("utc") / 1000 - (H.touchT or -99) < 30 or nil; M.next = nxt; M.phase = "TAKEOFF"; M.toT = S.t; X.lift = nil; X.ramp = 0; X.shortT = 0; X.qn = nil; X.qe = { 0, 0, 0, 0, 0, 0 }; X.gate = nil; X.tdN = 0; X.toT = nil; X.toY = nil; X.cT = 0
   X.gp, X.gr = rad(S.pitch), rad(S.roll); X.park = { X.gp, X.gr }; X.gp0 = max(abs(X.gp), abs(X.gr)); X.att0 = nil; M.hh = S.hdg; X.sh = S.hdg; M.mode = "HOLD"; S.short = 0
   if not H.pads.HOME then H.pads.HOME = { x = S.x, z = S.z, y = S.y - X.gear, hdg = S.hdg }; H.saveCfg() end
   msg(r.warn[1] or "TAKEOFF"); H.saveState()
@@ -1964,7 +1964,7 @@ function CMD.engcheck(w)
   if w[2] == "off" then C.noEng = true; H.saveCfg(); H.engForget(); msg("ENGINE CHECK OFF: A STOPPED ENGINE IS NOT NOTICED")
   elseif w[2] == "on" then if C.noEng then C.noEng = nil; X.dslow, X.fc = nil, nil; X.fwT = S.t + 1.5 end; H.saveCfg(); msg("ENGINE CHECK ON")
   else return "ENGINE CHECK: " .. (C.noEng and "OFF" or "ON") end end
-function CMD.clock(w) if w[2] == "ticks" or w[2] == "wall" then C.clock = w[2]; X.tPrev = nil; X.pace = nil; X.pw, X.pd = 0, 0; H.saveCfg(); msg("CLOCK: " .. w[2]:upper()) end end
+function CMD.times(w) if w[2] == "real" or w[2] == "game" then C.gt = w[2] == "game" or nil; H.saveCfg() end; msg("TIMES ARE " .. (C.gt and "GAME" or "REAL") .. " TIME") end
 function CMD.forget() if M.phase ~= "PARKED" then return "ONLY ON THE GROUND" end; K.kF, K.tauK, K.tauT, K.tuned, K.sg, K.vax, K.delay = 1, 1, nil, nil, nil, nil, nil; C.delay = 0.1; for _, o in ipairs(A) do o.sg = 1; o.unsure = o.src.unsure; o.vunsure = o.src.vector and o.src.vector.unsure end; for i = 1, 3 do K.eta[i] = 1; K.d0[i] = 0 end; H.save("/hover_tune.txt", K); H.recap(true); msg("LEARNED VALUES FORGOTTEN") end
 function H.cmd(s)
   local w = {}; for x in tostring(s):gmatch("%S+") do w[#w + 1] = x end
@@ -2002,7 +2002,7 @@ function H.craftSig(c)      -- a rebuilt aircraft must not fly with what the old
 end
 function H.boot()
   C.lim = {}
-  local cf = H.load("/hover_cfg.txt", {}); for _, k in ipairs({ "terr", "terrMargin", "clock", "lim", "cruise", "noEng", "log", "tank", "mon" }) do if cf[k] ~= nil then C[k] = cf[k] end end; H.pads = cf.pads or {}
+  local cf = H.load("/hover_cfg.txt", {}); for _, k in ipairs({ "terr", "terrMargin", "gt", "lim", "cruise", "noEng", "log", "tank", "mon" }) do if cf[k] ~= nil then C[k] = cf[k] end end; H.pads = cf.pads or {}
   H.PR = peripheral.find and peripheral.find("peripheral_router"); H.RR = peripheral.find and peripheral.find("redstone_router")
   local c = H.load("/craft.txt"); if not c then error("no /craft.txt: run the setup first", 0) end
   if c.format and c.format > 1 then error("/craft.txt is newer than this program", 0) end
@@ -2081,7 +2081,7 @@ end
 function CMD.fuel(w)      -- fuel | fuel own on | off
   if w[2] == "own" and (w[3] == "on" or w[3] == "off") then C.tank = w[3] == "on" or nil; H.saveCfg(); msg(C.tank and "IT READS THE TANKS ITSELF" or "TANKS ARE NOT READ: IT ASSUMES THERE IS ENOUGH"); return end
   local f = H.fuelKey() and S.fuel; if not f then return "NO FUEL REPORT: ASSUMING ENOUGH" end
-  return "FUEL: " .. (f.frac and floor(f.frac * 100 + 0.5) .. "%" or floor((f.amount or 0) + 0.5)) .. (f.endur and f.endur < 6e5 and fmt(", %d MIN", floor(f.endur / 60)) or "")
+  return "FUEL: " .. (f.frac and floor(f.frac * 100 + 0.5) .. "%" or floor((f.amount or 0) + 0.5)) .. (f.endur and f.endur < 6e5 and fmt(", %d MIN", floor(H.rt(f.endur) / 60)) or "")
 end
 function H.fuelPrg()      -- /pp_fuel.lua: gives back a function that is asked every 2 s, or is a program with a loop of its own
   local n = 0

@@ -80,7 +80,7 @@ local function check()
   local R = A.run; local a = A.stops[R.to].a
   local w = touched(); if w then return w end
   if not AP[PLAN.dest] then return "NO RUNWAY AT " .. a end
-  local have, want = fuel(); if have and have < want then return ("REFUEL NEEDED: HAS %d MIN, NEEDS %d"):format(floor(have / 60), math.ceil(want / 60)) end
+  local have, want = fuel(); if have and have < want then return ("REFUEL NEEDED: HAS %d MIN, NEEDS %d"):format(floor(FR.rt(have) / 60), math.ceil(FR.rt(want) / 60)) end
   w = FR.legWhy(); local _, _, rem = FR.rwyUnder(15, 15)
   if not w and rem and rem < need() then w = "RUNWAY AHEAD TOO SHORT" end
   if w then
@@ -320,7 +320,7 @@ local function pageRun()
   local R, t = A.run, now(); local a, s, run, fly = A.stops[R.to].a, A.stops[R.at], R.st == "stop", R.st == "fly"
   tx(2, 3, ((run or fly) and no(R.at) .. " " .. (run and s and s.a .. "\26" or "TO ") .. a or "NEXT " .. a):sub(1, 24), colors.cyan)
   local h, c, sub = "HELD", colors.yellow, held
-  if fly then h, c = R.air and "LANDS IN " .. mmss(FR.timeTo(F.NAV.dtg or 0)) or "TAKING OFF", colors.lime; sub = R.no or R.hand and "YOU FLY IT YOURSELF" or FR.aptOf(PLAN.dest) ~= a and "YOU PICKED ANOTHER AIRPORT" or nil
+  if fly then h, c = R.air and "LANDS IN " .. mmss(FR.rt(FR.timeTo(F.NAV.dtg or 0))) or "TAKING OFF", colors.lime; sub = R.no or R.hand and "YOU FLY IT YOURSELF" or FR.aptOf(PLAN.dest) ~= a and "YOU PICKED ANOTHER AIRPORT" or nil
   elseif R.st == "wait" then h, c, sub = "PAUSED", OR, R.why elseif not run then h, sub = "LAST FLIGHT DONE", nil
   elseif roll then h, sub = "TURNING ROUND", "for more runway ahead" elseif cd then h, c = "TAKES OFF IN " .. mmss(cd - t), OR
   elseif not R.go and s and s.w == "go" then h = "WAITS FOR YOUR GO" elseif not R.go and s and s.w == "r" and not R.sig then h = "WAITS FOR SIGNAL " .. s.side:upper()
@@ -329,7 +329,7 @@ local function pageRun()
   tx(2, 9, ("Flights %d  Rounds %d%s"):format(R.n, R.r, A.rep > 0 and " of " .. A.rep or ""))
   local late = run and R.sch and t - R.sch or 0; local bad = late > 5 or R.dl and R.dl > 0
   tx(2, 10, late > 5 and "Late " .. mmss(late) or bad and "Left " .. mmss(R.dl) .. " late, all " .. mmss(R.dt) or "On time" .. (R.dt > 0 and ", before " .. mmss(R.dt) or ""), bad and OR or G)
-  local have, need = fuel(); if have and not fly then tx(2, 11, ("Fuel %d min, needs %d"):format(floor(have / 60), math.ceil(need / 60)), have < need and colors.red or G) elseif not FR.fuelAll() then tx(2, 11, "No fuel report: enough", G) end
+  local have, need = fuel(); if have and not fly then tx(2, 11, ("Fuel %d min, needs %d"):format(floor(FR.rt(have) / 60), math.ceil(FR.rt(need) / 60)), have < need and colors.red or G) elseif not FR.fuelAll() then tx(2, 11, "No fuel report: enough", G) end
   local l, i = "Then", R.to; for _ = 2, len() do i = nextOf(i); l = l .. " " .. A.stops[i].a end; tx(2, 12, l:sub(1, 24), G)
   if run or fly then bt(2, 14, 25, run and "PAUSE HERE" or R.pz and "STAYS AFTER THIS LANDING" or "PAUSE AFTER THIS LANDING", R.pz, DO.pause) end
   if run then bt(2, 15, 12, "+ 1 MIN", BL, DO.more) end

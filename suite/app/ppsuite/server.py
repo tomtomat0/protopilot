@@ -96,7 +96,25 @@ class App(landpage.Pages, base.App):
     def do_airs(self, q):
         """The air of every world on this computer, to choose from: a schematic does not say where it will fly"""
         L = air.worlds(app_find.find_places())
-        return {"worlds": [dict(w, own=bool(w["air"]), air=dict(w["air"] or air.usual(), name=w["name"]), at=air.shares(w["air"])) for w in L]}
+        return {"mine": self.mine(), "worlds": [dict(w, own=bool(w["air"]), air=dict(w["air"] or air.usual(), name=w["name"]), at=air.shares(w["air"])) for w in L]}
+
+    def mine(self):
+        L = [air.clean(c) for c in store.airs()]
+        return [{"name": c["name"], "air": c, "at": air.shares(air.flat(c))} for c in L if c]
+
+    def do_airkeep(self, q):
+        """Remembers a curve for every aircraft, or gives it another name"""
+        c = air.clean(q.get("air"))
+        if not c:
+            raise Say("This curve cannot be used.")
+        n = re.sub(r"[\x00-\x1f]", "", str(q.get("name") or "")).strip()[:60]
+        store.airs(keep=c, name=n or None)
+        return {"mine": self.mine()}
+
+    def do_airdrop(self, q):
+        """Forgets one. Aircraft that use it keep their copy"""
+        store.airs(drop=str(q.get("name") or ""))
+        return {"mine": self.mine()}
 
     def do_airset(self, q):
         """Gives a world on this computer the air of a curve (none: the usual one)"""

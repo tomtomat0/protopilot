@@ -333,9 +333,9 @@ function Fl:pos(id, d, peer, now)
   a.x, a.y, a.z = x or a.x, num(d.y, -512, 1e5) or a.y, z or a.z
   a.vx, a.vy, a.vz = num(d.vx, -2000, 2000) or 0, num(d.vy, -2000, 2000) or 0, num(d.vz, -2000, 2000) or 0; a.spd = sqrt(a.vx ^ 2 + a.vz ^ 2)
   a.hdg = num(d.hdg, -720, 720) or a.spd > 2 and G.bearing(0, 0, a.vx, a.vz) or a.hdg; a.hdg = a.hdg % 360
-  a.ph = word(d.ph, 10) or "?"; a.dest = word(d.dest, 16); a.dtg = num(d.dtg, 0, BIGN); a.ty = num(d.ty, -512, 1e5); a.rem = d.rem == true; a.no = word(d.no, 80); a.hx, a.hz = num(d.hx, -3.2e7, 3.2e7), num(d.hz, -3.2e7, 3.2e7); a.eta = num(d.eta, 0, 86400); a.etaT = a.eta and now + a.eta or nil
+  a.ph = word(d.ph, 10) or "?"; a.dest = word(d.dest, 16); a.dtg = num(d.dtg, 0, BIGN); a.ty = num(d.ty, -512, 1e5); a.rem = d.rem == true; a.no = word(d.no, 80); a.hx, a.hz = num(d.hx, -3.2e7, 3.2e7), num(d.hz, -3.2e7, 3.2e7); local rt = num(d.rt, 0.05, 50) or 1; a.eta = num(d.eta, 0, 86400); a.eta = a.eta and a.eta * rt; a.etaT = a.eta and now + a.eta or nil
   a.on = d.on == true; a.ap = d.ap == true; a.msg = word(d.msg, 80); a.t, a.old = now, nil
-  a.fuel = num(d.fuel, 0, 1e6)
+  a.fuel = num(d.fuel, 0, 1e6); a.fuel = a.fuel and a.fuel * rt
   a.rwy = word(d.rwy, 16); a.rx, a.rz, a.rcrs, a.rlen = num(d.rx, -BIGN, BIGN), num(d.rz, -BIGN, BIGN), num(d.rcrs, -360, 720), num(d.rlen, 0, 20000)
   -- where does it stand or go to
   local A = a.rwy and a.rx and a.rz and self:learn(a.rwy, nil, a.rx, a.rz, a.rcrs, a.rlen, d.re) or nil
@@ -344,7 +344,7 @@ function Fl:pos(id, d, peer, now)
   if dn then if A and (a.air or A.nm == dn) and a.ph ~= "TAKEOFF" then a.to = A.key
     else local best; for _, q in pairs(self.apts) do if q.nm == dn and (not best or d2(a.x, a.z, q.x, q.z) < d2(a.x, a.z, best.x, best.z)) then best = q end end; a.to = best and best.key or dn end end
   if not a.air then local q = self:aptNear(a.x, a.z); a.at = q and q.key or nil end
-  if not a.etaT and a.air and a.to and self.apts[a.to] and a.spd > 15 then a.etaT = now + G.dist(a.x, a.z, self.apts[a.to].x, self.apts[a.to].z) / a.spd * 1.15; a.etaGuess = true else a.etaGuess = nil end
+  if not a.etaT and a.air and a.to and self.apts[a.to] and a.spd > 15 then a.etaT = now + G.dist(a.x, a.z, self.apts[a.to].x, self.apts[a.to].z) / a.spd * 1.15 * rt; a.etaGuess = true else a.etaGuess = nil end
   -- it has left the ground, or is back on it
   if was == false and a.air then a.from = a.at; a.eta0, a.eto = nil, nil; a.trail = {}; self:addLog("dep", a, now, a.from, a.to, a.rwy and a.rwy:match("/(.+)$"))
   elseif was == true and not a.air and now - wasT < 600 then self:addLog("arr", a, now, a.from, a.at or a.to, a.rwy and a.rwy:match("/(.+)$")); a.eta0, a.eto = nil, nil end

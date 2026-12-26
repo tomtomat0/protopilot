@@ -72,6 +72,7 @@ def main(argv=None):
     s.add_argument("--id", help="which one (see list); not needed if there is only one")
     s.add_argument("--name", help="what the autopilot calls it (up to 20 letters)")
     s.add_argument("--out", help="folder to make; without it only the report is shown")
+    s.add_argument("--air", metavar="FILE", help="air pressure curve for the test flights: .json, text with \"pressure_function\", data pack (.zip) or mod (.jar)")
     s.add_argument("--no-flights", action="store_true", help="skip the simulated test flights (quicker)")
     s.add_argument("--json", action="store_true", help="print the whole result as JSON")
     a = ap.parse_args(argv)
@@ -114,6 +115,14 @@ def main(argv=None):
             out = app_output.check(a.out)      # said before the long work, not after it
         except app_output.OutputError as e:
             raise SystemExit("ERROR: %s%s" % (e, "\nThis one is free: " + e.better if e.better else ""))
+    curve = None
+    if a.air:
+        from . import air
+        try:
+            with open(a.air, "rb") as f:
+                curve = air.from_file(os.path.basename(a.air), f.read())
+        except (OSError, ValueError) as e:
+            raise SystemExit("ERROR: the air curve cannot be used: %s" % e)
     S = _sources(a.path, a.json)
     if a.id is None:
         hit = S
@@ -123,7 +132,7 @@ def main(argv=None):
         raise SystemExit("ERROR: %s Use --id with one of these:\n%s" % ("Nothing found with this id." if not hit else "%d aircraft fit." % len(hit), "\n".join("  %s  %s  (%s)" % (q.get("id"), q.get("name") or "", q.get("path")) for q in (hit or S)[:40]) or "  (nothing here)"))
     if hit[0].get("error"):
         raise SystemExit("ERROR: this one cannot be read: %s" % hit[0]["error"])
-    r = _work({"cmd": "run", "source": hit[0], "flights": not a.no_flights, "name": (a.name or "")[:20]}, a.json)
+    r = _work({"cmd": "run", "source": hit[0], "flights": not a.no_flights, "name": (a.name or "")[:20], "air": curve}, a.json)
     v = r["view"]
     if out:
         try:

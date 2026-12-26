@@ -748,6 +748,17 @@ class TestAir(unittest.TestCase):
                 self.assertEqual(r["_status"], 400)
                 self.assertIn("no air pressure curve", r["error"])
             self.assertEqual(c.post("airs")["_status"], 200)
+            # curves of the player, for all aircraft: no world is needed
+            r = c.post("airkeep", air=high, name="Main")
+            self.assertEqual([m["name"] for m in r["mine"]], ["Main"])
+            self.assertEqual(r["mine"][0]["at"][2][1:], [84, 0])
+            other = dict(high, points=high["points"][:2] + [{"altitude": 900, "value": 0, "slope": -0.001}])
+            self.assertEqual([m["name"] for m in c.post("airkeep", air=other, name="Main")["mine"]], ["Main 2", "Main"])
+            self.assertEqual([m["name"] for m in c.post("airkeep", air=high)["mine"]], ["Main", "Main 2"])      # the same again: no second one
+            self.assertEqual([m["name"] for m in c.post("airkeep", air=high, name="Server")["mine"]], ["Server", "Main 2"])
+            self.assertEqual([m["name"] for m in c.post("airdrop", name="Main 2")["mine"]], ["Server"])
+            self.assertEqual([m["name"] for m in c.post("airs")["mine"]], ["Server"])
+            self.assertEqual(c.post("airkeep", air={"points": "x"})["_status"], 400)
         finally:
             c.close()
 
