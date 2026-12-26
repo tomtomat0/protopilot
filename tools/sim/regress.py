@@ -151,6 +151,8 @@ J += [("circlight", "scen_circ", dict(C, PLANE="tools/sim/planesprop/light1.lua"
       ("circsag", "scen_circ", dict(C, PLANE="tools/sim/planesprop/real1.lua", SAG="24,3,1.2"), "END CIRC GOOD", None), ("circsag2", "scen_circ", dict(C, PLANE="tools/sim/planesprop/light1.lua", SAG="24,3,1.2"), "END CIRC GOOD", None),
       ("logdisk", "scen_logdisk", dict(C, PLANE="tools/sim/planes60/24.lua", DISK="90000"), "LOGDISK OK", "LOGDISK WRONG"), ("logdisk2", "scen_logdisk", dict(C, PLANE="tools/sim/planesprop/light1.lua", DISK="600000"), "LOGDISK OK", "LOGDISK WRONG")]
 # the terrain map (heights.dat): foreign aircraft back between hills, takeoffs between hills, a map with a gap
+J += [("steep%s_%d" % (n, g), "scen_steep", dict(C, PLANE="tools/sim/planes60/%s.lua" % n, GS=str(g), GUST=str(gu), SEED=str(sd), NEED="1.06", STOP=str(st)), "STEEP OK", "STEEP BAD")      # a steep approach needs less runway: the firm round-out, on a runway of about the length it asks for
+      for n, g, gu, sd, st in (("10", 8, 0, 3, 780), ("29", 8, 0, 3, 420), ("34", 8, 0, 3, 780), ("43", 8, 0, 3, 900), ("25", 8, 0, 3, 480), ("25", 15, 4, 3, 720), ("53", 8, 0, 3, 720), ("24", 15, 0, 3, 850))]
 _P = lambda n, sd: {"MEMFS": "1", "SETUP": "src/setup.lua", "PLANE": "tools/sim/planes60/%s.lua" % n, "SEED": sd}
 J += [("oppui", "scen_oppui", dict(_P("1", "1"), CELL="128", X0="-28000", Z0="-32000", NPK="0", WALL="7000 7000 170", RUDON="1"), "ALL PASS", "FAIL")]
 J += [("eng4_%s" % n, "scen_eng4", {"MEMFS": "1", "SETUP": "src/setup.lua", "PLANE": "tools/sim/planes60/%s.lua" % n, "YAWGEO": "1", "RUDON": "1", "LIM": "1500", "ENG": "1", "WHEN": w}, "rw=on", "CRASH") for n, w in (("57", "climb"), ("11", "cruise"), ("31", "lift"))]      # a dead engine on other jets, yaw from their geometry

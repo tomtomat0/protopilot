@@ -1161,17 +1161,25 @@ FR.flT, FR.flA = 6.5, 0.45; FR.fl = { k = 0.25, p = 0.7, h = 0.2, m = 1.5, lead 
 -- (only in calm air: in gusts the longer flare is the safer one, precision does not count there. Decided in FR.gustTick, before the flare begins)
 function FR.flFit() if FR.flC == nil then return CFG.profile and true or false end return FR.flC end
 function FR.flV0(a) local v = a.short and 1.2 or 0.9; return FR.flFit() and min(v, max(0.7 * a.vapp * 0.93 * math.tan(rad(a.gs)), 0.5)) or v end      -- the sink it touches down with
-function FR.flCurve(vs, v0) local t = max(FR.flT * (FR.flFit() and clamp(vs / 2.4, 0.55, 1) or 1), (vs - v0) / max(FR.flA, (0.075 - 0.005 * clamp(vs - 8, 0, 3)) * (vs + v0))); return t, (vs + v0) / 2 * t end      -- seconds, height where it begins
-function FR.flX(a) local v = a.vapp * 0.93; local tn = math.tan(rad(a.gs)); local t, h = FR.flCurve(v * tn, FR.flV0(a)); return v * t - (h - a.tch) / tn end
+-- A steep way down is there to need less runway: the round-out is as firm as that of a real aircraft (up to 0.15 g instead of 0.05), so it begins low and
+-- ends early. FR.flF = how much of that counts on this slope: nothing up to 4.5 degrees, all of it from 8.5 on
+FR.flS = { a = 1, lead = 1.2, h = 0.5, m = 4, n = 2, v = 3, r = 0.7, e0 = 8, e1 = 16, l1 = 2.2, g = 1, k = 1, nx = 1.25, kg = 0.25, hn = 2, la = 0.5, c = 0.22, cr = 1, sh = 1, nm = 1.2 }      -- a: braking of the sink in m/s2, e0/e1: elevator strength (deg/s2 at approach speed) from which it counts and counts fully, lead/l1: seconds it begins early (strong/weak elevator), v: m/s slower at the start, c: most sink per metre of height near the ground, sh: how far the slope is moved forward on a short runway, nx/nm: reserve in the needed length
+function FR.flE() return CFG.profile and clamp((CFG.elEff * (LEARN.tuned and 1 or 0.7) * CFG.Vapp - FR.flS.e0) / (FR.flS.e1 - FR.flS.e0), 0, 1) or 0 end
+function FR.flF(gs) return clamp(((gs or 0) - 4.5) / 4, 0, 1) * FR.flE() end
+function FR.flL() return FR.flS.l1 + (FR.flS.lead - FR.flS.l1) * FR.flE() end
+function FR.flCurve(vs, v0, gs) local t = max(FR.flT * (FR.flFit() and clamp(vs / 2.4, 0.55, 1) or 1) * (1 - 0.4 * FR.flF(gs)), (vs - v0) / max(FR.flA, (0.075 - 0.005 * clamp(vs - 8, 0, 3)) * (vs + v0), FR.flS.a * FR.flF(gs))); return t, (vs + v0) / 2 * t end      -- seconds, height where it begins
+function FR.flX(a) local v = a.vapp * 0.93; local tn = math.tan(rad(a.gs)); local t, h = FR.flCurve(v * tn, FR.flV0(a), a.hot and 0 or a.gs); return v * t - (h - a.tch) / tn end
 -- the touchdown point of a runway: what is set for it, or where the aiming marks are painted on a real one of that length
 function FR.tdRule(l) l = l or 1600; return l < 800 and 170 or l < 1200 and 250 or l < 2400 and 300 or 400 end
 function FR.fsAim(a, rw)      -- moves the glideslope so that the flare ends at the touchdown point
-  if a.short then return end; local lo
+  -- (a short runway, coming down steeply: the round-out is longer than on a flat slope, so on free land the slope ends before the runway. It crosses the
+  -- start as high as it needs for the round-out, and touches where it would have from 3 degrees)
+  local sF = a.short and not a.hot and FR.flS.sh * FR.flF(a.gs) or 0; if a.short and sF <= 0 then return end; local lo
   if FR.hmKnows(rw) and not (a.cv == "L" or a.cv == "R") and not (rw.tops and #rw.tops > 0) then      -- the map: how far forward it may go over all it knows
     local q = FR.hmC and FR.hmC[rw]; if not q or q.id ~= FR.hmId or not q.P or a.obsBad then return end
     local tn = math.tan(rad(a.gs)); lo = -1e9; for _, w in ipairs(q.P) do lo = max(lo, (w[2] + (CFG.obsClear or 15) - a.tch) / tn - max(w[1] - 50 - w[2] * 0.5, 20)) end      -- (a hill has a foot: as hillFit counts it)
   elseif a.obsH or rw.tops and #rw.tops > 0 or (FR.terr.kind or "flat") ~= "flat" and rw.clr ~= true then return end
-  local aim0 = a.aim; a.aim = round(max(rw.app and rw.app.aim or FR.tdRule(rw.len), 150) - FR.flX(a) - FR.tdBias(a)); a.tdB = FR.tdBias(a)
+  local aim0 = a.aim; if a.short then a.aim = round(aim0 - sF * max(FR.flS.nx * FR.flX(a) - FR.flX({ short = true, gs = 3, vapp = a.vapp, tch = a.tch }), 0)); a.shA = a.aim else a.aim = round(max(rw.app and rw.app.aim or FR.tdRule(rw.len), 150) - FR.flX(a) - FR.tdBias(a)); a.tdB = FR.tdBias(a) end
   if lo and lo > a.aim then if lo >= aim0 then a.aim, a.tdB = aim0, nil; return end; a.aim = math.ceil(lo) end; return true
 end
 -- how far from there it really touched, the last three times on such a slope (normal, steep, very steep): the glideslope moves by as much. (Three real
@@ -1186,7 +1194,10 @@ function FR.tdOf(a) return round(a.aim + FR.flX(a) + (a.tdB or 0)) end      -- w
 -- a steeper way down floats further before it touches (real landing at 4 degrees: 137 m more than at 2.5)
 -- But not without end: from 7 degrees on it stays the same (real landing at 10 degrees: 358 m past the aim point, simulated 440 to 480 at 7 to 10
 -- degrees). Counted straight on it was 690 m, and two of three runways among mountains were called too short that are long enough
-function FR.floatX(gs, v) local g = max(0, (gs or 2.5) - 2.5); return (min(g, 2) * 92 + clamp(g - 2, 0, 3.5) * 50) * (v or CFG.Vapp) / 88 end
+function FR.floatX(gs, v, hot) local g = max(0, (gs or 2.5) - 2.5); local x = (min(g, 2) * 92 + clamp(g - 2, 0, 3.5) * 50) * (v or CFG.Vapp) / 88
+  -- (as far as the round-out is the firm one it touches where that ends)
+  local f = hot and 0 or FR.flF(gs); if f > 0 then local function X(q) return FR.flX({ short = true, gs = q, vapp = v or CFG.Vapp, tch = APPDEF.tch }) end; x = x * (1 - f) + f * (max(FR.flS.nx * X(gs) - X(2.5), 0) + FR.flS.nm * (v or CFG.Vapp)) end
+  return x end
 -- In thin air it comes in faster and is slowed less: the distances it knows are those of the usual ground height, a high runway takes
 -- FR.farK times as much (simulated: Y 110 1.3 times, Y 150 1.8 times; the plane rolled over the end of runways it had called long enough)
 function FR.farK(y, x) local k = FR.airK(y); return k > 1.02 and k ^ (x or 1.6) or 1 end
@@ -1198,8 +1209,8 @@ function FR.flG(short)
     if short and not LPERF.def.float then b = max(b, pmax(LPERF.float)) end end      -- (what a normal landing really took is the best guess for a short one)
   return b
 end
-local function ldgNeed(aim, short, gs, y, v)      -- v: approach speed (default: the one set now)
-  return round((aim + (FR.floatX(gs, v) + (FR.flG(short) + pmax((short and CFG.wheelBrakes) and LPERF.rollS or LPERF.roll)) * FR.vapX(v)) * FR.farK(y)) * 1.15 + NOSE)
+local function ldgNeed(aim, short, gs, y, v, hot)      -- v: approach speed (default: the one set now)
+  return round((aim + (FR.floatX(gs, v, hot) + (FR.flG(short) + pmax((short and CFG.wheelBrakes) and LPERF.rollS or LPERF.roll)) * FR.vapX(v)) * FR.farK(y)) * 1.15 + NOSE)
 end
 -- Every airport has its own approach speed: what the pilot chose there (rw.app.dV, a difference), else the usual one, and on a runway that is too
 -- short for that as much slower as it takes (at most 6 %). Gives back the difference in m/s, and true if the computer lowered it.
@@ -1554,13 +1565,14 @@ function FR.APP0(rw)
     if rw.len < need() then a.gs = unk and a.gs or g0; if not unk then a.gsWhy = "STD" end end      -- unknown land: never flatter than 5.5, then it is too short
   end
   local function fit()
-    a.dV, a.vAuto = FR.vapD(rw, a.gs); a.vapp = (FR.nrm and FR.nrm.Vapp - FR.lfDV() or CFG.Vapp) + a.dV
-    a.need = ldgNeed(a.aim, false, a.gs, rw.elev, a.vapp); a.needS = ldgNeed(0, true, a.gs, rw.elev, a.vapp); a.len = rw.len
+    a.gF = a.gs; a.dV, a.vAuto = FR.vapD(rw, a.gs); a.vapp = (FR.nrm and FR.nrm.Vapp - FR.lfDV() or CFG.Vapp) + a.dV
+    a.need = ldgNeed(a.aim, false, a.gs, rw.elev, a.vapp, a.hot); a.needS = ldgNeed(a.short and (a.shA or a.aimH) or 0, true, a.gs, rw.elev, a.vapp, a.hot); a.len = rw.len
     if rw.len and rw.len < a.need and not a.short then a.short = true; a.aim = 0 end
     a.tooShort = rw.len ~= nil and rw.len < a.needS and not (FR.first and FR.M and FR.M.phase == "PARKED")      -- before the first flight the need is only a guess
   end
+  local s0, a0 = a.short, a.aim
   fit()
-  if rw.app and rw.app.aim and not a.short then a.aim = max(round(rw.app.aim - FR.flX(a)), 0); fit() end      -- the aim point is where it touches down
+  if rw.app and rw.app.aim and not a.short then a.aim = max(round(rw.app.aim - FR.flX(a)), 0); a0 = a.aim; fit() end      -- the aim point is where it touches down
   if a.gsWhy == "UNKNOWN LAND" and CFG.profile and not FR.prop and a.gs > 3 and not (rw.app and rw.app.gs) and FR.hotIn(rw, a) then
     local g0 = a.gs; while a.gs > 3 and FR.hotIn(rw, a) do a.gs = max(a.gs - 0.5, 3); fit() end; if CFG.elEff * a.vapp >= 0.9 and FR.hotIn(rw, a) and not FR.hotIn(rw, a, nil, 1.35) then a.gs = g0; fit() end end      -- (no slope is long enough: the steep one only for an aircraft that can round out from it)
   -- a hill (or anything high) before the runway: obsD metres before the threshold, obsH metres above it. The approach
@@ -1589,7 +1601,7 @@ function FR.APP0(rw)
         if not br or q > br + 2 then bg, bm, ba, bs, br = g, m, n, a.short, q end
       end
       a.gs, a.aim, a.short = bg or a.gs, aim0, sh0; fit()
-      if ba then a.aim, a.short = ba, bs; a.obsAdj, a.gsWhy = "GS+AIM", "HILL"; if bm < -1 then a.obsBad = true end end
+      if ba then a.aim, a.short = ba, bs; a.obsAdj, a.gsWhy = "GS+AIM", "HILL"; if bm < -1 then a.obsBad = true end; if bs and ba > 0 then a.aimH = ba; fit() end end      -- (aimH: the needed length counts from where it aims behind the hill)
     end
     if CFG.profile and not a.obsBad and a.gs > 4.5 and a.gsWhy == "HILL" and CFG.elEff * a.vapp < 0.9 and FR.hotIn(rw, a, needH) then a.obsBad = true end
     a.fafAgl = max(a.fafAgl, needH); a.maMin = rw.elev + CFG.gearOffset + needH + 10
@@ -1607,6 +1619,7 @@ function FR.APP0(rw)
     if a.gsWhy ~= "HILL" then while a.gs > 2 and h(a.gs) > top do a.gs = a.gs - 0.1; a.gsWhy = "PLANE" end end
     a.fafAgl = max(a.fafAgl, h(a.gs))
   end
+  if FR.flF(a.gs) > 0 and FR.hotIn(rw, a) then a.hot = true; local g = a.gs; a.gs = a.gF or g; if a.gsWhy ~= "HILL" then a.short, a.aim = s0, a0 end; fit(); a.gs = g end      -- (too fast to slow down on this slope: it needs the long round-out for that, and the length for the slope that was asked for)
   if FR.fsAim(a, rw) then fit() end
   a.tan = math.tan(rad(a.gs))
   a.elevC = rw.elev + CFG.gearOffset + a.tch                      -- glide path height at the aim point
@@ -2830,7 +2843,7 @@ local function pitchLaw(pitchT, alphaCmd)
     local acc = 0.7 * CFG.elEff * max(S.V, 10) * max(S.press, 0.3)      -- degrees a second, each second: half the time to start the nose, half to stop it
     -- (in gusts not close to the ground: told -1 at 4 m it swung through to -2.3 and hit nose wheel first)
     -- (one that floats far past its aim point or hangs above the glideslope, with more lift than its model says, flies with the nose lower than that: then it may)
-    pmin = max(pmin, max(max(1.0, S.alphaFor and min(S.alphaFor(0) - (M.phase == "FLARE" and FR.flC and max(0.8, 66 / max(S.V, 10)) or 0.8) * max(1, 0.75 / CFG.liftB), 6) or 1.0) - (M.phase == "FLARE" and clamp(((FR.flPast or 0) - 12 * S.V) / (0.8 * S.V), 0, 7) or M.phase ~= "FLARE" and clamp(((NAV.gsDev or 0) - 2) * 1.5, 0, 12) or 0), M.phase == "FLARE" and (FR.flC and -1.0 or clamp(1.5 - 0.5 * S.ra, -1.0, 1.0)) or -12) - min(FR.nf * max(tg - (M.phase == "FLARE" and 3 or 1), 0), acc * tg * tg / 4))
+    pmin = max(pmin, max(max(1.0, S.alphaFor and min(S.alphaFor(0) - (M.phase == "FLARE" and FR.flC and max(0.8, 66 / max(S.V, 10)) or 0.8) * max(1, 0.75 / CFG.liftB), 6) or 1.0) - (M.phase == "FLARE" and clamp(((FR.flPast or 0) - 12 * S.V) / (0.8 * S.V), 0, 7) or M.phase ~= "FLARE" and clamp(((NAV.gsDev or 0) - 2) * 1.5, 0, 12) or 0), M.phase == "FLARE" and (FR.flC and -1.0 or clamp(1.5 - 0.5 * S.ra, -1.0, 1.0)) or -12) - min(FR.nf * max(tg - (M.phase == "FLARE" and 3 - FR.flS.n * (M.flF or 0) or 1), 0), acc * tg * tg / 4))
   end
   local pt = clamp(pitchT, pmin, max(pmax, pmin))
   -- a nose held down by the tail protection: the elevator set in advance for the climb has to come down with it
@@ -3132,7 +3145,7 @@ local function fpaLaw(fpaT, kgam, rate)      -- rate: the wanted angle itself ch
   -- a tenth less lift than expected it sank 0.8 degrees too steeply and touched 200 m early (real landing, 2026-12-23)
   if rate and S.ra > 1 then local b = S.pitch - S.fpa - S.alphaFor(rad(R.r)) * cos(rad(clamp(S.roll, -60, 60))); I.gam.i = clamp(I.gam.i + (b - I.gam.i) * min(S.dt / (FR.fl.b * (1 + clamp(-(M.flareV or 0) - 5, 0, 4))), 1), -5, 5) end
   if rate then e = e - (R.r - rate) * FR.fl.p end      -- (what it is already doing counts: the plane answers a second late)
-  local gdot = rad(FR.syOn and not FR.syLv and clamp(kgam * (e - (FR.syG or 0) - R.r * FR.syT.tp) + FR.syR, -10, 10) or clamp((kgam or G.Kgam) * e + (rate or 0), -2.5, (FR.mtn or hard) and 8 or 2.5))
+  local gdot = rad(FR.syOn and not FR.syLv and clamp(kgam * (e - (FR.syG or 0) - R.r * FR.syT.tp) + FR.syR, -10, 10) or clamp((kgam or G.Kgam) * e + (rate or 0), -2.5, (FR.mtn or hard) and 8 or M.phase == "FLARE" and 2.5 + 2 * (M.flF or 0) or 2.5))
   T.alpha = S.alphaFor(gdot)
   if FR.syOn and FR.syA then      -- in the bends of a very steep approach: the angle of attack straight from the plan, corrected by how far the path is off
     T.alpha = clamp(FR.syA + (FR.syH1 or 0) + FR.syT.ka * clamp(e, -8, 8), FR.sy.amin, FR.sy.amax); pitchLaw(S.fpa + R.r * FR.syT.td + T.alpha, T.alpha); return
@@ -6583,16 +6596,16 @@ local function control()
       if FR.sySlow then FR.sySlow = nil; goAround("THE NOSE FOLLOWS TOO SLOWLY"); return end
       if P and distThr + APP(rw).aim < P.X + 100 and S.ra > 60 and ((FR.syW and not FR.syW.ga and FR.syW.st ~= "E" and (S.fpa < -FR.syW.L.g - 9 or abs(FR.syW.dx or 0) > 350 or FR.syW.st == "D" and (FR.syW.dx or 0) > (APP(rw).obsD and 120 or 260)) or not (FR.syW and FR.syW.st ~= "E") and NAV.dtg < P.X - 50 and abs(NAV.gsDev or 0) > 45) or abs(NAV.xtk or 0) > 60) then FR.nearNo, FR.near = rw, nil; FR.missN = (FR.missN or 0) + 1; goAround("OFF THE STEEP PATH"); return end
       -- the flare starts where its first sink rate equals the sink on the glideslope: higher on a steep approach
-      local _, hF = FR.flCurve(-S.vs, FR.flV0(APP(rw)))
+      local gF = not APP(rw).stp and not APP(rw).hot and min(APP(rw).gs, deg(math.atan(-S.vs / max(S.gs, 10))) + 1) or 0; local _, hF = FR.flCurve(-S.vs, FR.flV0(APP(rw)), gF); gF = FR.flF(gF)      -- (gF: how firm)
       -- (a very slow one with lift to spare: its nose floor held it level at 3 m, no sink = no flare, and it flew over the whole runway, again and again)
-      if CFG.profile and distThr < 0 and S.ra < 6 and S.vs > -0.3 and not FR.syOn or S.ra <= hF * (CFG.profile and 1.3 or 1.1) + (distThr < 700 and not APP(rw).stp and clamp(-S.vs - 6, 0, 6) * 5 or 0) and not (FR.syOn and S.ra > 40) then
+      if CFG.profile and distThr < 0 and S.ra < 6 and S.vs > -0.3 and not FR.syOn or S.ra <= (hF * (CFG.profile and 1.3 or 1.1) + (distThr < 700 and not APP(rw).stp and clamp(-S.vs - 6, 0, 6) * 5 or 0)) * (1 - gF) + (hF - S.vs * FR.flL()) * gF and not (FR.syOn and S.ra > 40) then
         -- a big one that came over the hill late: far above the glideslope it dives at the runway and cannot catch the sink any more (seen: 40 m above, others 18)
         if CFG.profile and not rw.tmp and not FR.prop and not FR.em and FR.deadN == 0 and not APP(rw).stp and S.ra > 40 and S.ra - CFG.gearOffset - (distThr + APP(rw).aim) * APP(rw).tan > (APP(rw).obsBad and 30 - CFG.gearOffset or 30) then FR.hotNo = S.V > 1.2 * APP(rw).vapp and PLAN.dest or nil; goAround("TOO HIGH"); return end
         -- the round-out would begin high up because it comes down fast, and it is still far too fast: the sink grows while it pushes over to the slope, that is no flare any more
         if CFG.profile and not rw.tmp and not FR.prop and not FR.em and FR.deadN == 0 and not APP(rw).stp and S.ra > 60 and S.V > 1.38 * APP(rw).vapp and S.vs < -8 then FR.hotNo = PLAN.dest; goAround("TOO FAST"); return end
         -- this low and the runway still far ahead (an engine that failed and came back, a wrong height): climb away, do not land here
         if FR.deadN == 0 and not rw.tmp and distThr + min(APP(rw).aim, 0) > 800 * max(1, FR.sv ^ 2) * ((CFG.profile and S.ra > 60 and abs(NAV.gsDev or 99) < 25) and 1.6 or 1) then local A = APP(rw); FR.hotNo = S.V > 1.2 * A.vapp and S.ra > 40 and FR.hotIn(rw, A, A.fafAgl) and PLAN.dest or nil; goAround(S.V > 1.2 * A.vapp and S.ra > 40 and "TOO FAST" or "TOO LOW"); return end
-        FR.syOn = nil; M.phase = "FLARE"; M.vert = "FLARE"; M.athr = "SPD"; FR.landRw = rw; FR.floatT, FR.floatV, FR.floatW, FR.floatA = nil, nil, nil, nil; M.flareT = S.clk; M.flareV = S.vs
+        FR.syOn = nil; M.phase = "FLARE"; M.vert = "FLARE"; M.flF = gF; M.athr = "SPD"; FR.landRw = rw; FR.floatT, FR.floatV, FR.floatW, FR.floatA = nil, nil, nil, nil; M.flareT = S.clk; M.flareV = S.vs
         M.flareThr = thrCmd; I.gam.i = 0
         msg("FLARE")
       end
@@ -6622,13 +6635,17 @@ local function control()
     -- so a gust or a late start corrects itself. The last metre and a half go by the height alone, and so does everything beyond the point.
     local dx, dz = rwyDir(rw); local rate = 0; local vg = max(S.gs or S.V, 15)
     local dT = A.aim + FR.flX(A) + ((rw.x - S.x) * dx + (rw.z - S.z) * dz); local h = max(S.ra, 0); M.flD = dT
-    local C = M.flC; if not C or C.t ~= M.flareT then local ld = FR.fl.lead; C = { t = M.flareT, d = max(dT - ld * vg, 1), h = h + S.vs * ld, s = -S.vs / vg }; M.flC = C end      -- the curve begins where it will be when it answers
+    local C = M.flC; if not C or C.t ~= M.flareT then local ld = FR.fl.lead * (1 - (M.flF or 0)) + FR.flL() * (M.flF or 0); C = { t = M.flareT, d = max(dT - ld * vg, 1), h = h + S.vs * ld, s = -S.vs / vg }; M.flC = C end      -- the curve begins where it will be when it answers
     local kd = FR.flC and clamp(vg / 60, 0.3, 1) or 1      -- (metres that are seconds)
     if h > max(1.5 * kd ^ 0.5, -S.vs * 1.1) and dT > 40 * kd and C.d > 100 * kd and not free then
       local L, m0 = FR.fl, v0 / vg; local c = max((C.h - m0 * C.d) / C.d ^ 2, 0); local over = dT > C.d; local hr = over and C.h + C.s * (dT - C.d) or m0 * dT + c * dT ^ 2
-      vsT = -clamp((m0 + 2 * c * min(dT, C.d)) * vg + clamp(L.h * (h - hr), -min(L.m, 0.4 + L.q * h), min(L.m, 0.4 + L.q * h)), v0 * 0.8, v0 + 0.3 * h); rate = clamp(deg(2 * c * vg) * (1 + 0.05 * clamp(A.gs - 2.5, 0, 1.5)), 0, 1.2)
+      local fF = M.flF or 0; local cm = min(L.m + (FR.flS.m - L.m) * fF, 0.4 + (L.q + 0.2 * fF) * h); vsT = -clamp((m0 + 2 * c * max(min(dT, C.d) - FR.flS.la * fF * vg, 0)) * vg + clamp((L.h + (FR.flS.h - L.h) * fF) * (h - hr), -cm, cm), v0 * 0.8, v0 + (0.3 + (FR.flS.c - 0.3) * fF) * h); rate = clamp(deg(2 * c * vg) * (1 + 0.05 * clamp(A.gs - 2.5, 0, 1.5)), 0, 1.2 + 2 * fF)
+      if fF > 0 and -vsT >= v0 + FR.flS.c * h - 0.01 then rate = max(rate, fF * FR.flS.cr * deg(FR.flS.c * -vsT / vg)) end      -- (close to the ground the height alone says how fast it may sink: the nose has to come up as fast as that asks)
+     
     elseif dT <= 40 * kd and h > max(1.5 * kd ^ 0.5, -S.vs * 1.1) then vsT = -(v0 + 0.2 * h); rate = deg(0.2 * -vsT / vg) end
-    local w = FR.fl.r > 0 and clamp(tF / (A.stp and 1 or FR.fl.r + clamp(-(M.flareV or 0) - 6, 0, 6) * 0.5), 0, 1) or 1; if w < 1 and h > 3 then vsT = (M.flareV or S.vs) * (1 - w) + vsT * w; rate = rate * w end      -- eased in: all at once the nose swings up and down (real landing, 2026-12-23)
+    -- the firm one: it raises the nose at least as fast as it takes to end the sink at the ground, also when the curve is over
+    if (M.flF or 0) > 0 and -S.vs > v0 and h > 0.3 and h < max(FR.flS.hn, -S.vs * 1.1) then rate = max(rate, FR.flS.k * M.flF * clamp(deg((S.vs ^ 2 - v0 ^ 2) / (2 * h) / vg), 0, 3)) end
+    local w = FR.fl.r > 0 and clamp(tF / (A.stp and 1 or (FR.fl.r + clamp(-(M.flareV or 0) - 6, 0, 6) * 0.5) * (1 - FR.flS.r * (M.flF or 0))), 0, 1) or 1; if w < 1 and h > 3 then vsT = (M.flareV or S.vs) * (1 - w) + vsT * w; rate = rate * w end      -- eased in: all at once the nose swings up and down (real landing, 2026-12-23)
     -- a very slow plane sinks less on the glideslope than the flare asks for: it put the nose down 4 degrees and hit nose wheel first
     if FR.prop and (M.flareV or -9) > -1.2 then vsT = max(vsT, min(M.flareV, -0.5) - 0.02 * max(tF - 5, 0)); rate = max(rate, 0) end
     -- a runway that climbs or falls: the sink that counts is the one towards the ground
@@ -6636,7 +6653,7 @@ local function control()
     local fpaT = deg(asin(clamp(vsT / max(S.V, 15), -0.3, 0.0)))
     T.fpa = fpaT
     FR.flPast = -(NAV.distThr or 0) - APP(rw).aim
-    fpaLaw(fpaT, FR.fl.k, rate)
+    fpaLaw(fpaT, FR.fl.k + (FR.flS.kg - FR.fl.k) * (M.flF or 0), rate)
     -- lateral: hold the centreline with small bank, keep the rudder coordinated
     local xtk = (S.x - rw.x) * (-dz) + (S.z - rw.z) * dx
     NAV.xtk = xtk
@@ -6675,7 +6692,7 @@ local function control()
       local H = FR.flH; if not H or H.t ~= M.flareT or S.clk - H.at > 2 then H = { t = M.flareT, s = 0 }; FR.flH = H end; H.at = S.clk
       if S.ra > 6 and S.vs < -2.5 and surfCmd.pitch * (CFG.sign.pitch or 1) > 0.9 then H.s = H.s + dt; H.v = min((H.v or 0) + 0.02 * CFG.Vapp * dt, 0.1 * CFG.Vapp) else H.v = max((H.v or 0) - 0.05 * CFG.Vapp * dt, 0) end; tF = tF - H.s
     end
-    if FR.floatV then speedLaw(FR.floatV, S.fpa); else speedLaw(((CFG.profile and max(CFG.Vapp, FR.vMin() / FR.vk()) or CFG.Vapp - FR.flDv * clamp((15 - S.ra) / 15, 0, 1)) - (CFG.profile and (1.5 * min(FR.sv, 1) + (FR.sv < 0.6 and FR.flC and max(0, tF - 4) * 0.45 or max(0, tF - 6) * 0.8 * FR.sv)) or 4)) * FR.vk() + (FR.flH and CFG.profile and FR.flH.v or 0) + 0.6 * FR.gustV() * (CFG.profile and 1 or clamp(S.ra / 15, 0, 1)), fpaT) end
+    if FR.floatV then speedLaw(FR.floatV, S.fpa); else speedLaw(((CFG.profile and max(CFG.Vapp, FR.vMin() / FR.vk()) or CFG.Vapp - FR.flDv * clamp((15 - S.ra) / 15, 0, 1)) - (CFG.profile and (1.5 * min(FR.sv, 1) + (FR.sv < 0.6 and FR.flC and max(0, tF - 4) * 0.45 or max(0, tF - 6) * 0.8 * FR.sv)) or 4) - FR.flS.v * FR.sv * (M.flF or 0) * clamp(tF / 2, 0, 1) * clamp(1 - FR.flS.g * FR.gustV() / 3, 0, 1)) * FR.vk() + (FR.flH and CFG.profile and FR.flH.v or 0) + 0.6 * FR.gustV() * (CFG.profile and 1 or clamp(S.ra / 15, 0, 1)), fpaT) end
     -- without a wheel signal: the plane is told to sink all the way down, so a second without sinking is the ground
     if (CFG.profile and not S.wowOk and S.ra < 3 or free and S.ra < 0.5) and S.vs > -0.15 then FR.noSink = (FR.noSink or 0) + dt else FR.noSink = 0 end
     -- the wheels stop the sinking before they report the ground: the hardest of the last moments is the touchdown
