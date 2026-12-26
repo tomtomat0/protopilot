@@ -25,7 +25,7 @@ Fields marked * are needed, everything else has the default in brackets. Unknown
 | `wings` | `{ A, B, pos, area }`: lift = p * V * (A + B * sin(angle of attack)). With wings and engines that push forward, or that tilt 60 degrees or more, the core flies on the wing |
 | `drag` | `{ f, r, u, pos }`: force per m/s at pressure 1, acting at `pos` (at the centre of mass). The universal drag of Sable (mass * 0.09 * v, measured) is added by the core |
 | `gyro` | `true` when a gyroscope stands on the craft (it fights the computer: warning, or refusal when nothing else can push) |
-| `fuel` | `{ src = { { per, call, arg, cap } } }`: contents = `per.call(arg)`, full at `cap`; gives range and LOW FUEL |
+| `fuel` | `{ src = { { per, call, arg, cap } } }`: contents = `per.call(arg)`, full at `cap`; gives range and LOW FUEL when *Read tanks* is on and no program reports the fuel |
 | `limits` | `{ tilt (22), climb (5), sink (4), speed (14), yawRate (40) }`; airships 0, 2, 1.5, 8, 12. The pilot can change them (`/hover_cfg.txt`). No `speed` given and a wing: the core picks the cruise speed itself (about 1.6 x stall speed, less if the wing lifts too much or the pusher is weak) |
 
 ## Centre of mass (one of these; the first that is there wins)

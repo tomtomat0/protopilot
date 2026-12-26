@@ -2855,7 +2855,7 @@ local function scrReady(t)
   local nw = #PLAN.wps - (W and 1 or 0); if nw > 0 then tx(t, 2, 11, "\4 " .. nw .. (nw == 1 and " wpt" or " wpts") .. " on the way", colors.lightGray) end
   local fuelShort
   do    -- how far the fuel goes, from what the last flight burnt
-    local FR = A.FR or {}; local tot, burn = FR.fuelAll and FR.fuelAll(), F.api.LEARN and F.api.LEARN.burn
+    local FR = A.FR or {}; local tot, burn = FR.fuelAll and FR.fuelAll(), FR.fuelB and FR.fuelB()
     if tot and burn and burn > 0 then
       local r = tot / burn * (CFG.Vcrz or 85) * 0.9
       if r < 1.3 * (rem + cT * (CFG.Vcrz or 85)) then fuelShort = true; tx(t, 2, 12, ("! Fuel for " .. kmTxt(r) .. " only"):sub(1, 24), colors.orange, colors.black) end
@@ -3216,6 +3216,39 @@ function EZ.riskBtn(t, y)      -- OVERRIDE: refusals become warnings
     if not ezArm("risk") then return "IGNORE LIMITS AND WARNINGS? IT CAN CRASH. TAP AGAIN" end
     return A.FR.setRisk(true) end); EZ.hits[#EZ.hits][6] = "OVERRIDE"
 end
+-- who tells how much fuel there is (nobody: it assumes enough)
+function EZ.scrFuel(t)
+  local FR = A.FR; local q, k = FR.fuelTold(), FR.fuelKey(); local tot, b = FR.fuelAll(), FR.fuel.burn or FR.fuelB()
+  tx(t, 2, 3, "FUEL", colors.cyan, colors.black)
+  local function row(y, l, v, c) tx(t, 2, y, l, colors.lightGray, colors.black); tx(t, 26 - #v, y, v, c or colors.white) end
+  row(5, "Told by", q and ({ FILE = "pp_fuel.lua", EVENT = "a program", WIRE = "a computer" })[FR.fuelW] or k and "own reading" or "nobody", k and colors.lime or colors.white)
+  if k then
+    if q and q.cap then row(6, "In the tanks", round(100 * min(q.a / q.cap, 1)) .. "%") elseif tot and k ~= "s" then row(6, "In the tanks", tostring(round(tot))) elseif not tot then row(6, "In the tanks", "cannot tell") end
+    row(7, "Lasts for", tot and b and min(floor(tot / b / 60), 9999) .. " min" or "not known yet")
+  else tx(t, 2, 6, "It assumes there is", colors.lightGray, colors.black); tx(t, 2, 7, "enough and never warns.", colors.lightGray) end
+  tx(t, 2, 9, "Any program can tell it:", colors.lightGray, colors.black); tx(t, 2, 10, "see FUEL in the manual.", colors.lightGray)
+  local on = FR.set.tank; tx(t, 2, 12, "Read tanks", colors.lightGray, colors.black)
+  btn(t, 15, 12, 25, 12, on and "ON" or "OFF", on and colors.green or colors.gray, colors.white, function() return FR.setTank(not on) end); EZ.hits[#EZ.hits][6] = "READ TANKS"
+  tx(t, 2, 13, "itself: counts only when", colors.lightGray, colors.black); tx(t, 2, 14, "no program tells it.", colors.lightGray)
+  bottom(t, { { "BACK", colors.gray, nil, function() EZ.scr = "extra" end } })
+end
+-- blocks in front of a monitor: the page keeps out of that part
+function EZ.scrMons(t)
+  local FR = A.FR; local L = FR.monList(); tx(t, 2, 3, "MONITORS", colors.cyan, colors.black)
+  local r = L[EZ.mn or 1]; if not r then tx(t, 2, 5, "No monitor found.", colors.lightGray, colors.black); bottom(t, { { "BACK", colors.gray, nil, function() EZ.scr = "extra" end } }); return end
+  local s = r.nm:upper() .. " " .. r.W .. "x" .. r.H
+  if #L > 1 then btn(t, 2, 5, 25, 5, s .. " \16", colors.blue, colors.white, function() EZ.mn = (EZ.mn or 1) % #L + 1 end); EZ.hits[#EZ.hits][6] = "NEXT MONITOR" else tx(t, 2, 5, s, colors.white, colors.black) end
+  tx(t, 2, 6, "Blocks that cover it:", colors.lightGray, colors.black)
+  local g = FR.monEdge(r.nm, r.W, r.H) or {}
+  for i, q in ipairs({ { "l", "Left" }, { "r", "Right" }, { "t", "Top" }, { "b", "Bottom" } }) do local v = g[q[1]] or 0
+    local function put(d) return function()
+      local n = max(v + d, 0); local g2 = { l = g.l, r = g.r, t = g.t, b = g.b }; g2[q[1]] = n
+      if r.touch and not FR.monScale(r.W, r.H, 51, 19, g2) and not ezArm("mon") then return "THE PAGE FITS NO MORE, INSTRUMENTS ONLY. TAP AGAIN" end
+      return (FR.setMon(r.nm, q[1], n)) end end
+    stepRow(t, 6 + i, q[2], fmt(v % 1 == 0 and "%d" or v % 0.5 == 0 and "%.1f" or "%.2f", v), put(-0.25), put(0.25), v > 0 and colors.yellow or colors.white) end
+  tx(t, 2, 12, "Raise it until the whole", colors.lightGray, colors.black); tx(t, 2, 13, "page can be seen. The", colors.lightGray); tx(t, 2, 14, "computer shows it too.", colors.lightGray)
+  bottom(t, { { "BACK", colors.gray, nil, function() EZ.scr = "extra" end }, next(g) and { "ALL OF IT IS FREE", colors.blue, nil, function() return (FR.setMon(r.nm)) end } or nil })
+end
 function EZ.scrExtra(t)
   local FR = A.FR or {}
   tx(t, 2, 3, "EXTRAS", colors.cyan, colors.black)
@@ -3238,6 +3271,8 @@ function EZ.scrExtra(t)
   tx(t, 2, 14, "Plane on map", colors.lightGray, colors.black); btn(t, 15, 14, 25, 14, EZ.icon or "ARROW", colors.blue, colors.white, EZ.iconNext); EZ.hits[#EZ.hits][6] = "MAP ICON"
   tx(t, 2, 15, "Version " .. tostring(A.VERSION), colors.lightGray, colors.black)
   bottom(t, { { "BACK", colors.gray, nil, function() EZ.scr = "more" end },
+    { "FUEL", colors.blue, nil, function() EZ.scr = "fuel" end },
+    { "MONITORS", colors.blue, nil, function() EZ.scr = "screens"; EZ.mn = nil end },
     { ezArmed("pro") and "TAP AGAIN" or "PRO MODE", ezArmed("pro") and colors.orange or colors.gray, ezArmed("pro") and colors.white or colors.lightGray,
       function() if EZ.grey() then return "PRO NEEDS CLICKS: AN ADVANCED COMPUTER" end      -- (no way back from there without a mouse)
         if ezArm("pro") then MC.setEasy(false) else return "PRO: BACK HERE WITH DATA > EASY MODE - TAP AGAIN" end end } })
@@ -3307,6 +3342,7 @@ local function ezStats(t)
   local steamC = F.FUEL.hydOk and colors.lime or colors.red
   local ctl, FR = CFG.steam and "STEAM" or "CTRLS", A.FR or {}
   local function lava(x, y)
+    local q = FR.fuelTold and FR.fuelTold(); if q and (q.cap or q.b) then cell(x, y, "FUEL", q.cap and round(100 * min(q.a / q.cap, 1)) .. "%" or min(floor(q.a / q.b / 60), 999) .. "min"); return end
     if CFG.fuelBox or not CFG.profile then cell(x, y, "LAVA", fuelB and (fuelB .. "B") or "...")
     else cell(x, y, "WEIGHT", tostring(round(S.mass or 0))) end
   end
@@ -3800,6 +3836,8 @@ local function renderEasy(t)
   elseif scr == "ext" or tostring(scr):sub(1, 4) == "ext:" then EZ.scrExt(t, tostring(scr):match("^ext:(%w+)"))
   elseif scr == "msgs" then EZ.scrMsgs(t)
   elseif scr == "extra" then EZ.scrExtra(t)
+  elseif scr == "fuel" then EZ.scrFuel(t)
+  elseif scr == "screens" then EZ.scrMons(t)
   elseif scr == "drive" or ((A.FR.drv or S.onGround and M.phase == "MANUAL") and not scr and tab == "fly") then EZ.scrDrive(t)
   elseif scr == "check" then scrCheck(t)
   elseif scr == "help" then EZ.scrHelp(t)
@@ -3960,7 +3998,7 @@ function MC.key(k)
       local w = {}
       for x in sp:sub(2):gmatch("%S+") do w[#w + 1] = x end
       if w[1] then w[1] = w[1]:lower() end
-      if w[2] and not w[2]:find("/") and not tonumber(w[2]) and (({ ap = 1, athr = 1, spd = 1, rwy = 1, wp = 1, air = 1, land = 1, ground = 1, drill = 1, engcheck = 1, override = 1, flightlog = 1, learning = 1, sound = 1, fastcrz = 1, terrain = 1, flap = 1 })[w[1]]
+      if w[2] and not w[2]:find("/") and not tonumber(w[2]) and (({ ap = 1, athr = 1, spd = 1, rwy = 1, wp = 1, air = 1, land = 1, ground = 1, drill = 1, engcheck = 1, override = 1, flightlog = 1, learning = 1, sound = 1, fastcrz = 1, terrain = 1, flap = 1, fuel = 1, screen = 1 })[w[1]]
         or (w[1] == "hold" and not WPDB[w[2]] and ({ EXIT = 1, HERE = 1, CANCEL = 1, RESUME = 1, OFF = 1 })[w[2]:upper()])) then w[2] = w[2]:lower() end
       local c = table.concat(w, " "); sp = ""
       local ok, e = pcall(F.cmd, c); if not ok then flash(tostring(e):sub(1, 24)) end

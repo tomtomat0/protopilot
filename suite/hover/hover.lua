@@ -44,7 +44,7 @@ function H.save(p, t)      -- first the new file, then the old one away: a compu
 end
 function H.msg(s) M.msg = s; M.msgT = S.t; local L = H.msgs; L[#L + 1] = { t = S.t, s = s }; if #L > 60 then table.remove(L, 1) end; H.newMsgs = (H.newMsgs or 0) + 1 end
 local msg = H.msg
-function H.saveCfg() H.save("/hover_cfg.txt", { terr = C.terr, terrMargin = C.terrMargin, clock = C.clock, pads = H.pads, lim = C.lim, cruise = C.cruise, noEng = C.noEng, log = C.log }) end
+function H.saveCfg() H.save("/hover_cfg.txt", { terr = C.terr, terrMargin = C.terrMargin, clock = C.clock, pads = H.pads, lim = C.lim, cruise = C.cruise, noEng = C.noEng, log = C.log, tank = C.tank, mon = C.mon }) end
 
 -- ---------------------------------------------------------------- the craft ---
 local function vec(t) if not t then return { 0, 0, 0 } end return { t.f or t[1] or 0, -(t.r or t[2] or 0), t.u or t[3] or 0 } end
@@ -2002,7 +2002,7 @@ function H.craftSig(c)      -- a rebuilt aircraft must not fly with what the old
 end
 function H.boot()
   C.lim = {}
-  local cf = H.load("/hover_cfg.txt", {}); for _, k in ipairs({ "terr", "terrMargin", "clock", "lim", "cruise", "noEng", "log" }) do if cf[k] ~= nil then C[k] = cf[k] end end; H.pads = cf.pads or {}
+  local cf = H.load("/hover_cfg.txt", {}); for _, k in ipairs({ "terr", "terrMargin", "clock", "lim", "cruise", "noEng", "log", "tank", "mon" }) do if cf[k] ~= nil then C[k] = cf[k] end end; H.pads = cf.pads or {}
   H.PR = peripheral.find and peripheral.find("peripheral_router"); H.RR = peripheral.find and peripheral.find("redstone_router")
   local c = H.load("/craft.txt"); if not c then error("no /craft.txt: run the setup first", 0) end
   if c.format and c.format > 1 then error("/craft.txt is newer than this program", 0) end
@@ -2058,11 +2058,60 @@ function H.fuelIn(sum, cap)      -- a new reading: what all tanks hold, what fit
   if t - f.lt > 20 then local b = (f.last - sum) / (t - f.lt); if b > 0 then f.burn = f.burn and f.burn * 0.6 + b * 0.4 or b end; f.last, f.lt = sum, t end
   H.fed(f, sum, t); f.endur = not f.ok and f.burn and f.burn > 0 and sum / f.burn or nil
 end
+-- Other programs may tell how much fuel there is; whoever is told nothing assumes that there is enough (the same as FR.fuelTell and what follows it in fms.lua: a report = { amount, capacity, burn, minutes })
+H.FCH = 7710; local function now() return os.epoch("utc") / 1000 end
+function H.fuelTell(r)      -- -> true, or false and what is wrong with it
+  if r == nil or r == false then H.ft = nil; return true end
+  if type(r) ~= "table" then return false, "NOT A TABLE" end
+  local v = {}; for _, k in ipairs({ "amount", "capacity", "burn", "minutes" }) do local x = r[k]
+    if x ~= nil and not (k == "minutes" and x == math.huge and r.amount) then if type(x) ~= "number" or x ~= x or x < 0 or x == math.huge then return false, k:upper() .. " IS NO NUMBER" end; v[k] = x end end
+  if not v.amount and not v.minutes then return false, "NO AMOUNT, NO MINUTES" end
+  H.ft = { t = now(), k = v.amount and "a" or "s", a = v.minutes == 0 and 0 or v.amount or v.minutes * 60, cap = v.amount and v.capacity or 0, end_ = v.minutes and v.minutes * 60, b = v.burn and v.burn > 0 and v.burn or nil }; return true
+end
+function H.fuelGet(r, who) local ok, e = H.fuelTell(r); if not ok and H.fuelE ~= e then H.fuelE = e; msg("FUEL REPORT NOT UNDERSTOOD: " .. e) elseif ok then H.fuelE = nil; H.fuelW = r and who or nil end end
+function H.fuelTold() local q = H.ft; if q and (now() - q.t > 30 or now() < q.t - 5) then H.ft = nil; q = nil end; return q end
+function H.fuelKey() local q = H.fuelTold(); return q and q.k or C.tank and "own" or nil end
+function H.fuelStep()      -- the report that counts now, put into S.fuel; -> true when the own reading is wanted
+  local q, k = H.fuelTold(), H.fuelKey()
+  if k ~= H.fuelK then if H.fuelK and H.fuelK ~= "own" and not k and M.phase ~= "PARKED" then msg("THE FUEL PROGRAM IS SILENT: ASSUMING ENOUGH") end; H.fuelK = k; S.fuel = nil end
+  if not q then return k == "own" end
+  H.fuelIn(q.a, q.cap); local f = S.fuel
+  if q.end_ then f.endur = q.end_ elseif q.b then f.told = f.told and f.told + (q.b - f.told) * 0.05 or q.b; f.endur = q.a / f.told end      -- (every 2 s: smoothed over 40 s)
+end
+function CMD.fuel(w)      -- fuel | fuel own on | off
+  if w[2] == "own" and (w[3] == "on" or w[3] == "off") then C.tank = w[3] == "on" or nil; H.saveCfg(); msg(C.tank and "IT READS THE TANKS ITSELF" or "TANKS ARE NOT READ: IT ASSUMES THERE IS ENOUGH"); return end
+  local f = H.fuelKey() and S.fuel; if not f then return "NO FUEL REPORT: ASSUMING ENOUGH" end
+  return "FUEL: " .. (f.frac and floor(f.frac * 100 + 0.5) .. "%" or floor((f.amount or 0) + 0.5)) .. (f.endur and f.endur < 6e5 and fmt(", %d MIN", floor(f.endur / 60)) or "")
+end
+function H.fuelPrg()      -- /pp_fuel.lua: gives back a function that is asked every 2 s, or is a program with a loop of its own
+  local n = 0
+  while true do
+    if n < 5 and fs.exists("/pp_fuel.lua") then
+      local env = setmetatable({ print = function() end, write = function() end }, { __index = _G })
+      local ok, m = pcall(function() local f = assert(loadfile("/pp_fuel.lua", nil, env)); return f() end)
+      if ok and type(m) == "table" then m = m.fuel end
+      while ok and type(m) == "function" do local o2, r = pcall(m); if not o2 then ok, m = false, r; break end; H.fuelGet(r, "FILE"); n = 0; sleep(2) end
+      if not ok then if tostring(m):find("Terminated", 1, true) then error(m, 0) end
+        n = n + 1; if n == 1 or n == 5 then msg(n == 5 and "FUEL PROGRAM SWITCHED OFF: IT FAILED" or "FUEL PROGRAM FAILED: " .. tostring(m):gsub("^.-:(%d+): ", "LINE %1: "):sub(1, 60)) end
+      else n = 5 end
+    end
+    sleep(10)
+  end
+end
+function H.fuelEv() while true do local _, r = os.pullEvent("pp_fuel"); H.fuelGet(r, "EVENT") end end
+function H.fuelNet()      -- another computer, by wire only: by radio anybody could say that the tanks are empty
+  while true do local _, side, ch, _, m = os.pullEvent("modem_message")
+    if ch == H.FCH and type(m) == "table" and m.pp_fuel ~= nil and (m.to == nil or m.to == os.getComputerID()) then local ok, w = pcall(peripheral.call, side, "isWireless"); if ok and w == false then H.fuelGet(m.pp_fuel, "WIRE") end end end
+end
+function H.fuelOpen()
+  while true do for _, s in ipairs({ "top", "bottom", "left", "right", "front", "back" }) do if peripheral.getType(s) == "modem" then
+    pcall(function() if peripheral.call(s, "isWireless") == false and not peripheral.call(s, "isOpen", H.FCH) then peripheral.call(s, "open", H.FCH) end end) end end; sleep(20) end
+end
 function H.fuelLoop()      -- craft.fuel = { src = { { per, call, arg, cap } } }: contents over time gives the endurance
   while not M.booted do sleep(0.5) end
   local src = {}; for _, s in ipairs(craft.fuel and craft.fuel.src or {}) do local w = type(s.per) == "table" and H.PR and H.PR.wrap(s.per[1], s.per[2], s.per[3]) or type(s.per) == "string" and peripheral.wrap(s.per); if w and w[s.call] then src[#src + 1] = { w = w, s = s } end end
   while true do
-    if #src > 0 then
+    if H.fuelStep() and #src > 0 then
       local sum, cap = 0, 0
       for _, q in ipairs(src) do local ok, v = pcall(q.w[q.s.call], q.s.arg); if ok and type(v) == "table" then local t = 0; for _, e in pairs(v) do t = t + (type(e) == "table" and (e.amount or e.count) or 0) end; v = t end; if ok and tonumber(v) then sum = sum + v; cap = cap + (q.s.cap or 0) end end
       H.fuelIn(sum, cap)
@@ -2109,6 +2158,7 @@ function H.supervise(name, fn)
 end
 function H.run(...)      -- everything at once; more loops (a screen) can be given along
   local L = { H.supervise("CONTROL", H.controlLoop), H.supervise("FUEL", H.fuelLoop), H.supervise("COMMANDS", H.cmdLoop) }
+  for _, f in ipairs({ H.fuelPrg, H.fuelEv, H.fuelNet, H.fuelOpen }) do L[#L + 1] = H.supervise("FUEL REPORT", f) end
   for _, f in ipairs({ ... }) do L[#L + 1] = H.supervise("SCREEN", f) end
   if H.link then L[#L + 1] = H.supervise("RADIO", H.link.run) end
   parallel.waitForAny(unpk(L))

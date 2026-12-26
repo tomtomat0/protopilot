@@ -311,6 +311,27 @@ function SC.plane(t)
     tx(t, 2, y, tostring(o.id):sub(1, 12), dead and not spare and colors.red or colors.white); bar(t, 15, y, 14, abs(o.f or 0), abs(o.f or 0) > 0.9 and colors.orange or colors.lime); tx(t, 30, y, spare and "SPARE, OFF" or dead and "FAILED" or fmt("%d%%%s", round(abs(o.f or 0) * 100), (o.f or 0) < -0.01 and " REV" or ""), dead and not spare and colors.red or colors.lightGray) end end
   local s = M.refused or r.why or r.warn[1] or "PREFLIGHT CHECK: ALL GOOD"; for i, l in ipairs(wrap(s, 49, 3)) do tx(t, 2, 12 + i, l, (M.refused or r.why) and colors.red or r.warn[1] and colors.orange or colors.lime) end
   bottom(t, { { "CHECK AGAIN", colors.blue, function() U.chkT = nil; if not flying() then M.refused = nil end; cmd("check") end }, { "MESSAGES", colors.blue, function() U.scr = "log"; U.pg = 0 end }, H.link and { "RADIO LINK", H.link.ready() and colors.green or colors.blue, function() U.scr = "link"; U.pg = 0 end } or nil })
+  btn(t, 28, 13, W, 13, "FUEL + MONITORS", colors.blue, nil, function() U.scr = "extra" end)
+end
+-- who tells the fuel (nobody: it assumes enough), and how much of a monitor is covered by blocks
+function SC.extra(t)
+  local k, f = H.fuelKey(), S.fuel or {}; tx(t, 2, 3, "FUEL", colors.cyan); tx(t, 28, 3, "MONITORS", colors.cyan)
+  tx(t, 2, 5, "Told by", colors.lightGray); local q = H.fuelTold(); tx(t, 11, 5, q and ({ FILE = "pp_fuel.lua", EVENT = "a program", WIRE = "a computer" })[H.fuelW] or k and "own reading" or "nobody", k and colors.lime or colors.white)
+  if k then tx(t, 2, 6, "Tanks", colors.lightGray); tx(t, 11, 6, f.frac and fmt("%d%%", round(f.frac * 100)) or "-"); tx(t, 2, 7, "Lasts", colors.lightGray); tx(t, 11, 7, f.endur and f.endur < 6e5 and fmt("%d min", floor(f.endur / 60)) or "not known")
+  else tx(t, 2, 6, "It assumes there is", colors.lightGray); tx(t, 2, 7, "enough and never warns.", colors.lightGray) end
+  btn(t, 2, 9, 24, 10, C.tank and "READ TANKS: ON" or "READ TANKS: OFF", C.tank and colors.green or colors.gray, nil, function() cmd("fuel own " .. (C.tank and "off" or "on")) end)
+  tx(t, 2, 12, "Any program can tell it:", colors.lightGray); tx(t, 2, 13, "see FUEL in the manual.", colors.lightGray)
+  local L = {}; for _, s in ipairs(U.L or {}) do if s.name ~= "term" then L[#L + 1] = s end end; U.mn = L[U.mn or 1] and U.mn or 1; local r = L[U.mn]
+  if not r then tx(t, 28, 5, "No monitor shows this.", colors.lightGray) else
+    local s = fmt("%s %dx%d", r.name:upper():sub(1, 14), r.W, r.H); if #L > 1 then btn(t, 28, 5, W, 5, s .. " \16", colors.blue, nil, function() U.mn = U.mn % #L + 1 end) else tx(t, 28, 5, s, colors.white) end
+    tx(t, 28, 6, "Blocks that cover it:", colors.lightGray); local g = U.edge(r.name, r.W, r.H) or {}
+    for i, q2 in ipairs({ { "l", "Left" }, { "r", "Right" }, { "t", "Top" }, { "b", "Bottom" } }) do local v, y = g[q2[1]] or 0, 6 + i
+      local function put(d) return function() local n = { W = r.W, H = r.H }; for _, e in ipairs({ "l", "r", "t", "b" }) do n[e] = g[e] or 0 end; n[q2[1]] = max(v + d, 0)
+        if not U.scale(r.W, r.H, n) then toast("NOT ENOUGH ROOM LEFT FOR THE PAGE", true); return end
+        C.mon = C.mon or {}; C.mon[r.name] = n.l + n.r + n.t + n.b > 0 and n or nil; if not next(C.mon) then C.mon = nil end; H.saveCfg(); U.again = true end end
+      tx(t, 28, y, q2[2], colors.lightGray); btn(t, 37, y, 39, y, "-", colors.gray, nil, put(-0.25)); tx(t, 41, y, fmt("%.2f", v), v > 0 and colors.yellow or colors.white); btn(t, 47, y, 49, y, "+", colors.gray, nil, put(0.25)) end
+    tx(t, 28, 12, "Raise it until the whole", colors.lightGray); tx(t, 28, 13, "page can be seen. The", colors.lightGray); tx(t, 28, 14, "computer shows it too.", colors.lightGray) end
+  bottom(t, { back() })
 end
 function SC.log(t)
   local L = H.msgs; tx(t, 2, 3, "MESSAGES (NEWEST FIRST)", colors.lightGray); pager(t, #L, 11, 3)
@@ -371,20 +392,27 @@ function U.touch(x, y)
   for i = #U.hits, 1, -1 do local h = U.hits[i]; if x >= h[1] and x <= h[3] and y >= h[2] and y <= h[4] then
     local ok, e = pcall(h[5], x, y); if not ok then toast(e, true) end; return h[6] end end
 end
+function U.area(BW, BH, s, g)      -- what blocks in front of the monitor leave free (as FR.monArea in fms.lua): first column and row, how many
+  local a, b = s * 0.09375, s * 0.140625; local w, h = floor((BW - 0.3125) / a + 0.5), floor((BH - 0.3125) / b + 0.5); g = g or {}
+  local function cut(v, c) return (v or 0) > 0 and max(math.ceil((v - 0.15625) / c - 0.02), 0) or 0 end
+  local x, y = cut(g.l, a), cut(g.t, b); return x, y, w - x - cut(g.r, a), h - y - cut(g.b, b)
+end
+function U.scale(BW, BH, g) for s = 5, 0.5, -0.5 do local _, _, w, h = U.area(BW, BH, s, g); if w >= W and h >= HGT then return s end end end
+function U.edge(n, BW, BH) local g = (C.mon or {})[n]; return type(g) == "table" and g.W == BW and g.H == BH and U.scale(BW, BH, g) and g or nil end
 function U.screens()      -- own screen and every monitor big enough (3 x 2 blocks)
   local L, small = {}, nil
-  local function add(dev, name) local w, h = dev.getSize(); if w < W or h < HGT then return false end
+  local function add(dev, name, BW, BH, sc) local w, h = dev.getSize(); local x0, y0 = 0, 0; local g = BW and U.edge(name, BW, BH); if g then x0, y0, w, h = U.area(BW, BH, sc, g) end; if w < W or h < HGT then return false end
     for n, v in pairs(PAL) do pcall(dev.setPaletteColour or dev.setPaletteColor, colors[n], v) end
-    dev.setBackgroundColor(colors.black); dev.clear(); local ox, oy = floor((w - W) / 2), floor((h - HGT) / 2)
-    L[#L + 1] = { name = name, ox = ox, oy = oy, win = window.create(dev, ox + 1, oy + 1, W, HGT, true) }; return true end
+    dev.setBackgroundColor(colors.black); dev.clear(); local ox, oy = x0 + floor((w - W) / 2), y0 + floor((h - HGT) / 2)
+    L[#L + 1] = { name = name, W = BW, H = BH, ox = ox, oy = oy, win = window.create(dev, ox + 1, oy + 1, W, HGT, true) }; return true end
   add(term.current(), "term")
-  for _, n in ipairs(peripheral.getNames()) do if peripheral.getType(n) == "monitor" then local m = peripheral.wrap(n); local ok = false
-    for s = 5, 0.5, -0.5 do m.setTextScale(s); local w, h = m.getSize(); if w >= W and h >= HGT then ok = add(m, n); break end end
+  local function fit(m, name) m.setTextScale(0.5); local w, h = m.getSize(); local BW, BH = floor(w * 0.046875 + 0.8125), floor(h * 0.0703125 + 0.8125); local s = U.scale(BW, BH, U.edge(name, BW, BH)); if not s then return false end; m.setTextScale(s); return add(m, name, BW, BH, s) end
+  for _, n in ipairs(peripheral.getNames()) do if peripheral.getType(n) == "monitor" then local m = peripheral.wrap(n); local ok = fit(m, n)
     if not ok then small = n; m.setBackgroundColor(colors.black); m.clear(); m.setCursorPos(1, 1); m.write("3x2 monitor needed") end end end
   -- none that can be touched: one that only the peripheral router reaches shows the page too (the router passes no touches on)
   if #L == 1 and H.PR and H.craft and type(H.craft.monitors) == "table" then for i, p in ipairs(H.craft.monitors) do pcall(function()
     local m = H.PR.getType(p[1], p[2], p[3]) == "monitor" and H.PR.wrap(p[1], p[2], p[3]); if not m then return end
-    for s = 5, 0.5, -0.5 do m.setTextScale(s); local w, h = m.getSize(); if w >= W and h >= HGT then add(m, "router " .. i); break end end end) if i > 3 then break end end end
+    fit(m, "router " .. i) end) if i > 3 then break end end end
   U.L = L; if small then toast("MONITOR TOO SMALL: 3 X 2 BLOCKS NEEDED", true) end
 end
 function U.redraw() for _, s in ipairs(U.L) do s.win.setVisible(false); local ok, e = pcall(U.draw, s.win); if not ok then U.err = e; tx(s.win, 1, 16, "SCREEN: " .. tostring(e), colors.white, colors.red) end; s.win.setVisible(true) end end
@@ -415,6 +443,6 @@ function U.run(h)
   U.init(h); U.screens(); local tm = os.startTimer(0.05)
   while true do local ev = { os.pullEvent() }
     if ev[1] == "timer" and ev[2] == tm then U.tick(); U.redraw(); tm = os.startTimer(0.25)
-    elseif U.event(ev[1], ev[2], ev[3], ev[4]) then U.redraw() end end
+    elseif U.event(ev[1], ev[2], ev[3], ev[4]) then if U.again then U.again = nil; U.screens() end; U.redraw() end end
 end
 return U

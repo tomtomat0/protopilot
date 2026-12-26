@@ -10,7 +10,7 @@ Every screen, message, setting and number. To learn how to fly, read the [manual
 
 **The aircraft:** [Putting Protopilot into another aircraft](#putting-protopilot-into-another-aircraft) · [After rebuilding the plane: controls check](#after-rebuilding-the-plane-controls-check) · [Wing blocks from different mods](#wing-blocks-from-different-mods) · [Do landing flaps help?](#do-landing-flaps-help) · [Landing flaps of their own](#landing-flaps-of-their-own) · [Small and slow planes](#small-and-slow-planes) · [Planes with propellers](#planes-with-propellers) · [Engine thrust setting](#engine-thrust-setting) · [Air curves](#air-curves-plane--air-curves) · [Clearance under the tail, nose and wing tips](#clearance-under-the-tail-nose-and-wing-tips-no-sensors)
 
-**Problems:** [If an engine stops, and fuel](#if-an-engine-stops-and-fuel) · [If the computer is switched off in flight](#if-the-computer-is-switched-off-in-flight) · [Gusts and turbulence](#gusts-and-turbulence) · [More good to know](#more-good-to-know)
+**Problems:** [If an engine stops, and fuel](#if-an-engine-stops-and-fuel) · [Fuel reports from other programs](#fuel-reports-from-other-programs) · [If the computer is switched off in flight](#if-the-computer-is-switched-off-in-flight) · [Gusts and turbulence](#gusts-and-turbulence) · [More good to know](#more-good-to-know)
 
 **Add-ons:** [Add-ons](#add-ons-more--add-ons) · [Radio link: other aircraft](#radio-link-other-aircraft) · [Airline mode: the plane flies a line by itself](#airline-mode-the-plane-flies-a-line-by-itself) · [Tower and pocket remote](#tower-and-pocket-remote) · [Cockpit voice](#cockpit-voice) · [Head-up display](#head-up-display)
 
@@ -101,7 +101,7 @@ In the air:
 - You know the runway before takeoff after all? Tap **Runway: pick it later** on the FLY page; the circle or area stays in the plan.
 - **DIVERT** chooses the runway whenever you are ready; it lands there by itself. **LAND NEAREST** takes the quickest safe one.
 - **NEXT PLACE** (while it circles) sends it to another place. **STOP AREA** (two taps) leaves the lanes that are not flown yet.
-- When the fuel gets low, it flies to a runway by itself and lands.
+- When it is told that the fuel gets low, it flies to a runway by itself and lands.
 - Radius, direction and rounds can be changed while it circles. If a hill or a no-fly zone stands in the way of the new circle, it stays on the old one and says so. If a zone is added across the circle, it leaves the circle, holds where there is room and asks what to do.
 - Changing the size, gap or direction of an area while it is flown starts that area again.
 - Hills on the terrain map and no-fly zones are respected: it begins the circle from a free side, and a lane with something in the way is left out (`LANE 5 BLOCKED: NEXT ONE`).
@@ -168,6 +168,8 @@ The row above the bottom buttons speaks plain words. **White on red** is a dange
 | Orange message | What to do |
 |---|---|
 | THE FUEL MAY NOT REACH ... | Pick a closer place, or LAND NEAREST. |
+| THE FUEL PROGRAM IS SILENT: ASSUMING ENOUGH FUEL | Your fuel program stopped reporting. Look at the tanks yourself. |
+| FUEL PROGRAM FAILED: LINE 3: ... · FUEL REPORT NOT UNDERSTOOD: ... | Repair `/pp_fuel.lua`, see *Fuel reports from other programs*. After five failures it is left alone until the next start. |
 | ENGINE 1 HAS NO FUEL · THE CONTROLS HAVE NO POWER: CANNOT GO | Before takeoff: fill up, or wait until LIVE shows STEAM OK. |
 | TAKEOFF REJECTED: ... | See *Messages when a takeoff is stopped*. |
 | YOU STOPPED THE TAKEOFF | Nothing. When it stands still, tap TAKE OFF twice to try again; turn round first if the runway ahead is too short. |
@@ -286,7 +288,7 @@ Row 2 has tabs: **FLY**, **MAP**, **FPLN** (flight plan), **AIRPORTS**, **PERF**
 
 **TAXI after a landing or a rejected takeoff:** below 16 m/s the FLY page shows a **TAXI** button, so that the plane can leave the runway without stopping first. With a typewriter you steer by hand at once; set some thrust with +, or it soon stands. Without one it rolls on slowly, with LEFT, AHEAD and RIGHT. The landing is in the logbook as usual, only the length of its roll is not learned. A trip with further landings waits for you (NOT FLYING ON: YOU TAXI). Typed command: `taxi` (above that speed: TAXI: ONLY BELOW 16 M/S).
 
-**MORE > EXTRAS.** Look for radars, forget the ground heights, save them or not (*SAVE OFF* / *SAVE ON*), *Override* (see [Override](#override-more--extras)), the plane's icon on the map, the version, PRO MODE.
+**MORE > EXTRAS.** Look for radars, forget the ground heights, save them or not (*SAVE OFF* / *SAVE ON*), *Override* (see [Override](#override-more--extras)), *FUEL* (see [Fuel reports](#fuel-reports-from-other-programs)), *MONITORS* (blocks that cover a part of a monitor; in PRO mode `/screen top left 1`, `/screen top all`), the plane's icon on the map, the version, PRO MODE.
 
 ## HOLD HERE
 
@@ -891,16 +893,48 @@ If the plane is rebuilt with other dimensions, change `geom`, `distPark`, `halfS
 - **On the runway:** the takeoff is always stopped when the remaining engine would push the plane sideways.
 - **The power gets weaker and weaker** (steam, fuel supply, rotation: what all engines share): this is likelier in the game than one engine that stops. The computer compares what the engines give with what they gave before. Only a loss that goes on steadily for about 10 seconds counts; a short dip or a drop that stays is flown through. Then `THE ENGINES GET WEAKER: LANDING AT ...` takes the nearest runway, and if that would take too long, it lands in the field ahead while there is still thrust. In the simulator that turned a crash into a landing with 3.5 m/s when the power went away within 3 minutes. Within 40 seconds it is still a hard landing. Not watched on propeller planes. Afterwards: `THE ENGINES GOT WEAKER, FIND OUT WHY`.
 - **All engines stop:** this plane comes down too fast for a safe landing. Watch the fuel.
-- **Fuel:** the computer learns on each flight how much is burnt. `THE FUEL MAY NOT REACH ...` comes when the trip is too long, and with less than 5 minutes left it lands at a clearly closer runway by itself. The start screen warns before takeoff (`! Fuel for 38 km only`).
-- **Tanks that fill up in flight:** engines on a pump, a hose or a tank the computer does not know are no problem. It watches whether the level comes back or stays, and then gives no fuel warning, does not turn round for it and shows no fuel time. If the supply stops, it notices that the level goes on falling and warns. If a warning came too early, `THE TANKS FILL UP AGAIN: FUEL IS FINE` takes it back. After such a flight it remembers the supply, so the start screen does not warn either.
+- **Fuel: without a report it assumes there is enough,** and gives no warning at all. Everything below needs a program that tells it the fuel, or *Read tanks* switched on; see the next section.
+- **Fuel warnings:** the computer learns on each flight how much is burnt. `THE FUEL MAY NOT REACH ...` comes when the trip is too long, and with less than 5 minutes left it lands at a clearly closer runway by itself. The start screen warns before takeoff (`! Fuel for 38 km only`).
+- **Tanks that fill up in flight** (with *Read tanks* on, or a report of the amount alone): engines on a pump, a hose or a tank the computer does not know are no problem. It watches whether the level comes back or stays, and then gives no fuel warning, does not turn round for it and shows no fuel time. If the supply stops, it notices that the level goes on falling and warns. If a warning came too early, `THE TANKS FILL UP AGAIN: FUEL IS FINE` takes it back. After such a flight it remembers the supply, so the start screen does not warn either.
   - On the very first flight of an aircraft whose tanks hold less than a minute of fuel, a long dip can still give a false warning.
   - With a pump that brings less than the engines burn, the warning is right: the tanks do run empty, only more slowly.
-  - The computer sees only the engines' own tanks. While they are kept full, it cannot know how much is left in the tank behind them.
-- **Ion, creative and solid fuel thrusters** cannot tell the computer their fuel. There is no fuel warning for them, so watch it yourself.
-- **Circling with little fuel:** it leaves the circle in time for the nearest runway (`FUEL LOW: LANDING AT ...`). If a landing then fails, it flies a short way round for the next try. If the fuel ends before any runway is reached, it lands under power in the field ahead (`TOO LITTLE FUEL: LANDING IN THE FIELD AHEAD`), only over flat land. Afterwards the screen says `LANDED IN A FIELD`; your destination is kept: fill the tanks, tap WHERE NEXT? and take off from there. This needs tanks the computer can read, as on the first plane.
+  - *Read tanks* sees only the engines' own tanks and the tanks named at setup. While they are kept full, it cannot know how much is left in the tank behind them.
+- **Ion, creative and solid fuel thrusters** cannot tell the computer their fuel. Let a program tell it, or watch it yourself.
+- **Circling with little fuel:** it leaves the circle in time for the nearest runway (`FUEL LOW: LANDING AT ...`). If a landing then fails, it flies a short way round for the next try. If the fuel ends before any runway is reached, it lands under power in the field ahead (`TOO LITTLE FUEL: LANDING IN THE FIELD AHEAD`), only over flat land. Afterwards the screen says `LANDED IN A FIELD`; your destination is kept: fill the tanks, tap WHERE NEXT? and take off from there. 
 - **The game's computer stands still for some seconds (server lag):** the plane flies on with the controls as they were. When it happens again within a minute, the autopilot steers more gently for 30 seconds.
 - **Switching the engine check off:** PERF > SYSTEMS > *Engines: CHECK ON* (two taps), or `/engcheck off` in PRO mode. Then the autopilot never says that an engine stopped or gets weaker, stops no takeoff for it and starts no emergency landing for it. Switched off in flight, it also forgets a false alarm and flies on. The setting stays until you change it, also after a restart. **But if an engine really stops, nothing helps you any more:** the plane tries to fly on as if all engines were running, and will probably crash. The checks for fuel, terrain and traffic stay on.
 - **Practice (above 60 m, PRO mode):** `/drill 1 15` switches engine 1 off for 15 seconds, `/drill off` ends it. If the plane cannot hold its height without that engine, the practice ends by itself (`PRACTICE ENDED`), but it has lost height by then.
+
+## Fuel reports from other programs
+
+Protopilot does not judge the fuel by itself. Another program can tell it, and whoever is told nothing assumes that there is enough. The same on planes, helicopters and all other craft.
+
+**A report is a table:**
+
+| Field | Type | Meaning |
+|---|---|---|
+| `amount` | number, 0 or more | what is left, in any unit |
+| `minutes` | number, 0 or more | how long it lasts; it is believed as it is, from the first second |
+| `capacity` | number | what fits in, same unit as `amount`; only for the percentage |
+| `burn` | number | what is used per second, same unit; smoothed over about a minute |
+
+`amount` or `minutes` must be there. With `amount` alone the use is measured in flight (that takes a minute) and remembered for the check before the next takeoff. Anything that is not a number is refused, and the message row says which field.
+
+**Three ways to send it:**
+
+| Way | How |
+|---|---|
+| File `/pp_fuel.lua` on the aircraft's computer | Gives back a function (or `{ fuel = function }`) that is called every 2 seconds and gives back a report, or `nil` for "not known". Or it is a whole program with its own loop that uses the event below. It is read once: restart the computer after a change. |
+| Event | `os.queueEvent("pp_fuel", { amount = 5000 })` from any program on the same computer |
+| Another computer by cable | `modem.transmit(7710, 7710, { pp_fuel = { minutes = 42 } })` through a wired modem. Add `to = 12` when only computer 12 is meant, for example when several aircraft hang on one cable at the airport. |
+
+- **It counts for 30 seconds.** Send one every 2 to 10 seconds. If they stop in flight, it says THE FUEL PROGRAM IS SILENT once and assumes enough.
+- **Radio does not count.** Reports through wireless or ender modems are ignored: anybody could send them.
+- **Your program cannot stop the flight.** An error is caught, tried again after 10 seconds, and after five in a row the file is left alone until the next start. One thing it must do: `sleep` in every loop. A loop without it holds up the whole computer.
+- **What it does with it:** the time left on the FLY page, `FUEL MAY NOT REACH`, `FUEL LOW`, leaving a circle in time, landing at a closer runway, the check before the takeoff, the airline's check, and FUEL on the LIVE page.
+- **`minutes` or `burn` at the gate:** an engine that idles uses little. Give the figure for cruise, or leave it out while parked.
+- **Read tanks** (MORE > EXTRAS > FUEL, `/fuel own on` in PRO mode, PLANE > FUEL + MONITORS on a helicopter): off by default. Protopilot then reads the engines and the tanks named at setup itself. It counts only while no program reports.
+- `/fuel` in PRO mode says what is known.
 
 ## If the computer is switched off in flight
 
@@ -991,7 +1025,7 @@ Every stop needs a runway whose **length** is known. A stop without one is red i
 - While it waits: GO NOW leaves at once, + 1 MIN waits longer, PAUSE HERE keeps it there. In the air, PAUSE AFTER THIS LANDING lets it finish the flight first. STOP NOW (two taps) ends the airline.
 - **DOOR SIGNAL** gives redstone while the plane stands and it is safe to board: STEADY all the time, or as a PULSE. STEADY goes off before the plane moves.
 - It goes on after the world was closed or the computer restarted. The parts of the world along the route must stay loaded: somebody on board is enough.
-- On the very first flight nobody knows yet how much fuel it needs. Fill up before you let it go on alone.
+- The airline checks the fuel only when it is told (*Fuel reports from other programs*): otherwise it assumes there is enough, so keep the tanks filled. On the very first flight nobody knows yet how much it needs. Fill up before you let it go on alone.
 
 Tried in the real game: two flights in a row without anybody touching anything, from TEST to HOME and back, both landings on the line.
 
@@ -1025,7 +1059,7 @@ With the mod **HUD Glasses CC**: put its HUD modem next to the computer, hold th
 A program for your PC. Its six steps: choose the aircraft, look at it, will it fly, tune, install, after flying.
 - **Windows:** double-click `Protopilot.exe`. Nothing else is needed. Windows may warn about an unknown program: *More info*, *Run anyway*.
 - **Linux:** unpack `Protopilot-linux.tar.gz`, double-click `Protopilot-linux`.
-- **Mac, or if you prefer to use your own Python:** unpack `Protopilot-3.5.13.zip` and double-click the start file.
+- **Mac, or if you prefer to use your own Python:** unpack `Protopilot-3.5.14.zip` and double-click the start file.
 - It opens in its own window. Closing the window ends the program.
 - It works for planes, helicopters, multicopters, VTOLs and airships.
 - The one-file versions bring all they need. The zip runs on Python 3.9 or newer; if Windows has none, its start file offers to install it: press Y. Its test flights borrow the Java of your Minecraft launcher and the Lua inside CC: Tweaked.
@@ -1090,7 +1124,7 @@ What it does with the map:
 - **No way.** Then it stays on the ground and says so: MOUNTAINS IN THE WAY. If you send it there while it flies, it hovers: NO WAY OVER OR ROUND THE HILLS: PICK ANOTHER PLACE.
 - **In flight** it checks the rest of the way every three seconds, also after you pick another place or the wind pushes it aside. It climbs in time (HIGHER GROUND AHEAD) and never flies faster towards a hill than it can stop before it.
 - **Landing** at a place whose ground height nobody gave: it comes down fast to 25 m above the ground, then slowly.
-- **Emergencies.** With an engine out or little fuel it does not climb over hills to reach a pad. It lands at a pad it can reach at its height, or where it is. If the fuel will not last to the place it is going to, it says THE FUEL DOES NOT LAST THAT FAR: LANDING NEARER and comes down while the engines still run (only for craft whose fuel it can read).
+- **Emergencies.** With an engine out or little fuel it does not climb over hills to reach a pad. It lands at a pad it can reach at its height, or where it is. If the fuel will not last to the place it is going to, it says THE FUEL DOES NOT LAST THAT FAR: LANDING NEARER and comes down while the engines still run (only when it is told the fuel, see [Fuel reports](#fuel-reports-from-other-programs)).
 
 The line on the FLY page:
 

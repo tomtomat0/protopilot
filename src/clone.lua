@@ -3,7 +3,7 @@
 -- and  clone  there. Without a disk it writes the file into the computer itself; on the other aircraft that file is dragged onto the computer's window. It compares both: engines and flaps must stand in the same places. What belongs to one aircraft only (its nose, its parts, its name on the radio, its logbook) stays there.
 local FILE = "protopilot_clone.txt"
 local HOVER = fs.exists("/craft.txt")
-local TUNE = { "/apset.txt", "/fms_perf.txt", "/fms_learn.txt", "/lperf.txt", "/thrust.txt", "/tail.txt", "/mcdu_cfg.txt", "/voice.txt", "/hud.txt" }      -- (not frame.txt and fms_cfg.txt: how it was assembled)
+local TUNE = { "/apset.txt", "/fms_perf.txt", "/fms_learn.txt", "/lperf.txt", "/thrust.txt", "/tail.txt", "/mcdu_cfg.txt", "/voice.txt", "/hud.txt", "/screens.txt" }      -- (not frame.txt and fms_cfg.txt: how it was assembled)
 local PLACES = { "/airports.txt", "/wpdb.txt", "/routes.txt", "/zones.txt" }
 local abs, max = math.abs, math.max
 

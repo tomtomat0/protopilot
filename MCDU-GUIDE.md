@@ -213,6 +213,19 @@ It takes off, flies there and lands. Then a card shows how soft the landing was:
 
 **?** at the top left explains the page you are on.
 
+### Blocks cover a part of the monitor
+
+The page can keep out of that part.
+
+![The same monitor with a column of blocks in front of it: first the page is partly hidden, then it has moved to the free part](docs/guide/covered.png)
+
+1. Open **MORE → EXTRAS → MONITORS**. If the buttons are hidden, do it on the computer itself: its window shows the same page.
+2. With several monitors, tap the blue name until yours is shown.
+3. Tap **+** at the covered edge: **Left**, **Right**, **Top** or **Bottom**. One tap is a quarter of a block, so four taps are one block.
+4. Stop when you can see the whole page.
+
+The touch page needs about 2.6 × 1.5 free blocks. With less, the monitor shows only the flight instruments, so a 3 × 2 monitor with a whole block column covered is too small for it. **ALL OF IT IS FREE** undoes everything. A helicopter has the same settings under **PLANE → FUEL + MONITORS**.
+
 ### Find a name in a long list
 
 ![Animation: tap SEARCH, tap C and A, only CANYON and CASTLE are left, tap CASTLE](docs/guide/search.gif)
@@ -398,7 +411,8 @@ Read the message row first. It says in plain words what is wrong.
 | **ENGINE 1 STOPPED: LAND SOON** | Tap **LAND NEAREST** twice. |
 | **LANDING STRAIGHT AHEAD** | Nothing. It lands as softly as it can. |
 | **PULL UP** · **TERRAIN AHEAD** | Keep your hands off the keys. |
-| **THE FUEL MAY NOT REACH …** | **LAND NEAREST**, or **DIVERT** to a closer place. |
+| **THE FUEL MAY NOT REACH …** | **LAND NEAREST**, or **DIVERT** to a closer place. Fuel messages only come when something [tells it the fuel](#fuel-let-a-program-tell-it). |
+| **THE FUEL PROGRAM IS SILENT …** | Your fuel program has stopped. Look at the tanks yourself. |
 | **THE TANKS FILL UP AGAIN** | Nothing. Your engines are supplied from another tank, and the fuel warning is taken back. |
 | **THE CONTROLS HAVE NO POWER** | The flaps do not move. Get the steam or power back. |
 | **GOING AROUND** | Nothing. It comes round and tries again. |
@@ -463,6 +477,52 @@ All of them are under **MORE → ADD-ONS**.
 
 On the ground you can also build a **tower** with a map and a departures board, or call an aircraft with a **pocket computer**. The files are in the folder `ground`.
 
+### Fuel: let a program tell it
+
+**Protopilot assumes that there is enough fuel.** It never warns, refuses or turns round for fuel, unless something tells it how much there is. You can write that something yourself, for any kind of tank.
+
+Then it warns in time, plans with the fuel, and lands before the tanks are empty. **MORE → EXTRAS → FUEL** shows what it was told.
+
+**The easy way:** put a file named `pp_fuel.lua` on the aircraft's computer. Park, open the computer and hold Ctrl+T until Protopilot stops, then type `edit pp_fuel.lua`. The file gives back a function, and Protopilot calls that every two seconds:
+
+```lua
+local tank = peripheral.wrap("bottom")   -- a tank that touches the computer
+local full = 8000                        -- how much fits in
+return function()
+  local t = tank.tanks()[1]
+  return { amount = t and t.amount or 0, capacity = full }
+end
+```
+
+Save it and type `reboot`. Do that after every change.
+
+**What you can report:**
+
+| Name | Meaning |
+|---|---|
+| `amount` | How much is left, in any unit |
+| `minutes` | How long it lasts. Use it instead of `amount` if you know it. |
+| `capacity` | How much fits in. Only for the percentage on the screen. |
+| `burn` | How much is used per second. Without it, Protopilot measures it in flight. |
+
+`amount` or `minutes` is enough. Give back `nil` when you do not know: then there is enough again.
+
+**From another computer:** join both computers with wired modems and networking cable, and send a report every few seconds.
+
+```lua
+local modem = peripheral.wrap("back")    -- a wired modem
+while true do
+  modem.transmit(7710, 7710, { pp_fuel = { minutes = 42 } })
+  sleep(5)
+end
+```
+
+- A report counts for 30 seconds. After that Protopilot says once that the program is silent, and assumes there is enough.
+- Reports by radio (wireless and ender modems) are ignored, so that nobody else can tell your plane that it is empty.
+- **No program, but tanks or engines the computer can read?** Switch **Read tanks** on, on the same page. Protopilot then measures the fuel itself.
+
+More for programmers: [reference](REFERENCE.md#fuel-reports-from-other-programs).
+
 ### Watch a flight again
 
 ![The desktop program plays a flight back in 3D, with instruments and advice](docs/guide/program-replay.jpg)
@@ -496,6 +556,8 @@ Most planes need none of these. In **PERF**, light blue means the computer decid
 | keep the plane exactly as it flies now | PLANE → LEARNING ON |
 | record flights | MORE → LOGBOOK |
 | remember ground heights after a restart | MORE → EXTRAS → SAVE OFF |
+| get fuel warnings | MORE → EXTRAS → FUEL (chapter 15) |
+| keep the page off a covered part of the monitor | MORE → EXTRAS → MONITORS (chapter 5) |
 | use the airliner-style MCDU | MORE → EXTRAS → PRO MODE |
 | do something it refuses (short runway, speed beyond the limit) | MORE → EXTRAS → Override. **It can crash.** |
 

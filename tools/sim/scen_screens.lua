@@ -7,7 +7,7 @@
 --   inst   small ones left and right, their text at fixed times (to compare with an older fms.lua)
 local E = os.getenv; local CASE = E("CASE") or "top"
 local MON = { top = { left = { 1, 1 }, right = { 1, 1 }, top = { 3, 2 } }, two = { top = { 3, 2 }, monitor_0 = { same = "top" }, right = { 6, 3 }, left = { 4, 3 } }, cable = { top = { 3, 2 }, monitor_0 = { same = "top" }, monitor_1 = { 6, 3 }, monitor_2 = { 6, 3 } },
-  grey = {}, greymon = { top = { 3, 2, basic = true } }, small = { top = { 3, 1 }, back = { 1, 2 }, front = { 1, 1 }, monitor_3 = { 1, 1 } }, none = {}, router = { top = { 3, 2 } }, inst = { left = { 1, 1 }, right = { 1, 1 } } }
+  cover = { top = { 5, 3 }, right = { 3, 2 }, left = { 1, 1 } }, grey = {}, greymon = { top = { 3, 2, basic = true } }, small = { top = { 3, 1 }, back = { 1, 2 }, front = { 1, 1 }, monitor_3 = { 1, 1 } }, none = {}, router = { top = { 3, 2 } }, inst = { left = { 1, 1 }, right = { 1, 1 } } }
 local S = { t0 = 1000, duration = tonumber(E("DUR") or 900), events = {}, screens = { mon = MON[CASE], basic = CASE == "grey", far = CASE == "router" and { ["5,1,0"] = { same = "top" }, ["6,1,0"] = { 3, 2 }, ["7,1,0"] = { 1, 1 }, ["8,1,0"] = { 2, 1 } } or nil } }
 local log, bad, U = {}, 0, nil
 local function chk(n, ok, x) if not ok then bad = bad + 1 end; log[#log + 1] = ("%-46s %s %s"):format(n, ok and "PASS" or "FAIL", tostring(x == nil and "" or x)) end
@@ -15,6 +15,7 @@ local function clean(l) return (l:gsub("[\128-\255]", "#"):gsub("%c", "~")) end
 local function shot(o, h) print("-- " .. h .. (" (%dx%d characters, scale %s)"):format(o.w, o.h, tostring(o.scale))); for y = 1, o.h do print((clean(o.T[y]))) end end
 local function find(o, s) local k = s:match("^#(.+)"); for y = k and 6 or 1, o.h do local x = o.T[y]:find(k or s, k and 30 or 1, true); if x and not k and o.w >= 51 and o.h >= 19 and x > math.floor((o.w - 51) / 2) + 26 and y > math.floor((o.h - 19) / 2) + 3 and y < math.floor((o.h - 19) / 2) + 10 then x = nil end; if x then return x + math.floor(#(k or s) / 2), y end end end      -- "#A" = the touch key A
 local function has(o, s) return find(o, s) ~= nil end
+local function dump(o, n) local d = E("DUMP"); if not d then return end; local f = io.open(d .. "/" .. n, "w"); for y = 1, o.h do local L = {}; for x = 1, o.w do L[x] = o.T[y]:byte(x) .. ":" .. o.F[y]:sub(x, x) .. ":" .. o.B[y]:sub(x, x) end; f:write(table.concat(L, " "), "\n") end; f:close() end      -- (for tools/book/cover.py)
 function S.init(SIM) SIM.y = 68.86; SIM.th = 0.5; SIM.psi = 0; SIM.onGround = true; SIM.x, SIM.z = 0, 0 end
 S.events[1] = { t = 0.5, fn = function(F) F.cmd("land flat")
   F.cmd("rwy ends HOME 0 600 0 -2400 63"); F.cmd("rwy ends FAR 3000 -26000 3000 -28000 63"); F.cmd("rwy ends EAST 16000 -6000 16000 -8000 63") end }
@@ -60,6 +61,19 @@ local function build()
     step("FAR", function() A.gone = true; U.far["6,1,0"] = nil end); until_("time for a look", function() return el > 30 end); step(function() chk("taken away: the others go on", has(top, "TAKE OFF") and has(B, "SPD")); A.gone = nil; A.wipe(); U.far["6,1,0"] = A end)
     until_("time for a look", function() return el > 55 end); step(function() chk("put back: instruments again", has(A, "SPD")) end); rate("standing", "top", 10, 200)
     step(function() S.duration = el + 1 end)
+  elseif CASE == "cover" then top = U.at.top      -- blocks in front of a part of the monitor: the page moves out of it, touches follow it
+    -- what cannot be seen: blocks at the edges, in characters (a character that is hidden by more than a fiftieth counts)
+    local function free(o, l, r, t, b) local a, c = o.scale * 0.09375, o.scale * 0.140625; local bad2 = 0
+      for y = 1, o.h do for x = 1, o.w do local x1, y1 = 0.15625 + (x - 1) * a, 0.15625 + (y - 1) * c
+        if (x1 < l - 0.03 or x1 + a > o.W - r + 0.03 or y1 < t - 0.03 or y1 + c > o.H - b + 0.03) and (o.T[y]:sub(x, x) ~= " " or o.B[y]:sub(x, x) ~= "f") then bad2 = bad2 + 1 end end end; return bad2 end
+    local function page(o) local k = 0; for y = 1, o.h do if o.T[y]:find(U.own.T[17]:sub(1, 51), 1, true) or o.T[y]:find(U.own.T[18]:sub(1, 51), 1, true) then k = k + 1 end end; return k >= 1 end
+    local function plus(n, k) for _ = 1, k do step(function() for y = 1, top.h do local x = top.T[y]:find(n, 1, true); local z = x and top.T[y]:find("+", x, true); if z then U.touch(top, z, y); return end end; chk("row " .. n, false); shot(top, n) end) end end
+    step(function() chk("free: as big as it can", page(top) and free(top, 0, 0, 0, 0) == 0, top.scale) end, "MORE", "EXTRAS", function() shot(top, "extras") end, "MONITORS", function() for _ = 1, 3 do if has(top, "TOP 5x3") then break end; tap(top, "\16") end end, function() end, function() shot(top, "monitors"); dump(top, "free"); if not has(top, "TOP 5x3") then tap(top, "\16") end end, function() end, function() if not has(top, "TOP 5x3") then tap(top, "\16") end end)
+    plus("Left", 4); step(function() chk("1 block at the left", free(top, 1, 0, 0, 0) == 0 and page(top), top.scale); shot(top, "left covered"); dump(top, "covered") end); plus("Bottom", 4); step(function() chk("and 1 at the bottom", free(top, 1, 0, 0, 1) == 0 and page(top), top.scale) end)
+    plus("Right", 2); plus("Top", 1); step(function() chk("all four edges", free(top, 1, 0.5, 0.25, 1) == 0 and page(top), top.scale); shot(top, "four edges"); local g = F.api.FR.mg.top; chk("kept", g and g.l == 1 and g.r == 0.5 and g.t == 0.25 and g.b == 1) end, "BACK", "BACK", function() chk("touches fit there", has(top, "EXTRAS")) end, "EXTRAS", "FUEL", function() shot(top, "fuel"); chk("fuel page", has(top, "nobody")) end, "OFF", function() chk("read tanks on", F.api.FR.set.tank == true) end, "ON", function() chk("and off", not F.api.FR.set.tank) end)
+    step(function() F.cmd("screen right left 1"); chk("a 3x2 one: instruments in the rest", true) end, function() end, function() local o = U.at.right; shot(o, "3x2, a block covered"); chk("3x2, a block covered", has(o, "XTK") and free(o, 1, 0, 0, 0) == 0, o.scale) end, function() F.cmd("screen left left 0.5"); chk("too small: said", tostring(F.M.msg):find("NOT ENOUGH"), F.M.msg) end)
+    step(function() F.cmd("screen top left 9"); chk("too much: said", tostring(F.M.msg):find("NOT ENOUGH"), F.M.msg); F.cmd("screen"); chk("names", tostring(F.M.msg):find("top"), F.M.msg); U.resize("top", 6, 3) end, function() end, function() end, function() end, function() chk("rebuilt larger: void", page(top) and top.T[2]:sub(1, 12):find("%S"), top.T[2]) end)
+    step(function() U.resize("top", 5, 3) end, function() end, function() end, function() chk("back: counts again", free(top, 1, 0.5, 0.25, 1) == 0); F.cmd("screen top all") end, function() end, function() chk("all free again", top.scale == 0.5 and page(top) and not F.api.FR.mg.top); S.duration = el + 1 end)
   elseif CASE == "greymon" then top = U.at.top
     step(function() shot(top, "grey 3x2"); chk("instruments, both halves", has(top, "SPD") and has(top, "XTK") and has(top, "ADVANCED")); U.touch(top, 10, 10); S.duration = el + 1 end)
   elseif CASE == "small" then

@@ -181,7 +181,7 @@ local function draw(lay)
 end
 
 -- --------------------------------------------------------------- displays ---
-local gl, mon, monN, gN, gW = nil, nil, nil, 0, nil      -- glasses, monitor and its name, people who wear them
+local gl, mon, monN, gN, gW, monG = nil, nil, nil, 0, nil, nil      -- glasses, monitor and its name, people who wear them
 m.st = { frames = 0, sent = 0, rows = 0 }
 local function send(t, old)      -- only the lines that changed; false = the display is gone
   local n = 0
@@ -192,7 +192,7 @@ local function send(t, old)      -- only the lines that changed; false = the dis
   local s = m.st; s.frames = s.frames + 1; if n > 0 then s.sent = s.sent + 1; s.rows = s.rows + n end
 end
 local function show(o, isGlass)
-  local w, h = o.t.getSize(); if type(w) ~= "number" then error("gone", 0) end
+  local w, h = (o.m or o.t).getSize(); if o.m and w == o.mw and h == o.mh then w, h = o.t.getSize() elseif o.m then error("resized", 0) end; if type(w) ~= "number" then error("gone", 0) end
   if w ~= o.w or h ~= o.h then o.w, o.h, o.old = w, h, {}
     if o.t.setTextShadow and isGlass then pcall(o.t.setTextShadow, set.edge) end
     o.t.setCursorBlink(false); o.t.setBackgroundColour(isGlass and 0 or colors.black); o.t.clear(); for c, v in pairs(PAL) do o.t.setPaletteColour(c, v) end end
@@ -201,10 +201,13 @@ end
 local function wipe(o, isGlass) if o then pcall(function() if isGlass then o.t.setBackgroundColour(0) else o.t.setBackgroundColour(colors.black); for c in pairs(PAL) do o.t.setPaletteColour(c, term.nativePaletteColour(c)) end end; o.t.clear() end) end end
 local function find()
   local ok, p = pcall(peripheral.find, "hud_glasses"); p = ok and p or nil; if not p then gl = nil elseif not gl then gl = { t = p } end
-  if set.mon ~= monN then wipe(mon); mon, monN = nil, set.mon; FR.monNew = true end
+  if set.mon ~= monN or monG ~= FR.monGen then wipe(mon); mon, monN, monG = nil, set.mon, FR.monGen; FR.monHud = nil; FR.monNew = true end
   if set.mon and not mon then
     local ok2, q = pcall(function() local t = peripheral.wrap(set.mon); if not t or not t.setTextScale then return end
-      t.setTextScale(0.5); local a, b = t.getSize(); local s = 0.5; while s < 5 and floor(a * 0.5 / (s + 0.5)) >= 50 and floor(b * 0.5 / (s + 0.5)) >= 20 do s = s + 0.5 end; t.setTextScale(s); return { t = t } end)
+      t.setTextScale(0.5); local a, b = t.getSize(); local s = 0.5; while s < 5 and floor(a * 0.5 / (s + 0.5)) >= 50 and floor(b * 0.5 / (s + 0.5)) >= 20 do s = s + 0.5 end; t.setTextScale(s)
+      local W0, H0 = round(a * 0.046875 + 0.3125), round(b * 0.0703125 + 0.3125); FR.monHud = { nm = set.mon, W = W0, H = H0 }; local e = FR.monEdge(set.mon, W0, H0); if not e then return { t = t } end
+      s = FR.monScale(W0, H0, 50, 20, e) or 0.5; t.setTextScale(s); t.setBackgroundColour(colors.black); t.clear(); local x, y, w, h = FR.monArea(W0, H0, s, e); local mw, mh = t.getSize()      -- (blocks cover a part of it)
+      return { t = window.create(t, x + 1, y + 1, w, h, true), m = t, mw = mw, mh = mh } end)
     mon = ok2 and q or nil
   end
 end

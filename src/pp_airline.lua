@@ -67,8 +67,9 @@ local function input(s) local ok, v = pcall(redstone.getInput, s.side); return o
 
 -- ===== may it leave? =====
 local function fuel()      -- seconds the fuel lasts, seconds it must last: the flight and a fifth, and five minutes (less than that is FUEL LOW in the air)
-  local tot, burn, id, U, n, lo = FR.fuelAll(), API.LEARN.burn or A.burn, PLAN.dest, F.FUEL, #(F.CFG.engines or {}), nil
-  if not (tot and burn and burn > 0 and AP[id]) or API.LEARN.fed then return end      -- (fed: the tanks are filled up in flight)
+  local tot, burn, id, U, n, lo = FR.fuelAll(), FR.fuelB() or A.bk == FR.fuelKey() and A.burn, PLAN.dest, F.FUEL, #(F.CFG.engines or {}), nil
+  local k = FR.fuelKey(); if not (tot and burn and burn > 0 and AP[id]) or API.LEARN.fed and (API.LEARN.bk or "own") == k and not (FR.ft and FR.ft.b) then return end      -- (fed: the tanks are filled up in flight)
+  if k ~= "own" then return tot / burn, 1.2 * FR.timeTo(FR.wayTo(id)) + 300 end
   for i = 1, n do local e = U.e[i]; if e then lo = min(lo or e, e) end end      -- each engine has a tank of its own: the emptiest one counts, not the sum (one ran dry with 15000 mB in the other)
   return min(tot, lo and n * lo + (U.tanks and #U.tanks > 0 and U.total or 0) or tot) / burn, 1.2 * FR.timeTo(FR.wayTo(id)) + 300
 end
@@ -181,7 +182,7 @@ local function arrived(t)
   end
   if R.no then why = R.no .. (why and ". " .. why or "") elseif why then elseif R.hand then why = "YOU LANDED IT YOURSELF" elseif not sink and not (boot and R.t1 < boot) then why = "THE LANDING WAS NOT MEASURED"      -- (it touched down while the computer was off: then the self-test and the weight have to say that all is well)
   elseif (sink or 0) >= 3 then why = "HARD LANDING: CHECK THE PLANE" elseif side > 12 then why = "LANDED FAR FROM THE MIDDLE" end
-  local f = FR.fuelAll(); if f and R.f and R.f > f and t > R.t1 then A.burn = (R.f - f) / (t - R.t1) end      -- (used when the flight computer has learned none: flights of a minute)
+  local f = FR.fuelAll(); if f and R.f and R.f > f and t > R.t1 then A.burn, A.bk = (R.f - f) / (t - R.t1), FR.fuelKey() end      -- (used when the flight computer has learned none: flights of a minute)
   R.n = (R.n or 0) + 1; if at == R.i0 and h == want then if R.pos then R.pos = nil else R.r = (R.r or 0) + 1 end end
   if at > 0 then R.to = nextOf(at) end; R.at = at
   if why then pause(why)
@@ -328,7 +329,7 @@ local function pageRun()
   tx(2, 9, ("Flights %d  Rounds %d%s"):format(R.n, R.r, A.rep > 0 and " of " .. A.rep or ""))
   local late = run and R.sch and t - R.sch or 0; local bad = late > 5 or R.dl and R.dl > 0
   tx(2, 10, late > 5 and "Late " .. mmss(late) or bad and "Left " .. mmss(R.dl) .. " late, all " .. mmss(R.dt) or "On time" .. (R.dt > 0 and ", before " .. mmss(R.dt) or ""), bad and OR or G)
-  local have, need = fuel(); if have and not fly then tx(2, 11, ("Fuel %d min, needs %d"):format(floor(have / 60), math.ceil(need / 60)), have < need and colors.red or G) elseif not FR.fuelAll() then tx(2, 11, "Fuel is not measured", OR) end
+  local have, need = fuel(); if have and not fly then tx(2, 11, ("Fuel %d min, needs %d"):format(floor(have / 60), math.ceil(need / 60)), have < need and colors.red or G) elseif not FR.fuelAll() then tx(2, 11, "No fuel report: enough", G) end
   local l, i = "Then", R.to; for _ = 2, len() do i = nextOf(i); l = l .. " " .. A.stops[i].a end; tx(2, 12, l:sub(1, 24), G)
   if run or fly then bt(2, 14, 25, run and "PAUSE HERE" or R.pz and "STAYS AFTER THIS LANDING" or "PAUSE AFTER THIS LANDING", R.pz, DO.pause) end
   if run then bt(2, 15, 12, "+ 1 MIN", BL, DO.more) end

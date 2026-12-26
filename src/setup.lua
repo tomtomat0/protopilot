@@ -84,14 +84,20 @@ local function title(s)
   put(2, 2, s, "4")
 end
 local function screens()
+  -- blocks in front of a monitor (page MONITORS of the flight program): this page keeps out of that part too. A = its settings
+  local A; pcall(function() local f = fs.open("/screens.txt", "r"); local s = f.readAll(); f.close(); A = textutils.unserialize(s) end)
   SC.dev = { { d = term, ox = 0, oy = 0, last = {} } }; term.setCursorBlink(false); term.setBackgroundColor(colors.black); term.clear(); SC.touch = false
   for _, s in ipairs({ "top", "front", "back", "bottom", "left", "right" }) do
     if peripheral.getType(s) == "monitor" then pcall(function()
       local m = peripheral.wrap(s); if not m.isColour() then return end
       local old = m.getTextScale()
-      for k = 10, 1, -1 do m.setTextScale(k / 2); local w, h = m.getSize()
+      m.setTextScale(0.5); local w0, h0 = m.getSize(); local g = type(A) == "table" and A[s]
+      if not (type(g) == "table" and g.W == floor(w0 * 0.046875 + 0.8125) and g.H == floor(h0 * 0.0703125 + 0.8125)) then g = {} end
+      for k = 10, 1, -1 do m.setTextScale(k / 2); local w, h = m.getSize(); local a, b = k * 0.046875, k * 0.0703125
+        local function cut(v, c) return (v or 0) > 0 and math.max(math.ceil((v - 0.15625) / c - 0.02), 0) or 0 end
+        local x0, y0 = cut(g.l, a), cut(g.t, b); w, h = w - x0 - cut(g.r, a), h - y0 - cut(g.b, b)
         if w >= W and h >= H then m.setBackgroundColor(colors.black); m.clear(); SC.touch = true
-          SC.dev[#SC.dev + 1] = { d = m, nm = s, ox = floor((w - W) / 2), oy = floor((h - H) / 2), last = {} }; return end end
+          SC.dev[#SC.dev + 1] = { d = m, nm = s, ox = x0 + floor((w - W) / 2), oy = y0 + floor((h - H) / 2), last = {} }; return end end
       m.setTextScale(old)
     end) end
   end

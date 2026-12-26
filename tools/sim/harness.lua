@@ -789,6 +789,7 @@ local function tickHook()
   for _, ev in ipairs(SCEN.events) do
     if not ev.done and el >= ev.t then ev.done = true; ev.fn(_G.FMS, SIM, P) end
   end
+  if _G.FMS and not SIM.ownFuel and (os.getenv("FUEL0") or os.getenv("OWNFUEL")) and not os.getenv("NOOWN") then SIM.ownFuel = true; _G.FMS.api.FR.set.tank = true end      -- (the own reading of the tanks is off unless it is switched on)
   if SIM.fuelTask then SIM.fuelTask() end; if SIM.aoTask then SIM.aoTask() end
   if SIM.ui and _G.FMS then SIM.ui.run() end
   if SCEN.every then SCEN.every(_G.FMS, SIM, P, el) end
@@ -819,7 +820,7 @@ parallel = {
       SIM.fuelTask = function() if SIM.t >= wake then local ok, t = coroutine.resume(co); wake = SIM.t + (ok and tonumber(t) or 1e9) end end end
     -- add-ons (PP=...): each loop() is a coroutine of its own, with sleep, timers and events. SIM.event("modem_message", ...) sends one to all of them
     local R = _G.FMS and _G.FMS.api.FR.ao
-    if R and #R.list > 0 then
+    if R and (#R.list > 0 or os.getenv("EARS")) then      -- EARS=1: the listeners for fuel reports run too
       local run, id, tms = {}, 1000, {}
       local function inAo() local c = coroutine.running(); for _, r in ipairs(run) do if r.co == c then return r end end end
       local sl, pe, pr, st = sleep, os.pullEvent, os.pullEventRaw, os.startTimer
@@ -829,6 +830,7 @@ parallel = {
       local function pull(f) return function(w) if inAo() then return table.unpack(coroutine.yield({ ev = w or true })) else return f(w) end end end
       os.pullEvent, os.pullEventRaw = pull(pe), pull(pr)
       for _, n in ipairs(R.list) do if R.mods[n].loop then run[#run + 1] = { n = n, co = coroutine.create(function() while true do _G.FMS.api.FR.aoCall(n, "loop"); coroutine.yield({ t = SIM.t + 1 }) end end), q = {}, w = { t = 0 } } end end
+      if os.getenv("EARS") then for i, f in ipairs(_G.FMS.api.FR.ears) do run[#run + 1] = { n = "ear" .. i, co = coroutine.create(f), q = {}, w = { t = 0 } } end end
       function SIM.event(...) for _, r in ipairs(run) do r.q[#r.q + 1] = { ... } end end
       function SIM.aoTask()
         for i, t in pairs(tms) do if SIM.t >= t then tms[i] = nil; SIM.event("timer", i) end end

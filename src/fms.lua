@@ -2042,6 +2042,7 @@ FR.WORDS = {
   { "^NO FUEL FOR A RUNWAY", 3, "TOO LITTLE FUEL: LANDING IN THE FIELD AHEAD", function() return PLAN.dest == "FIELD" end },
   { "^FUEL LOW: (%d+)", 3, "FUEL FOR ONLY %1 MINUTES: LAND SOON", function() return FR.fuel.low end },
   { "^FUEL MAY NOT REACH (.+)", 2, "THE FUEL MAY NOT REACH %1", function() return FR.fuel.said end }, { "^THE TANKS FILL UP AGAIN", 1 },
+  { "^NO FUEL REPORT ANY MORE", 2, "THE FUEL PROGRAM IS SILENT: ASSUMING ENOUGH FUEL" }, { "^FUEL REPORT NOT", 2 }, { "^FUEL PROGRAM", 2 },
   { "^NO ROOM TO CIRCLE", 2, "NO ROOM TO CIRCLE BETWEEN THESE PEAKS: STAYING ON THE WAY" }, { "^NO ROOM ON THE DISK", 2, "NO STORAGE LEFT FOR THE TERRAIN MAP" },
   { "^NO ROOM", 1, "TOO CLOSE TO INTERCEPT FINAL: FLYING A PATTERN", 15 },
   { "^TRAFFIC .+: %u+ %u* ?%d+$", 2 }, { "^TRAFFIC .+ CLOSE, ", 2 },
@@ -6920,7 +6921,7 @@ function FR.engTick()
         for _, q in ipairs(FR.lvH and FR.lvH[i] or {}) do if S.clk - q.t < 0.5 then lo, hi = min(lo, q.l), max(hi, q.l) end end
         if lo >= 1 then low = kn <= 0.1 * (E.best or 0) * lo / 15 end
         if kn / (hi / 15) > (E.best or 0) then E.best = kn / (hi / 15) end
-      elseif FUEL.e[i] and e.getFuelAmountMb then low = FUEL.e[i] <= 0 end
+      elseif FR.set.tank and FUEL.e[i] and e.getFuelAmountMb then low = FUEL.e[i] <= 0 end
       if low then E.bad = E.bad + 1; E.good = 0 elseif low == false then E.good = E.good + 1; E.bad = 0 end
       local is = FR.dead[i] == true
       if (not is and E.bad >= 2) or (is and E.good >= 4) then
@@ -7386,7 +7387,7 @@ function FR.legWhy()
   local rid, _, rem = rwyUnder(15, 15)      -- on a runway of known length, and along it
   if not rid then return "RUNWAY AHEAD IS NOT KNOWN" end
   if not FR.toPick(rem) then return "RUNWAY AHEAD TOO SHORT" end
-  local tot, burn = FR.fuelAll(), LEARN.burn
+  local tot, burn = FR.fuelAll(), FR.fuelB()
   if tot and burn and burn > 0 then
     local d, x, z = 0, S.x, S.z
     for _, w in ipairs(PLAN.wps) do d = d + sqrt((w.x - x) ^ 2 + (w.z - z) ^ 2); x, z = w.x, w.z end
@@ -7672,6 +7673,13 @@ local function cmd(line)
     msg((a[2] == "on" or a[2] == "off") and FR.setLrn(a[2] == "on") or "LEARNING IS " .. (FR.set.noLrn and "OFF" or "ON"))
   elseif c == "engcheck" then      -- engcheck on | off
     if a[2] ~= "on" and a[2] ~= "off" then msg("ENGINE CHECK: " .. (FR.set.noEng and "OFF" or "ON")) else msg(FR.setEng(a[2] == "on")) end
+  elseif c == "screen" then      -- screen NAME left | right | top | bottom BLOCKS: so much of the monitor is covered at that edge; screen NAME all: nothing is
+    local nm, e, r = (a[2] or ""):lower(), (a[3] or ""):lower(), nil; for _, q in ipairs(FR.monList()) do if q.nm == nm then r = q end end
+    if not r then local L = {}; for i, q in ipairs(FR.monList()) do L[i] = q.nm end; msg("MONITORS: " .. (#L > 0 and table.concat(L, ", ") or "NONE"))
+    elseif e == "all" then msg((FR.setMon(nm)))
+    elseif ({ left = 1, right = 1, top = 1, bottom = 1 })[e] and tonumber(a[4]) then msg((FR.setMon(nm, e:sub(1, 1), tonumber(a[4])))) else msg("TYPE: screen " .. nm .. " left 1") end
+  elseif c == "fuel" then      -- fuel | fuel own on | off
+    local w = (a[3] or ""):lower(); if a[2] == "own" and (w == "on" or w == "off") then msg(FR.setTank(w == "on")) else msg(FR.fuelSay()) end
   elseif c == "override" then      -- override on | off
     if a[2] ~= "on" and a[2] ~= "off" then msg("OVERRIDE IS " .. (FR.set.risk and "ON" or "OFF")) else msg(FR.setRisk(a[2] == "on")) end
   elseif c == "limits" then msg(FR.setExt(a[2] == "ext" or a[2] == "extended"))
@@ -7803,8 +7811,25 @@ _G.FMS = { S = S, M = M, T = T, NAV = NAV, CFG = CFG, PLAN = PLAN, AIRPORTS = AI
 -- Smaller and grey ones show the instruments. No monitor call waits for the game (looked up in CC:Tweaked 1.122: none is a main thread
 -- function, through a wired modem neither): they cost computing time only. So a page is drawn once, and only the lines that changed are sent.
 FR.mons, FR.monT = {}, -1e9
-function FR.monScale(W, H, w, h)      -- the biggest text at which w x h characters fit on W x H blocks (the sizes are those of CC:Tweaked)
-  for s = 5, 0.5, -0.5 do if round((W - 0.3125) / (s * 0.09375)) >= w and round((H - 0.3125) / (s * 0.140625)) >= h then return s end end
+function FR.monArea(W, H, s, g)      -- the characters of W x H blocks at text size s that nothing covers: first column and row (less one), how many. g = blocks covered at the edges { l, r, t, b }
+  local a, b = s * 0.09375, s * 0.140625; local w, h = round((W - 0.3125) / a), round((H - 0.3125) / b); if not g then return 0, 0, w, h end
+  local function cut(v, c) return v and v > 0 and max(math.ceil((v - 0.15625) / c - 0.02), 0) or 0 end      -- (the frame is 5/32 of a block)
+  local x, y = cut(g.l, a), cut(g.t, b); return x, y, max(w - x - cut(g.r, a), 0), max(h - y - cut(g.b, b), 0)
+end
+function FR.monScale(W, H, w, h, g)      -- the biggest text at which w x h characters fit on W x H blocks (the sizes are those of CC:Tweaked)
+  for s = 5, 0.5, -0.5 do local _, _, a, b = FR.monArea(W, H, s, g); if a >= w and b >= h then return s end end
+end
+-- Blocks in front of a monitor hide a part of it (owner, 2026-12-26). How much, is said for each edge, in blocks; the page then stands in what is left. It belongs to a monitor of this size: rebuilt larger, it is void
+-- (a file of its own: an update deletes /apset.txt, and the monitor is covered as before)
+function FR.monEdge(nm, W, H) if not FR.mg then local t = loadT("/screens.txt", {}); FR.mg = type(t) == "table" and t or {} end; local g = FR.mg[nm]; return type(g) == "table" and g.W == W and g.H == H and g or nil end
+function FR.monList() local L = {}; for i, q in ipairs(FR.mons) do L[i] = q end; if FR.monHud then L[#L + 1] = FR.monHud end; return L end      -- (the head-up display has one of its own)
+function FR.setMon(nm, e, v)      -- e = l r t b, v = blocks; e = nil: all of it is free. -> what to say, true when only the instruments fit now
+  local r; for _, q in ipairs(FR.monList()) do if q.nm == nm then r = q end end; if not r then return "NO MONITOR " .. tostring(nm):upper() end
+  local o = FR.monEdge(nm, r.W, r.H) or {}; local g = { l = o.l or 0, r = o.r or 0, t = o.t or 0, b = o.b or 0, W = r.W, H = r.H }; local was = FR.monScale(r.W, r.H, 51, 19, o)
+  if e then g[e] = clamp(round((v or 0) * 4) / 4, 0, 20) else g.l, g.r, g.t, g.b = 0, 0, 0, 0 end
+  local _, _, w, h = FR.monArea(r.W, r.H, 0.5, g); if w < 15 or h < 9 then return "NOT ENOUGH OF THE MONITOR LEFT" end
+  FR.mg[nm] = g.l + g.r + g.t + g.b > 0 and g or nil; if next(FR.mg) then saveT("/screens.txt", FR.mg) else FR.del("/screens.txt") end; FR.monNew = true; FR.monT = -1e9; FR.monGen = (FR.monGen or 0) + 1
+  local is = FR.monScale(r.W, r.H, 51, 19, g); return e and "THE PAGE KEEPS OUT OF THE COVERED PART" or "THE WHOLE MONITOR IS USED", was and not is and r.touch or false
 end
 function FR.monSame(a, b)      -- one monitor with two names (it touches the computer and has a modem): every touch would come twice, and count as TAP AGAIN
   for i = 7, 8 do a.setCursorPos(i, 3); local x, y = b.getCursorPos(); if x ~= i or y ~= 3 then return false end end
@@ -7814,19 +7839,20 @@ function FR.monAdd(L, nm, wired, far)      -- far = reached through the peripher
   if not far then local ty = peripheral.getType(nm); if ty ~= "monitor" then return end end      -- a router, a speaker or a lever may sit there just as well
   local m = far or peripheral.wrap(nm); if far then for _, q in ipairs(L) do if FR.monSame(q.m, m) then return end end end; local w, h = m.getSize(); local s0, col = m.getTextScale(), m.isColour()
   local W, H = round(w * s0 * 0.09375 + 0.3125), round(h * s0 * 0.140625 + 0.3125)      -- in blocks
-  local big = FR.monScale(W, H, 51, 19); local r = { nm = nm, m = m, x = 1, y = 1 }
+  local g = FR.monEdge(nm, W, H); local big = FR.monScale(W, H, 51, 19, g); local r = { nm = nm, m = m, x = 1, y = 1, W = W, H = H }
   if big and col and L.n < 2 and not far then
     if wired then for _, q in ipairs(L) do if FR.monSame(q.m, m) then return end end end
     L.n = L.n + 1; r.touch = true; r.s, r.w, r.h = big, 51, 19
   elseif wired then return
   elseif nm == "left" or nm == "right" then r.s = 0.5; r.what = nm
   else      -- both halves of the instruments, side by side or one above the other
-    local a, b = FR.monScale(W, H, 31, 9) or 0, FR.monScale(W, H, 15, 19) or 0
+    local a, b = FR.monScale(W, H, 31, 9, g) or 0, FR.monScale(W, H, 15, 19, g) or 0
     if a + b == 0 then r.s = 0.5; r.what = "left" elseif a >= b then r.s = a; r.what = "wide" else r.s = b; r.what = "tall" end
     r.hint = big and (not col and "ADVANCED monitor = touch screen" or far and "Touch: join it by wired modem") or nil
   end
   if r.s ~= s0 then m.setTextScale(r.s); w, h = m.getSize() end
-  if r.touch then r.x, r.y = floor((w - 51) / 2) + 1, floor((h - 19) / 2) + 1 else r.w, r.h = w, h end
+  local x0, y0 = 0, 0; if g then x0, y0, w, h = FR.monArea(W, H, r.s, g) end
+  if r.touch then r.x, r.y = x0 + floor((w - 51) / 2) + 1, y0 + floor((h - 19) / 2) + 1 else r.x, r.y, r.w, r.h = x0 + 1, y0 + 1, w, h end
   L[#L + 1] = r
 end
 function FR.monScan()      -- which monitors are there now; everything is drawn anew after it
@@ -8132,9 +8158,77 @@ function FR.frozenTick()
 end
 FR.cmd = cmd
 -- ===== how far the fuel goes =====
+-- Other programs may tell how much there is (owner, 2026-12-26: "something like an api"). Whoever is told nothing assumes that there is enough: no warning, no refusal, no way to another runway.
+-- A report is a table: amount (in any unit), capacity (the same unit: for the percentage), burn (the same unit per second), minutes (how long it lasts). One of amount and minutes is needed.
+-- It comes from  1. /pp_fuel.lua on this computer: it gives back a function that is asked every 2 s, or is a program with a loop of its own;  2. os.queueEvent("pp_fuel", report) from any program here;
+-- 3. another computer on a WIRED modem: modem.transmit(7710, 7710, { pp_fuel = report, to = this computer's number or nil }). Nothing by radio: anybody could say that the tanks are empty.
+-- It counts for 30 s. The own reading of tanks and engines counts only when it is switched on (EXTRAS > FUEL, or /fuel own on).
+FR.fuel, FR.FCH = {}, 7710
+function FR.fuelTell(r)      -- -> true, or false and what is wrong with it
+  if r == nil or r == false then FR.ft = nil; return true end
+  if type(r) ~= "table" then return false, "NOT A TABLE" end
+  local function num(k) local v = r[k]; if v == nil then return nil end; if type(v) ~= "number" or v ~= v or v < 0 or v == math.huge then return nil, k:upper() .. " IS NO NUMBER" end; return v end
+  local v, bad = {}, nil; for _, k in ipairs({ "amount", "capacity", "burn", "minutes" }) do local x, e = num(k); v[k] = x; bad = bad or e end
+  if bad and r.minutes == math.huge and v.amount then bad = nil end      -- (amount through a burn of 0: it lasts for ever)
+  if bad then return false, bad end
+  if not v.amount and not v.minutes then return false, "NO AMOUNT, NO MINUTES" end
+  local q = { t = now(), k = v.amount and "a" or "s", a = v.amount or v.minutes * 60, cap = v.amount and v.capacity and v.capacity > 0 and v.capacity or nil, sure = v.minutes ~= nil }
+  q.b = v.minutes and (v.minutes > 0 and max(q.a, 1e-9) / (v.minutes * 60) or nil) or v.burn and v.burn > 0 and v.burn or nil
+  if v.minutes == 0 then q.a = 0 end
+  FR.ft = q; return true
+end
+function FR.fuelTold() local q = FR.ft; if q and (now() - q.t > 30 or now() < q.t - 5) then FR.ft = nil; q = nil end; return q end
+function FR.fuelKey() local q = FR.fuelTold(); return q and q.k or FR.set.tank and "own" or nil end      -- where the figures come from: a = told, s = told in seconds only, own; nil = nobody says anything
+function FR.fuelB()      -- what it burns per second, for planning: what the last flight burnt by the same source, or what is told
+  local q, k = FR.fuelTold(), FR.fuelKey(); local l = k and (LEARN.bk or "own") == k and LEARN.burn or nil
+  return q and q.b and max(q.b, l or 0) or l
+end
+function FR.fuelSay()      -- one line: who tells the fuel, and how much it is
+  local q, k = FR.fuelTold(), FR.fuelKey(); if not k then return "NO FUEL REPORT: ASSUMING ENOUGH" end
+  local t = FR.fuelAll(); if not t then return "FUEL: THE TANKS CANNOT TELL" end
+  local b = FR.fuel.burn or FR.fuelB(); local s = q and q.cap and round(100 * min(q.a / q.cap, 1)) .. "%" or k ~= "s" and tostring(round(t)) or nil
+  return "FUEL: " .. (s or "") .. (b and (s and ", " or "") .. min(floor(t / b / 60), 9999) .. " MIN" or "")
+end
+function FR.setTank(on) FR.set.tank = on or nil; saveT("/apset.txt", FR.set); return on and "IT READS THE TANKS ITSELF" or "TANKS ARE NOT READ: IT ASSUMES THERE IS ENOUGH" end
+-- the listeners, each in a thread of its own: a broken program of somebody else must never stop the flying
+function FR.fuelGet(r, who) local ok, e = FR.fuelTell(r); if not ok and FR.fuelE ~= e then FR.fuelE = e; msg("FUEL REPORT NOT UNDERSTOOD: " .. e) elseif ok then FR.fuelE = nil; FR.fuelW = r and who or nil end end
+function FR.fuelPrg()      -- /pp_fuel.lua: read here and not at the start, for it may be a whole program that never gives back
+  local n = 0
+  while true do
+    if n < 5 and fs.exists("/pp_fuel.lua") then
+      local env = setmetatable({ print = function() end, write = function() end }, { __index = _G })      -- (what it prints would stand across the pages)
+      local ok, m = pcall(function() local f = assert(loadfile("/pp_fuel.lua", nil, env)); return f() end)
+      if ok and type(m) == "table" then m = m.fuel end
+      while ok and type(m) == "function" do
+        local o2, r = pcall(m); if not o2 then ok, m = false, r; break end
+        FR.fuelGet(r, "FILE"); n = 0; sleep(2)
+      end
+      if not ok then
+        if tostring(m):find("Terminated", 1, true) then error(m, 0) end
+        n = n + 1; print("pp_fuel.lua: " .. tostring(m)); if n == 1 or n == 5 then msg(n == 5 and "FUEL PROGRAM SWITCHED OFF: IT FAILED" or "FUEL PROGRAM FAILED: " .. tostring(m):gsub("^.-:(%d+): ", "LINE %1: "):sub(1, 60)) end
+      else n = 5 end      -- (it has ended by itself)
+    end
+    sleep(10)
+  end
+end
+function FR.fuelEv() while true do local _, r = os.pullEvent("pp_fuel"); FR.fuelGet(r, "EVENT") end end
+function FR.fuelNet()
+  while true do local _, side, ch, _, m = os.pullEvent("modem_message")
+    if ch == FR.FCH and type(m) == "table" and m.pp_fuel ~= nil and (m.to == nil or m.to == os.getComputerID()) then
+      local ok, w = pcall(peripheral.call, side, "isWireless"); if ok and w == false then FR.fuelGet(m.pp_fuel, "WIRE") end end end
+end
+function FR.fuelOpen()      -- the wired modems of this computer listen
+  while true do
+    for _, s in ipairs({ "top", "bottom", "left", "right", "front", "back" }) do
+      if peripheral.getType(s) == "modem" then pcall(function() if peripheral.call(s, "isWireless") == false and not peripheral.call(s, "isOpen", FR.FCH) then peripheral.call(s, "open", FR.FCH) end end) end end
+    sleep(20)
+  end
+end
+FR.ears = { FR.fuelPrg, FR.fuelEv, FR.fuelNet, FR.fuelOpen }
 -- all fuel on board against time gives what is burnt per second; the last flight's figure is kept for planning
-FR.fuel = {}
 function FR.fuelAll()
+  local q = FR.fuelTold(); if q then return q.a end
+  if not FR.set.tank then return nil end
   if not FUEL.fuelN or FR.prop and not (FUEL.tanks and #FUEL.tanks > 0) then return nil end
   if FUEL.tanks and #FUEL.tanks > 0 and (FUEL.scanned or 0) < #FUEL.tanks then return nil end
   local s, any = (FUEL.tanks and #FUEL.tanks > 0) and FUEL.total or 0, FUEL.tanks and #FUEL.tanks > 0; for i = 1, #ENG do s = s + (FUEL.e[i] or 0); any = any or FUEL.e[i] end
@@ -8144,7 +8238,7 @@ end
 -- hi = the level it came down from; fall = the deepest dip that was filled up again; fed = something flows in. -> true: nothing speaks for a shortage now
 function FR.fuelFed(U, tot)
   local w = U.w; if not w then w = { hi = tot, lo = tot, t = S.clk }; U.w = w end
-  local own = FUEL.tanks and #FUEL.tanks > 0      -- (the computer pumps itself there, and reads tank after tank: the sum jumps. Only the long view counts)
+  local own = FR.fuelKey() == "own" and FUEL.tanks and #FUEL.tanks > 0; local fed = (LEARN.bk or "own") == FR.fuelKey() and LEARN.fed      -- (the computer pumps itself there, and reads tank after tank: the sum jumps. Only the long view counts)
   if thrCmd < 0.1 then U.idle = S.clk end      -- (engines idle: a level that stays says nothing)
   if not own then
     local r = tot - w.lo
@@ -8154,8 +8248,8 @@ function FR.fuelFed(U, tot)
   end
   local o; for _, q in ipairs(U.s or {}) do if q[1] >= (U.idle or 0) then o = q; break end end
   if o and S.clk - o[1] >= (own and 150 or 60) and (o[2] - tot) / (S.clk - o[1]) <= 0.001 then U.fed = true; return true end      -- it pushes, and the level stays
-  if own or not (U.fed or LEARN.fed) then return false end
-  return tot - w.lo > max(0.002 * w.hi, 1) or w.hi - tot <= min(1.5 * max(U.fall or 0, LEARN.fed or 0, 0.1 * w.hi), 0.6 * w.hi)      -- it is coming back, or no deeper than it was filled up before (LEARN.fed: on earlier flights)
+  if own or not (U.fed or fed) then return false end
+  return tot - w.lo > max(0.002 * w.hi, 1) or w.hi - tot <= min(1.5 * max(U.fall or 0, fed or 0, 0.1 * w.hi), 0.6 * w.hi)      -- it is coming back, or no deeper than it was filled up before (LEARN.fed: on earlier flights)
 end
 -- the trip as it is flown: distance, time, fuel; after the landing it becomes the card on the screen and a line in the logbook
 function FR.tripTick()
@@ -8179,7 +8273,7 @@ function FR.tripEnd()
   local T = FR.trip; FR.trip = nil
   if not T or not T.sink or not T.dest or not T.t1 then return end
   local dt = T.t1 - T.t0; local f1 = FR.fuelAll()
-  FR.last = { from = T.from, dest = T.dest, sink = T.sink, side = T.side, d = T.d, t = dt, fuel = T.fuel and f1 and not (FR.fuel.fed or LEARN.fed) and max(0, T.fuel - f1) or nil }
+  FR.last = { from = T.from, dest = T.dest, sink = T.sink, side = T.side, d = T.d, t = dt, fuel = T.fuel and f1 and FR.fuelKey() == "own" and not (FR.fuel.fed or LEARN.fed) and max(0, T.fuel - f1) or nil }      -- (buckets: only the own reading knows them)
   if T.d > 8000 and dt > 30 and (FR.lrn() or not LEARN.vavg) then LEARN.vavg = round((LEARN.vavg and (0.6 * LEARN.vavg + 0.4 * T.d / dt) or T.d / dt) * 10) / 10; saveT("/fms_learn.txt", LEARN) end
   local L = loadT("/logbook.txt", {}); L[#L + 1] = FR.last; while #L > 30 do table.remove(L, 1) end; saveT("/logbook.txt", L)
 end
@@ -8265,38 +8359,46 @@ function FR.fadeTick()
     if M.auto and id and not (id == PLAN.dest and far and far < d + 1500) and (not far or FR.timeTo(far) > 0.5 * f.U.endur) then FR.cmd("divert " .. id); msg("POWER IS FADING: LANDING AT " .. id) else msg("POWER IS FADING: LAND SOON") end end
 end
 function FR.fuelTick()
-  local U = FR.fuel; local tot = FR.fuelAll()
+  local U = FR.fuel; local tot, Q, k = FR.fuelAll(), FR.fuelTold(), FR.fuelKey()
+  if U.k ~= k then      -- somebody else tells it now, or nobody: what was measured and warned of counts no more
+    if U.k and U.k ~= "own" and not k and (M.phase == "AIR" or M.phase == "APPROACH") then msg("NO FUEL REPORT ANY MORE: ASSUMING ENOUGH") end
+    local fl = U.flew; for n in pairs(U) do U[n] = nil end; U.k, U.flew = k, fl
+  end
   if not tot then return end
   U.tot = tot
   if M.phase == "PARKED" then
-    if U.flew and U.fed and not U.burn then LEARN.burn, LEARN.fed = nil, round(U.fall or 0); saveT("/fms_learn.txt", LEARN)      -- (what it burns is not known then, and no reason to warn before the next flight)
-    elseif U.burn and U.flew then LEARN.burn, LEARN.fed = round(U.burn * 100) / 100, nil; saveT("/fms_learn.txt", LEARN) end
-    U.s, U.flew, U.burn, U.said, U.low, U.endur = nil, nil, nil, nil, nil, nil; U.w, U.fed, U.fall, U.idle, U.ok, U.z, U.t0 = nil, nil, nil, nil, nil, nil, nil; FR.short = nil; AIRPORTS.FIELD = nil; return
+    if U.flew and U.fed and not U.burn then LEARN.burn, LEARN.fed, LEARN.bk = nil, round(U.fall or 0), k ~= "own" and k or nil; saveT("/fms_learn.txt", LEARN)      -- (what it burns is not known then, and no reason to warn before the next flight)
+    elseif U.burn and U.flew then LEARN.burn, LEARN.fed, LEARN.bk = tonumber(("%.4g"):format(U.burn)), nil, k ~= "own" and k or nil; saveT("/fms_learn.txt", LEARN) end
+    U.s, U.flew, U.burn, U.said, U.low, U.endur = nil, nil, nil, nil, nil, nil; U.w, U.fed, U.fall, U.idle, U.ok, U.z, U.t0 = nil, nil, nil, nil, nil, nil, nil; U.q, U.qt = nil, nil; FR.short = nil; AIRPORTS.FIELD = nil; return
   end
   if M.phase ~= "AIR" and M.phase ~= "APPROACH" then return end
   U.flew = true; U.s = U.s or {}; U.t0 = U.t0 or S.clk
-  if tot <= 0 then      -- everything reads empty: do the engines still push? Then the fuel goes straight through (a pump that brings just what they burn)
+  if tot <= 0 and not Q then      -- everything reads empty: do the engines still push? Then the fuel goes straight through (a pump that brings just what they burn)
     U.z = U.z or S.clk; if S.clk - U.z < 4 then return end
     for i, e in ipairs(ENG) do if (thrOut[i] or 0) >= 2 and e.getDisplayedThrustKN then local ok, v = pcall(e.getDisplayedThrustKN); if ok and type(v) == "number" and abs(v) > 0.1 * ((FR.eng[i] or {}).best or 0) and abs(v) > 0 then U.fed, U.burn, U.endur = true, nil, nil; return end end end
   else U.z = nil end
   local L = U.s; local n = L[#L]
   if not n or S.clk - n[1] >= 15 then L[#L + 1] = { S.clk, tot }; if #L > 13 then table.remove(L, 1) end end
   local o = L[1]
-  if S.clk - o[1] >= 60 then local b = (o[2] - tot) / (S.clk - o[1]); U.burn = b > 0.001 and b or nil
+  local lb = (LEARN.bk or "own") == k and LEARN.burn or nil
+  if S.clk - o[1] >= 60 then local b = (o[2] - tot) / (S.clk - o[1]); U.burn = b > (Q and 1e-6 * o[2] or 0.001) and b or nil
     -- ten times what earlier flights burnt (full thrust is five) is no consumption but a wrong reading: never land in a field for that
-    if LEARN.burn and b > 10 * LEARN.burn then U.burn = nil; U.s = { { S.clk, tot } } end end
-  if FR.fuelFed(U, tot) then      -- (a warning that was given goes when it holds for half a minute)
+    if lb and b > 10 * lb and not Q then U.burn = nil; U.s = { { S.clk, tot } } end end
+  if not (Q and Q.b) and FR.fuelFed(U, tot) then      -- (a warning that was given goes when it holds for half a minute)
     U.burn, U.endur = nil, nil; U.ok = U.ok or S.clk
     if S.clk - U.ok > 30 and (U.low or U.said) then U.low, U.said = nil, nil; msg("THE TANKS FILL UP AGAIN: FUEL IS FINE") end
     return
   end
   U.ok = nil
   if U.fed and S.clk - U.w.t >= 45 and U.w.hi > tot then U.burn = (U.w.hi - tot) / (S.clk - U.w.t) end      -- the supply has ended: counted from the last time it was full
-  U.endur = U.burn and tot / U.burn or (LEARN.burn and not U.fed and tot / LEARN.burn) or nil
+  if Q and Q.b then      -- told what it burns: minutes are taken as they are, a burn is smoothed (full thrust in the climb is no reason to worry)
+    U.q = (Q.sure or not U.q) and Q.b or U.q + (Q.b - U.q) * min((S.clk - (U.qt or S.clk)) / 60, 1); U.qt = S.clk; U.burn = U.q; U.fed = nil
+  end
+  U.endur = U.burn and tot / U.burn or (lb and not U.fed and tot / lb) or nil
   -- a first climb with small tanks on a pump looks like tanks that run dry in a minute. Nobody knows this aircraft yet: wait until half is gone, 3 minutes at most
-  if tot > 0.5 * U.w.hi and not LEARN.burn and not U.fed and S.clk - U.t0 < 180 then U.endur = nil end
+  if not (Q and Q.b) and tot > 0.5 * U.w.hi and not lb and not U.fed and S.clk - U.t0 < 180 then U.endur = nil end
   if tot <= 0 then U.endur = 0 end
-  if S.clk - U.t0 < 60 then return end      -- (not measured yet on this flight: what earlier flights burnt was warned of before the takeoff)
+  if S.clk - U.t0 < 60 and not (Q and Q.sure) then return end      -- (not measured yet on this flight: what earlier flights burnt was warned of before the takeoff)
   if not U.endur or not M.ap or M.phase ~= "AIR" or M.gaT then return end
   if FR.fieldTick(U) then return end
   -- never circle until the tanks are empty: leave while there is still time for a landing, and one more try
@@ -8348,7 +8450,7 @@ function FR.stKey()      -- the record belongs to this set of places: after a ne
 end
 function FR.stKeep(own) local st = FR.st; st.want, st.new, st.next, st.i, st.own = 1, {}, 0, nil, own end      -- note the plane as it is, as soon as it stands
 function FR.stFuel()      -- engines without fuel; second value: one reads empty, but only once so far (it may be filling up just now)
-  local L, wait, f0 = {}, false, FR.st.f0
+  local L, wait, f0 = {}, false, FR.st.f0; if FR.fuelKey() ~= "own" then return L, false end
   for i = 1, #ENG do
     if FUEL.fuelN and FUEL.e[i] == 0 then
       f0[i] = f0[i] or FUEL.fuelN
@@ -8637,12 +8739,11 @@ function FR.aoLoad()
   end
 end
 function FR.aoLoop()
-  local L = {}
+  local L = {}; for i, f in ipairs(FR.ears) do L[i] = f end
   for _, n in ipairs(FR.ao.list) do if FR.ao.mods[n].loop then L[#L + 1] = function()
     while (FR.ao.bad[n] or 0) < 5 do FR.aoCall(n, "loop"); sleep(1) end
     while true do sleep(60) end
   end end end
-  if #L == 0 then while true do sleep(60) end end
   parallel.waitForAll(table.unpack(L))
 end
 pcall(FR.aoLoad)
