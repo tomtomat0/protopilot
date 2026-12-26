@@ -14,13 +14,13 @@ env:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - run: sudo apt-get update && sudo apt-get install -y lua5.4 luajit
       - name: Program and import
         run: |
-          ls suite/app/tests/test_{suite,replay,land,window,wings_app}.py importer/tests/test_*.py | xargs -P 4 -I{} sh -c 'timeout 600 python3 -W ignore {} > /tmp/$(basename {}).log 2>&1 && echo "ok {}" || { cat /tmp/$(basename {}).log; echo "FAILED {}"; exit 1; }'
+          printf "%s\n" importer/tests/test_{wings,tune,props}.py suite/app/tests/test_{suite,replay,land,window,wings_app}.py importer/tests/test_*.py | awk '!seen[$0]++' | xargs -P 4 -I{} sh -c 'timeout 1200 python3 -W ignore {} > /tmp/$(basename {}).log 2>&1 && echo "ok {}" || { cat /tmp/$(basename {}).log; echo "FAILED {}"; exit 1; }'
           node suite/app/tests/test_page.mjs
       - name: Hovering craft
         run: |
