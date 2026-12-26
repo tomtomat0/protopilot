@@ -99,7 +99,7 @@ def control_room(body, see):
     def near(p, q):
         return sum(abs(a - b) for a, b in zip(p, q)) == 1
 
-    def wired(c):      # what a computer reaches through wired modems and cables
+    def wired(c, off=None):      # what a computer reaches through wired modems and cables; off: gets the modems on the way that are switched off
         got, todo, seen = set(), [], set()
 
         def step(q, first):
@@ -121,8 +121,12 @@ def control_room(body, see):
                 m = str(pr.get("modem", "none"))
                 if m.endswith("_peripheral"):
                     got.add(add(q, DIR[m.split("_")[0]]))
+                elif m != "none" and off is not None:
+                    off.append((q, [add(q, DIR[m.split("_")[0]])]))
             elif pr.get("peripheral") == "true":
                 got.update(add(q, d) for d in DIR.values())
+            elif off is not None:
+                off.append((q, [add(q, d) for d in DIR.values()]))
             for d in DIR.values():
                 step(add(q, d), False)
         return got
@@ -149,7 +153,8 @@ def control_room(body, see):
         else:
             out["pr"], out["rr"] = (pick[2] or [None])[0], (pick[3] or [None])[0]
         out["reached"] = pick[2]
-        out["net"] = wired(c)
+        out["off"] = []
+        out["net"] = wired(c, out["off"])
         f = pr.get("facing", "north")
         for q in by["lever"]:
             if near(c, q):

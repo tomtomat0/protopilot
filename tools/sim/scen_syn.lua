@@ -1,4 +1,4 @@
--- the owner's plane over the REAL ground of a world (heights of every 16x16 block from tools/heights.py, file work/ground16.txt): TEST/18 -> random runway site, SEED
+-- the test airliner over the REAL ground of a world (heights of every 16x16 block from tools/heights.py, file work/ground16.txt): TEST/18 -> random runway site, SEED
 -- KIND=mountains|hills|flat|none ; the site is levelled over its length + 100 m. Reports the smallest room over the ground.
 local seed = tonumber(os.getenv("SEED") or 1); math.randomseed(seed); for _ = 1, 5 do math.random() end
 dofile("tools/sim/lib_air.lua"); local SC = tonumber(os.getenv("SC") or 1)

@@ -411,6 +411,7 @@ for w in (os.getenv("RADAR") or ""):gmatch("%a+") do if w == "down" then RAD["40
 local NT = tonumber(os.getenv("TANKS") or 0); SIM.tank = {}
 local function tankNo(x, y, z) if NT > 0 and y == -1 and x >= 40 and x <= 60 and z >= -3 and z <= 4 then local n = (x - 40) * 8 + z + 4; if n <= NT then SIM.tank[n] = SIM.tank[n] or 23000; return n end end end
 local PR = { wrap = function(x, y, z)
+  if os.getenv("LEVAT") and os.getenv("LEVAT") == x .. "," .. y .. "," .. z then return peripheral.wrap("front") end
   if SPEC then return SPEC.wrap(x, y, z) end
   local tn = tankNo(x, y, z)
   if tn then if SIM.tankDead then return nil end
@@ -1063,7 +1064,9 @@ if os.getenv("PP") then
   do local lf = loadfile; loadfile = function(p, m, e) return lf(pp(p) or p, m, e) end end
 end
 while true do
-  local co = coroutine.create(function() dofile(FMS_FILE) end)
+  local run = function() dofile(FMS_FILE) end
+  if os.getenv("LEVFAR") then local f = io0.open(FMS_FILE); local t, n = f:read("a"):gsub('throttleLever = "front"', "throttleLever = { " .. os.getenv("LEVAT") .. " }"); f:close(); assert(n == 1); run = assert(load(t, "@fms.lua")) end      -- the lever away from the computer
+  local co = coroutine.create(run)
   local ok, what = coroutine.resume(co)
   if not ok then print("PROGRAM STOPPED: " .. tostring(what)); print(table.concat(SIM.events, "\n")); if SCEN.stopped then print(SCEN.stopped(SIM, what)) end; os.exit(3) end
   if what ~= "REBOOT" then break end

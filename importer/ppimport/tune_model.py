@@ -345,7 +345,7 @@ def s_ok(m, V, p):
 
 def rot_speed(m, aft=None, control=1.0):
     """The speed at which the elevator can lift the nose off its wheel: the weight left on the main wheels (behind the balance point) and
-    their drag hold it down (the ground model of tools/sim/harness.lua, measured with the owner's plane)."""
+    their drag hold it down (the ground model of tools/sim/harness.lua, measured with the test airliner)."""
     P = m["P"]
     if m["tail"]:
         return 0.0

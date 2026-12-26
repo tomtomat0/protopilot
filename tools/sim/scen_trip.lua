@@ -1,4 +1,4 @@
--- one random trip of the owner's plane: SEED -> runway direction, length, height, waypoints, cruise height, things that happen on the way
+-- one random trip of the test airliner: SEED -> runway direction, length, height, waypoints, cruise height, things that happen on the way
 local S = { t0 = 1000, duration = 2400, events = {} }
 local seed = tonumber(os.getenv("SEED") or 1); math.randomseed(seed); for _ = 1, 5 do math.random() end
 local R = math.random; local function U(a, b) return a + (b - a) * R() end

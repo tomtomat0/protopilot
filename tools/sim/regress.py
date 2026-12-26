@@ -128,6 +128,7 @@ AO = {"PPDIR": "tools/sim/pptest", "LEN": "1600", "MEMFS": "1"}      # the slot 
 J += [("aoslot", "scen_apt", dict(AO, PP="link,voice,hud"), ("AO note LIFTOFF", "AO loop runs", "voice.loop", "hud: ", "END phase=PARKED", "overrun=false"), "CTRL"),
       ("aoveto", "scen_apt", dict(AO, PP="link", AOVETO="1"), ("AO veto", "RUNWAY IN USE", "END phase=PARKED"), "LIFTOFF")]
 C = {"MEMFS": "1", "SETUP": "src/setup.lua"}      # a circuit fits the aircraft: a slow one does not fly 12 km out for it (before: 842, 1596 and 596 s for the first one)
+J += [("levfar", "scen_lever", {"MODE": "air", "LEVAT": "9,9,9", "LEVFAR": "1"}, "SPEED AUTO: athr=SPD", "FAIL")]
 J += [("fuelman", "scen_fuelman", {"MEMFS": "1", "EARS": "1"}, "FUELMAN PASS", "FAIL")]
 J += [("fapi_" + n, "scen_fuelapi", dict({"MEMFS": "1", "EARS": "1"}, **e), "PASS FUELAPI", "FAIL FUELAPI") for n, e in (      # fuel told by another program; told nothing: it assumes that there is enough
       [(h, {"HOW": h}) for h in ("none", "radio", "bad", "crash", "gone", "event", "wire", "file", "prog")] + [("minutes", {"HOW": "event", "SAY": "minutes"}), ("burn", {"HOW": "file", "SAY": "burn"})]

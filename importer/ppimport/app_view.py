@@ -223,7 +223,7 @@ def was_set(profile, conf):
     if P.get("monitors"):
         add("monitors", "%d reached by the router (instruments, no touch)" % len(P["monitors"]))
     if P.get("throttleLever"):
-        add("throttleLever", "on the computer's %s side" % P["throttleLever"])
+        add("throttleLever", "found" if isinstance(P["throttleLever"], (list, tuple)) else "on the computer's %s side" % P["throttleLever"])
     if any(k in P for k in ("elEff", "ailEff", "gains", "pDamp", "elMa")):
         add("gains", "calculated for this plane")
     return out

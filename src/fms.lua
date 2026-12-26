@@ -46,7 +46,7 @@ local CFG = {
   router = "peripheral_router_0", rsrouter = "redstone_router_0",
   -- peripheral-router offsets
   engines    = { { 37, -1, 6 }, { 37, -1, -10 } },
-  wheelBrakes = false,                -- the computer does not use the wheel brakes (owner's choice): drag stops the plane
+  wheelBrakes = false,                -- the computer does not use the wheel brakes: drag stops the plane
   noseWheel  = { 5, -4, -1 },
   mainWheels = { { 41, -3, -6 }, { 41, -3, -5 }, { 41, -3, 3 }, { 41, -3, 4 } },
   -- optical distance sensors looking down: under the nose, under the tail, under each wing tip (right = -z)
@@ -245,7 +245,7 @@ for i, o in ipairs(CFG.mainWheels) do MAINS[i] = Wfind(o, "wheel_mount", "main w
 -- plane's dimensions (see CFG.geom and updateState); the sensors on the plane are not read.
 local rawDist, distFns = {}, {}
 local TW = CFG.typewriter and W(CFG.typewriter)
-local LEVER = CFG.throttleLever and peripheral.wrap(CFG.throttleLever)
+local LEVER = CFG.throttleLever; if type(LEVER) == "table" then LEVER = W(LEVER); if not (LEVER and LEVER.getState) then LEVER = nil end elseif LEVER then LEVER = peripheral.wrap(LEVER) end      -- (a place: the lever stands anywhere, the router reaches it)
 
 -- ------------------------------------------------------------ IO batch ----
 local pending = {}
@@ -624,7 +624,7 @@ local function thrApply(sc)
   FR.mk = CFG.profile and S.mass / CFG.ref.mass or 1
   CFG.thrK = 43200 * FR.mk / CFG.thrustMax
   CFG.thrTOGA = min(1, CFG.togaX * CFG.thrK)
-  -- the owner allows full engine thrust whenever the computer wants it (fuel is no concern): speed hold may use
+  -- full engine thrust whenever the computer wants it (fuel is no concern): speed hold may use
   -- everything the engines have; thrTOGA (1 unit of tuned thrust) stays the climb-out / go-around setting
   CFG.thrMax = 1.0
   CFG.thrIMax = min(FR.prop and 1 or 0.9, 1.5 * CFG.thrK)            -- the slow part of speed hold stays near what level flight needs
@@ -979,7 +979,7 @@ function FR.airK(y)      -- the same for ground at any height y
   y = round((y or CFG.groundY) * 2) / 2; local k = C[y]
   if not k then
     if C.n > 400 then C = { pts = AIR.pts, base = AIR.base, n = 0 }; FR.kC = C end; C.n = C.n + 1
-    k = clamp(pressAt(CFG.groundY + CFG.gearOffset) / max(pressAt(y + CFG.gearOffset), 0.3), 0.55, 1.7)      -- lift = pressure x speed: straight proportion. (Below 1: a runway far under sea level, where the air is denser. With at least 1 it came to Y -60 with 88 m/s instead of 58, rose again in every flare and went around for ever: the owner, 2026-12-26)
+    k = clamp(pressAt(CFG.groundY + CFG.gearOffset) / max(pressAt(y + CFG.gearOffset), 0.3), 0.55, 1.7)      -- lift = pressure x speed: straight proportion. (Below 1: a runway far under sea level, where the air is denser. With at least 1 it came to Y -60 with 88 m/s instead of 58, rose again in every flare and went around for ever: in the game, 2026-12-26)
     C[y] = k
   end
   return k
@@ -1275,7 +1275,7 @@ local function toNeed(x, y)      -- y: height of the runway (default: where the 
   return round(d * ((n and n < 3) and (n == 1 and 1.6 or 1.4) or 1.15) * FR.farK(y or S.onGround and groundY or CFG.groundY, 0.8) + NOSE)
 end
 local function toNeedMin(y) local L = FR.toLevels(); return toNeed(L[#L], y) end
-function FR.toPick(rem)          -- takeoff always uses the most thrust there is (owner's choice); nil = runway too short even so
+function FR.toPick(rem)          -- takeoff always uses the most thrust there is; nil = runway too short even so
   local L = FR.toLevels(); local x = L[#L]
   -- (before its first takeoff nobody knows how far another aircraft needs: the guess says 650 to 1300 m, 15 aircraft took 48 to 860. It is not refused with a made-up
   -- number; on the roll it stops by itself while there is room to)
@@ -3033,7 +3033,7 @@ function FR.capTick(u)
   local rr = S.r - deg(11 * math.tan(rad(clamp(S.roll, -45, 45))) / max(S.V, 10))
   -- with slip the engines push the plane sideways: this much bank flies straight on
   FR.bkO = (FR.bkO or 0) + (clamp(deg(atan2(thrCmd * CFG.thrustMax / S.mass * sin(rad(S.beta)), 11)), -10, 10) - (FR.bkO or 0)) * min(1, dt / 1.5)
-  -- the slip also rolls the plane, and bA degrees of it need all the ailerons: about 15 on the owner's plane, on another one it
+  -- the slip also rolls the plane, and bA degrees of it need all the ailerons: about 15 on the test airliner, on another one it
   -- shows when the ailerons are at their stop and the bank still goes the other way
   if CFG.profile then
     local u = FR.rollU or 0; FR.bA = FR.bA or 15

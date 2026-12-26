@@ -315,6 +315,8 @@ def _analyze(model, configs, A):
     put("pDamp", round(air["pDamp"], 3), 0.6, learn)
     if room.get("lever"):
         put("throttleLever", room["lever"], 0.97)
+    elif ok and room["lists"]["lever"]:      # anywhere else: through the router
+        put("throttleLever", rel(min(room["lists"]["lever"], key=lambda p: math.dist(p, PR))), 0.95)
     put("frameK", K_OF[fwd], cf, None if src.get("kind") != "schematic" else "if the schematic is turned when it is placed, this number turns with it; the setup in the game finds it")
     if A.get("comCheck", 0) > 0.3:
         conf["mass"] = min(conf["mass"], 0.7)

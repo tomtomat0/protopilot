@@ -1,5 +1,5 @@
 -- An elevator that works the other way round from just after the liftoff on: noticed in the air and swapped, and after that it must fly round and land as
--- always. The moment of the swap was once kept in FR.flT, the seconds of the flare: "Landing dist 18000 m" on the PLANE page, and a flare minutes long (the owner, 2026-12-26)
+-- always. The moment of the swap was once kept in FR.flT, the seconds of the flare: "Landing dist 18000 m" on the PLANE page, and a flare minutes long (seen in the game)
 local E = os.getenv; local S = { t0 = 1000, duration = tonumber(E("DUR") or 1400), events = {} }; local R = { flips = 0 }
 local L = tonumber(E("RL") or 3000)
 function S.init(SIM, P) SIM.psi = 180; SIM.x, SIM.z = 0, 40; SIM.onGround = true end

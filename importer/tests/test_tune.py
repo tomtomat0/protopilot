@@ -47,7 +47,7 @@ COLS = [11, 11, 13, 8, 7, 7, 12, 12, 11, 11, 10, 11, 10, 10, 9, 9, 9, 9, 8, 8, 7
 
 
 def reference():
-    """The owner's plane from the analysis of 2026-12-22: how many wing blocks lie how far out, and the middle and size of its flaps. Inertia as the game says."""
+    """The test airliner from the analysis of 2026-12-22: how many wing blocks lie how far out, and the middle and size of its flaps. Inertia as the game says."""
     I = {"pitch": 895684.0, "yaw": 975745.0, "roll": 97381.0}
     wings = [(0.6, s * (4.0 + i), -0.83, 0, 0, 1) + ta.kind(WING) for i, n in enumerate(COLS) for s in (1, -1) for _ in range(n)]
     ail = [[(-5.0 - i % 3, s * (30.0 + i // 3), -0.83, 0, 0, 1) + ta.kind(SYM) for i in range(15)] for s in (1, -1)]
@@ -78,7 +78,7 @@ class Aero(unittest.TestCase):
         self.assertGreater(b["qDamp"], 0.09)
 
     def test_reference_controls(self):
-        """The owner's plane. Real flights (217 000 samples): full aileron gives a steady roll of 0.14 to 0.15 deg/s per m/s x pressure. The numbers built
+        """The test airliner. Real flights (217 000 samples): full aileron gives a steady roll of 0.14 to 0.15 deg/s per m/s x pressure. The numbers built
         into fms.lua (0.0289 / 0.383) are from before the plane was rebuilt and are no measure for this."""
         I, wings, ail, el = reference()
         self.assertEqual(len(wings), 530)

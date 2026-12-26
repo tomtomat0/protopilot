@@ -519,6 +519,8 @@ manual taxi still works. Landing distances and the "runway too short" warnings a
 
 ## Thrust lever
 
+**Where it may stand:** at the computer or anywhere on the aircraft. **Keep it away from the wheels.** The lever gives off redstone, also through the block it stands on, and a wheel brakes on redstone. On a real jet the nose wheel was right under that block: the more thrust, the harder it braked, and the jet got no faster than 44 m/s. Glass under the lever stops that. The desktop program warns when a lever brakes a wheel.
+
 The lever in the cockpit shows what the computer is doing with the thrust, and you can take over with it:
 
 - **Parked:** push it forward to taxi. Pull it back to zero and the plane parks itself once it has stopped.
@@ -699,7 +701,7 @@ If the nose stays down on the first takeoff, the computer tries the elevator the
 
 On the first long straight stretch above 60 m the plane makes small movements for 30 seconds to measure how it answers. To repeat that: PERF > SYSTEMS > TUNE. After that it checks in every turn how quickly it really rolls and corrects the value by itself, so a measurement that went wrong does not stay. (Up to 3.5.10 it could stay, and the plane then swung from side to side on the approach.)
 
-Engines on one side only do not work. Without a rudder it flies; without a typewriter it flies too, but nobody can take over by hand. Any number of engines, one or several steered wheels and any weight work. A big advanced monitor becomes a touch display. A throttle lever is only used if it touches the computer. Planes that park nose-high on a tail wheel are the least tested kind.
+Engines on one side only do not work. Without a rudder it flies; without a typewriter it flies too, but nobody can take over by hand. Any number of engines, one or several steered wheels and any weight work. A big advanced monitor becomes a touch display. A throttle lever may touch the computer or stand anywhere else on the aircraft: then the peripheral router reads it. Not beside a wheel, and not on a full block that touches a wheel: its redstone brakes the wheel (see [Thrust lever](#thrust-lever)). Planes that park nose-high on a tail wheel are the least tested kind.
 
 ## After rebuilding the plane: controls check
 
@@ -1059,7 +1061,7 @@ With the mod **HUD Glasses CC**: put its HUD modem next to the computer, hold th
 A program for your PC. Its six steps: choose the aircraft, look at it, will it fly, tune, install, after flying.
 - **Windows:** double-click `Protopilot.exe`. Nothing else is needed. Windows may warn about an unknown program: *More info*, *Run anyway*.
 - **Linux:** unpack `Protopilot-linux.tar.gz`, double-click `Protopilot-linux`.
-- **Mac, or if you prefer to use your own Python:** unpack `Protopilot-3.5.14.zip` and double-click the start file.
+- **Mac, or if you prefer to use your own Python:** unpack `Protopilot-3.5.15.zip` and double-click the start file.
 - It opens in its own window. Closing the window ends the program.
 - It works for planes, helicopters, multicopters, VTOLs and airships.
 - The one-file versions bring all they need. The zip runs on Python 3.9 or newer; if Windows has none, its start file offers to install it: press Y. Its test flights borrow the Java of your Minecraft launcher and the Lua inside CC: Tweaked.

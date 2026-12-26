@@ -1,6 +1,6 @@
 # Protopilot
 
-[![Release: v3.5.14](https://img.shields.io/badge/Release-v3.5.14-22d3ee?style=flat)](../../releases/latest)
+[![Release: v3.5.15](https://img.shields.io/badge/Release-v3.5.15-22d3ee?style=flat)](../../releases/latest)
 [![Minecraft: 1.21.1](https://img.shields.io/badge/Minecraft-1.21.1-34d399?style=flat)](#requirements)
 [![Loader: NeoForge](https://img.shields.io/badge/Loader-NeoForge-f97316?style=flat)](#requirements)
 [![Platform: Windows | Linux | Mac](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20Mac-3b82f6?style=flat)](#start)
@@ -50,7 +50,7 @@ How to fly: [the manual, with pictures](MCDU-GUIDE.md). Every message, setting a
 | `suite/app/`, `importer/` | The desktop program, and what reads and understands an aircraft |
 | `suite/parts/` | What the engines, propellers and wings of the mods do |
 | `docs/guide/`, `tools/book/` | The pictures of the manual, and what makes them |
-| `tools/sim/` | The simulator of planes, with some 350 test flights |
+| `tools/sim/` | The simulator of planes, with more than 470 test flights |
 
 ## Build and test
 Python 3.9 or newer and Lua 5.4 (LuaJIT for the hover tests). Nothing else.
@@ -64,4 +64,6 @@ The one-file versions are built on GitHub: *Actions > build > Run workflow*, or 
 
 ## Licence
 [MIT](LICENSE): use it, change it and pass it on, as long as the copyright notice stays with it. Parts made by others, and their licences: [THIRD-PARTY.md](THIRD-PARTY.md).
+
+A fan project: not made or approved by Mojang, Microsoft or the makers of the mods.
 

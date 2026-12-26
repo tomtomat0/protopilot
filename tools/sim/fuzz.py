@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Random hard trips: fuzz.py FMS FIRST LAST [own|40|60|mix] [-o FILE]   (env ONLY=, OFF=, NOEV=, J=jobs)
-own = the owner's plane; 40/60 = made-up aircraft (seed picks one that can fly); mix = two of three trips with the owner's plane.
+own = the test airliner; 40/60 = made-up aircraft (seed picks one that can fly); mix = two of three trips with the test airliner.
 Nothing is written but FILE (one line per trip). Prints the failures by kind and the numbers."""
 import os, subprocess, sys, re, collections
 from concurrent.futures import ThreadPoolExecutor

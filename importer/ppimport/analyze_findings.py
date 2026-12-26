@@ -1,5 +1,6 @@
 """What is missing or wrong on an aircraft, in plain words, each with the numbers it rests on and what to change."""
 import math
+import re
 
 from . import analyze_aero as aero
 from .analyze_geo import DIR, G, OPP, add, at, lift_kind, short
@@ -85,8 +86,9 @@ def findings(A, d):
         if have or not c:
             continue
         what = "reads the parts and sets the engines" if kind[0] == "p" else "moves the flaps"
+        off = [q for q, near in room.get("off") or [] if any(tuple(p) in near for p in all_)]
         if all_:
-            say("error", "The %s at %s is not connected to the computer at %s; the autopilot %s through it." % (kind, at(all_[0]), at(c), what), "Put it on a free side of the computer, or join both with a wired modem.")
+            say("error", "The %s at %s is not connected to the computer at %s; the autopilot %s through it." % (kind, at(all_[0]), at(c), what), "Right-click the wired modem at %s: it is switched off (its ring must be red)." % at(off[0]) if off else "Put it on a free side of the computer, or join both with a wired modem.")
         else:
             say("error", "There is no %s. The autopilot %s through it." % (kind, what), "Put a %s (CC: Relative Routing) on a free side of the computer at %s, facing the same way as the other router." % (kind, at(c)))
     if len(room.get("reached") or []) > 1:
@@ -101,7 +103,19 @@ def findings(A, d):
         say("error", "%.0f part(s) are more than 128 blocks from the router, which is as far as it reaches: %s." % (len(out), some(out)), "Put the computer and its routers closer to them, or raise maxRange and peripheralMaxRange in config/ccrelativerouting-common.toml.")
     if c and not room["lists"]["keys"]:
         say("info", "There is no linked typewriter: the autopilot can fly, but nobody can steer by hand through it.", "Put a Linked Typewriter (Create: Simulated) near the computer if you want to fly by hand.")
-    if c and room["lists"]["lever"] and not room.get("lever"):
+    # The lever gives off as much redstone as it is pushed, also through the block it stands on, and a wheel brakes on redstone: with full thrust a real jet
+    # got no faster than 44 m/s (nose wheel under the block under the lever, 2026-12-26). Glass, slabs and the like pass nothing on.
+    cells = d["body"].cells
+    for q in room["lists"]["lever"]:
+        pr = cells[tuple(q)][1] or {}
+        under = add(q, DIR["down" if pr.get("face", "floor") == "floor" else "up" if pr.get("face") == "ceiling" else OPP.get(pr.get("facing"), "down")])
+        solid = under in cells and not re.search(r"glass|slab|stairs|leaves|copycat|glowstone|sea_lantern|fence|wall$|pane|door|carpet|layer|panel|step", short(cells[under][0]))
+        for w in A["wheels"]:
+            w = tuple(w["pos"]); by = sum(abs(w[i] - q[i]) for i in range(3)) == 1
+            if by or solid and w != under and sum(abs(w[i] - under[i]) for i in range(3)) == 1:
+                say("error", "The throttle lever at %s brakes the wheel at %s: %s. The more thrust, the harder it brakes, and it does not get fast enough to fly." % (at(q), at(w), "they touch, and the lever gives off redstone" if by else "its redstone goes through the block at %s" % at(under)),
+                    "Put the lever somewhere else, or glass under it." if not by else "Put the lever somewhere else.")
+    if c and room["lists"]["lever"] and not room.get("lever") and not PR:
         say("info", "The throttle lever at %s does not touch the computer, so it is not used." % at(room["lists"]["lever"][0]), "Move it onto a side of the computer at %s." % at(c))
 
     # ---- engines ----

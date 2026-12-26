@@ -1,5 +1,5 @@
 -- A runway far below sea level (superflat world, Y -60): the air is denser there, up to 1.5 times. Takeoff, circuit, landing on 1200 m at the first try.
--- (the owner, 2026-12-26: it came in with the speed for sea level, rose again in every flare and went around for ever.) CURVE2=1: a server's thicker air; RLEN; EL
+-- (Seen in the game: it came in with the speed for sea level, rose again in every flare and went around for ever.) CURVE2=1: a server's thicker air; RLEN; EL
 local EL, L = tonumber(os.getenv("EL") or -60), tonumber(os.getenv("RLEN") or 1200)
 local S = { t0 = 1000, duration = 1100, events = {} }
 function S.init(SIM, P)

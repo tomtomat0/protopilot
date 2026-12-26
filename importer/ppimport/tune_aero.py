@@ -9,7 +9,7 @@ Create sails and Create: Propulsion wing blocks: L 0.475, Kp 0.75, Kd 0.0689; co
 of Create: Simulated: L 0, Kp 1.75, Kd 0.0689. Other blocks have no air resistance at all, but the whole body loses 9 % of its speed each
 second (DimensionPhysics.DEFAULT_UNIVERSAL_DRAG = 0.09), in thin air as well.
 
-Everything here is seen from the centre of mass: f = blocks ahead, r = to the right, u = up. Checked with the owner's plane (see the table in
+Everything here is seen from the centre of mass: f = blocks ahead, r = to the right, u = up. Checked with the test airliner (see the table in
 the tuner's report): elevator strength 0.123 worked out, 0.125 measured in 13 flights."""
 import math
 

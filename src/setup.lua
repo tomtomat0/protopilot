@@ -174,9 +174,9 @@ local function ready()
     line(4, c.fly, "This computer is on an aircraft.", sublevel and "This computer is not on an aircraft yet." or "The mod CC: Sable is missing.")      -- (it brings the sublevel functions)
     if not c.fly then put(7, 5, sublevel and "Build the plane, then assemble it." or "It tells height and position. Install it.", "8") end
     line(6, c.pr, "Peripheral router found.", "Put a PERIPHERAL ROUTER next to the computer.")
-    if not c.pr then put(7, 7, "Or by wired modem. Mod: CC: Relative Routing.", "8") end
+    if not c.pr then put(7, 7, "Mod: CC: Relative Routing. Modem: red = on.", "8") end
     line(8, c.rr, "Redstone router found.", "Put a REDSTONE ROUTER next to the computer.")
-    if not (c.pr and c.rr) then put(7, 9, c.rr and "Both routers must face the same way." or "Or by wired modem. Both face the same way.", "8") end
+    if not (c.pr and c.rr) then put(7, 9, c.rr and "Both routers must face the same way." or "By wired modem? Right-click it: red = on.", "8") end
     line(10, c.still, "The plane stands still.", c.fly and "Wait until the plane stands still." or "The plane stands still on flat ground.")
     if not SC.touch then put(2, 12, (term.isColour and term.isColour()) and "Tip: a golden monitor, 3 wide and 2 high, on" or "Tip: a golden computer takes mouse clicks. Here", "8")
       put(2, 13, (term.isColour and term.isColour()) and "the computer becomes a touch screen." or "use the keys in the [ ] brackets.", "8") end
@@ -954,6 +954,7 @@ local function profile(cable)
     elEff = elEff, ailEff = ailEff, elMa = 0.00642 * (elEff / 0.0738), elC = 2.157 * (elEff / 0.0738), pDamp = 0.383 * max(ailEff / 0.0289, 0.3),
   }
   for _, sd in ipairs({ "front", "back", "left", "right", "top", "bottom" }) do if peripheral.getType(sd) == "throttle_lever" then P.throttleLever = sd end end
+  local lv = ST.by.lever[1]; if lv and not P.throttleLever then P.throttleLever = { lv[1], lv[2], lv[3] } end      -- anywhere else: through the router
   P.frameK = ST.k; P.cableScreens = cable or nil
   return P
 end
@@ -976,7 +977,6 @@ local function notes(P)      -- what works less well on this aircraft is said no
   -- (138 made-up aircraft, one engine stopped on the way: 67 of 68 with two engines could not stay up, 8 of 41 with three, 2 of 29 with four)
   if #ST.engines == 2 then L[#L + 1] = "- Two engines: if one stops, it must probably"; L[#L + 1] = "  land. With three or four it mostly flies on." end
   if not ST.by.keys[1] then L[#L + 1] = "- No typewriter: nobody can fly it by hand." end
-  if ST.by.lever[1] and not P.throttleLever then L[#L + 1] = "- The lever does not touch the computer: not used." end
   local sp = 0; for _, s in ipairs(ST.fl) do if s.spare then sp = sp + 1 end end
   if sp > 0 then L[#L + 1] = ("- %d flaps near the middle stay shut."):format(sp) end
   return L

@@ -287,6 +287,36 @@ class Parts(unittest.TestCase):
             B[1, 8, 3] = ("ccrelativerouting:peripheral_router", {"facing": "north"})
         self.assertIn("engines", run(plane(change=wire))["profile"])
 
+    def test_modem_switched_off(self):
+        """A modem nobody has clicked joins nothing: said at the modem, not as if there were none"""
+        def wire(B, BE):
+            del B[1, 7, 3]
+            B[0, 8, 3] = ("computercraft:wired_modem_full", {"modem": "false", "peripheral": "false"})
+            B[1, 8, 3] = ("ccrelativerouting:peripheral_router", {"facing": "north"})
+        A = run(plane(change=wire))
+        f = [f for f in A["findings"] if "is not connected" in f["text"]]
+        self.assertEqual([x["level"] for x in f], ["error"])
+        self.assertIn("switched off", json.dumps(f))
+
+    def test_lever_away_from_the_computer(self):
+        """It is read through the peripheral router then"""
+        def away(B, BE):
+            del B[0, 7, 4]
+            B[1, 8, 3] = ("simulated:throttle_lever", {"facing": "south", "face": "floor"})
+        A = run(plane(change=away))
+        self.assertEqual([abs(v) for v in A["profile"]["throttleLever"]], [0, 1, 0])
+        self.assertFalse(levels(A, "throttle lever"))
+
+    def test_lever_over_a_wheel(self):
+        """Its redstone goes through a full block and brakes the wheel under it; glass lets nothing through"""
+        for block, want in (("computercraft:speaker", ["error"]), ("minecraft:white_stained_glass", []), ("copycats:copycat_byte", [])):
+            for face, way in (("floor", (0, 1, 0)), ("ceiling", (0, -1, 0))):
+                def over(B, BE):
+                    w = (3, 4, 15); k = way[1]
+                    B[w[0], w[1] + k, w[2]] = (block, {"facing": "south"})
+                    B[w[0], w[1] + 2 * k, w[2]] = ("simulated:throttle_lever", {"facing": "south", "face": face})
+                self.assertEqual(levels(run(plane(change=over)), "brakes the wheel"), want, (block, face))
+
     def test_monitor_beside_cable_or_router(self):
         """A screen touches the computer, hangs on a cable, or only the peripheral router reaches it"""
         def far(B, BE):
