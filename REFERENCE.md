@@ -407,7 +407,7 @@ this: a plane that is towed, or rolls back down a slope, keeps its direction.
 
 ## Speeds, angles and approaches (PERF tab)
 
-Light blue = the computer decides (AUTO), yellow = set by you. **Tap a yellow number to give it back to AUTO.** Everything can be changed on the ground and in flight, and is kept after a restart.
+Light blue = the computer decides (AUTO), yellow = set by you, red = beyond the normal limits (only with [Override](#override-more--extras)). **Tap a yellow number to give it back to AUTO.** Everything can be changed on the ground and in flight, and is kept after a restart.
 
 **TAKEOFF**
 
@@ -643,10 +643,18 @@ With it on, the first tap shows what can go wrong and ends with `AGAIN = GO`. Th
 | Climb and descent angle | 3 to 9, 2 to 5 degrees | 0.5 to 30 degrees |
 | Glideslope | up to 8 or 10 degrees | 1 to 20 degrees |
 | Aim point | up to 400 m | up to 2000 m |
+| Final leg | as long as the plane needs to line up, at most 25 km | down to 300 m before the descent begins, up to 60 km |
+| Final from (height) | 40 to 250 m | 15 to 600 m, but not lower than a hill needs and not above the ceiling |
+| Threshold (crossing height) | up to 15 m | up to 60 m |
+| Pattern (width) | 1.5 to 6 km | 300 m to 20 km |
 | Selected altitude | between the ground and the ceiling | lower, or above the ceiling as far as the wings carry it |
 | Takeoff with a control surface missing or without control power | refused | goes |
 
 What it does not switch off: the pull-up in front of the ground or a hill, and the stall protection that lowers the nose. So before a hill that is really in the way it may still pull up and go around.
+
+**Red values** are outside the normal limits: only Override allows them. Yellow ones you set yourself inside the limits, cyan ones are automatic. A tap on a red or yellow value makes it automatic again.
+
+**A short final leg:** when the plane arrives from the side, it has less room to turn onto the runway. In the simulator the airliner of the tests normally used 10.7 km. With 6 km it landed at the first try. With 4 or 2 km it missed the line, went around and landed at the second try. After a miss it makes the final longer by itself.
 
 Switching it off brings every value back inside the normal limits, also those of single airports.
 
@@ -918,6 +926,7 @@ If the plane is rebuilt with other dimensions, change `geom`, `distPark`, `halfS
   - *Read tanks* sees only the engines' own tanks and the tanks named at setup. While they are kept full, it cannot know how much is left in the tank behind them.
 - **Ion, creative and solid fuel thrusters** cannot tell the computer their fuel. Let a program tell it, or watch it yourself.
 - **Circling with little fuel:** it leaves the circle in time for the nearest runway (`FUEL LOW: LANDING AT ...`). If a landing then fails, it flies a short way round for the next try. If the fuel ends before any runway is reached, it lands under power in the field ahead (`TOO LITTLE FUEL: LANDING IN THE FIELD AHEAD`), only over flat land. Afterwards the screen says `LANDED IN A FIELD`; your destination is kept: fill the tanks, tap WHERE NEXT? and take off from there. 
+- **The server is slow (less than 20 ticks a second):** the autopilot counts the ticks of the game, so it flies the same way, only in slow motion. Simulated down to 5 ticks a second. Up to 3.5.16 the planes used the real clock: below about 15 ticks a second they could swing badly and crash. The times on the screens are game time, so an arrival takes longer than shown.
 - **The game's computer stands still for some seconds (server lag):** the plane flies on with the controls as they were. When it happens again within a minute, the autopilot steers more gently for 30 seconds.
 - **Switching the engine check off:** PERF > SYSTEMS > *Engines: CHECK ON* (two taps), or `/engcheck off` in PRO mode. Then the autopilot never says that an engine stopped or gets weaker, stops no takeoff for it and starts no emergency landing for it. Switched off in flight, it also forgets a false alarm and flies on. The setting stays until you change it, also after a restart. **But if an engine really stops, nothing helps you any more:** the plane tries to fly on as if all engines were running, and will probably crash. The checks for fuel, terrain and traffic stay on.
 - **Practice (above 60 m, PRO mode):** `/drill 1 15` switches engine 1 off for 15 seconds, `/drill off` ends it. If the plane cannot hold its height without that engine, the practice ends by itself (`PRACTICE ENDED`), but it has lost height by then.
@@ -1076,7 +1085,7 @@ With the mod **HUD Glasses CC**: put its HUD modem next to the computer, hold th
 A program for your PC. Its six steps: choose the aircraft, look at it, will it fly, tune, install, after flying.
 - **Windows:** double-click `Protopilot.exe`. Nothing else is needed. Windows may warn about an unknown program: *More info*, *Run anyway*.
 - **Linux:** unpack `Protopilot-linux.tar.gz`, double-click `Protopilot-linux`.
-- **Mac, or if you prefer to use your own Python:** unpack `Protopilot-3.5.16.zip` and double-click the start file.
+- **Mac, or if you prefer to use your own Python:** unpack `Protopilot-3.5.17.zip` and double-click the start file.
 - It opens in its own window. Closing the window ends the program.
 - It works for planes, helicopters, multicopters, VTOLs and airships.
 - The one-file versions bring all they need. The zip runs on Python 3.9 or newer; if Windows has none, its start file offers to install it: press Y. Its test flights borrow the Java of your Minecraft launcher and the Lua inside CC: Tweaked.

@@ -9,7 +9,10 @@ local abs, sqrt, sin, cos, atan2, asin, rad, deg, min, max, floor =
   math.abs, math.sqrt, math.sin, math.cos, math.atan2, math.asin, math.rad, math.deg, math.min, math.max, math.floor
 local function clamp(v, a, b) if v < a then return a elseif v > b then return b end return v end
 local function wrap180(a) return (a + 180) % 360 - 180 end
-local function now() return os.epoch("utc") / 1000 end
+-- The time of the game: os.clock counts its ticks, 0.05 s each. An aircraft moves just as far with every tick, however long the tick takes. By the real clock everything
+-- here ran twice as fast as the aircraft on a server with 10 ticks a second: turn rates came out half as big, and it swung itself out of the sky.
+-- (starts at the real time, so that what is saved with a date stays right. Across a restart only the real clock counts: FR.wall)
+local now; do local d = os.epoch("utc") / 1000 - os.clock(); now = function() return os.clock() + d end end
 local function round(v) return floor(v + 0.5) end
 
 -- The power can go while a file is written. The new text is written next to the old one, and the old one stays as .bak. A file that is
@@ -454,7 +457,7 @@ FR.lateK, FR.lateG = 0.5, 1      -- share of the angle still to go, and of a rat
 function FR.slow() return (CFG.profile or FR.late2) and FR.lateT and S.clk - FR.lateT < 30 and FR.lateD or nil end
 local function updateState()
   local t = now()
-  local dt = clamp(t - S.t, 0.02, 0.5); S.t = t; S.dt = dt; S.clk = (S.clk or 0) + dt      -- S.clk: flying time; stands still when the game does
+  local dt = clamp(t - S.t, 0.05, 0.5); S.t = t; S.dt = dt; S.clk = (S.clk or 0) + dt      -- S.clk: flying time; stands still when the game does
   local p, o = rawPose.position, rawPose.orientation
   local w, x, y, z = o.a, o.v.x, o.v.y, o.v.z
   -- after a pause of the computer: the time the aircraft really flew on, told by the distance (the clock may jump one round earlier than the
@@ -465,6 +468,7 @@ local function updateState()
     local d = sqrt((p.x - S.x) ^ 2 + (p.y - S.y) ^ 2 + (p.z - S.z) ^ 2) / S.V
     if d > 0.7 and d < 10 then FR.late2 = FR.lateT and S.clk - FR.lateT < 60 end
     if d > 0.4 and d > 2 * dt and d < 10 and (CFG.profile or FR.late2) then dtR = d end
+    if d > 0.025 and d < 0.4 and dt < 0.4 then dtR = floor(d * 20 + 0.5) / 20 end      -- (a tick may be counted one round before the position moves)
     if d > 0.7 and d < 10 then FR.lateD = max(d, FR.slow() or 0); FR.lateT = S.clk end
   end
   S.x, S.y, S.z = p.x, p.y, p.z
@@ -1701,6 +1705,10 @@ function FR.APP0(rw)
     end
     FR.cvSet(rw, a); a.Rn = nil; a.ifDist = max(a.ifDist, a.cvD + 6500 * (FR.sv or 1) ^ 2 * max(1, a.wide), a.fafDist + 3000)      -- (lined up before the bend begins: 4.5 km before it were too short for the real plane)
   else a.cv = nil end
+  -- OVERRIDE: the final as short as the pilot said (a.ifN: how long it would be). Missed it: half way back to that, then all the way
+  local own = FR.set.risk and rw.app and tonumber(rw.app.ifDist)
+  if own and own < a.ifDist - 1 and FR.short ~= rw then
+    a.ifN = a.ifDist; own = max(own, (a.vr and a.cvD or a.fafDist) + 300); a.ifDist = min(a.ifN, own + (a.ifN - own) * 0.5 * clamp((FR.missN or 0) - (FR.miss0 or 0), 0, 2)); if not a.vr then a.legBad = FR.hmLeg(rw, a) end end
   if FR.ifX and not S.onGround and rw == AIRPORTS[PLAN.dest] and FR.ifX.id == PLAN.dest then a.ifDist = a.ifDist + FR.ifX.d; if not a.vr then a.legBad = FR.hmLeg(rw, a) end end
   if a.vr then a.legBad = FR.hmLeg(rw, a) end
   if a.legBad and a.nfD and FR.nfA[1] then a.nfBad = true end
@@ -2646,7 +2654,7 @@ local function lnav(bankLim)
       local offS = (S.x - B.x) * (-dz) + (S.z - B.z) * dx
       local turn = abs(wrap180((B.cv and B.cv.vr or rw).crs - deg(atan2(offS, FR.dkL())) - S.trk))
       local need = 2500 * FR.dk + S.gs * S.gs / (11 * math.tan(rad(bankLim))) * rad(turn) + FR.dkL() * math.log(max(abs(offS), 60) / 40)
-      if alongF < 0.8 * need then
+      if alongF < 0.8 * need and not ((FR.missN or 0) <= (FR.miss0 or 0) and APP(rw).ifN) then      -- (OVERRIDE: he wants the short one)
         FR.ifN = (FR.ifN or 0) + 1
         -- the IF itself is too near to turn round for it (it counted as passed at once, twice, and the plane joined 500 m beside the final: real flight
         -- 2026-12-22): it moves out along the final by what is missing
@@ -3736,12 +3744,24 @@ FR.TOS = { Vr = { "VR", 0.85, 1.25 }, V2 = { "V2", 0.85, 1.23 } }
 FR.nrm.Vr, FR.nrm.V2 = CFG.Vr, CFG.V2
 -- ===== OVERRIDE (off by itself): what the program would refuse becomes a warning, and the same order a second time is carried out =====
 -- normal ends of a value, the outermost ones with OVERRIDE, and what may happen below and above the normal ones
+FR.RKA = { gs = true, dV = true, vT = true, aim = true, ifDist = true, fafAgl = true, tch = true, patW = true }      -- what OVERRIDE lets out of its limits at one runway
+function FR.ifMin(r)      -- the shortest final of this runway without OVERRIDE, and the shortest at all
+  if not r then return APPLIM.ifDist[1], APPLIM.ifDist[1] end
+  local w, k, x = r.app, FR.set.risk, FR.ifX; local q = {}; for i, v in pairs(w or {}) do q[i] = v end; q.ifDist = 1
+  r.app, FR.set.risk, FR.ifX = q, nil, nil; local ok, a = pcall(FR.APP0, r); r.app, FR.set.risk, FR.ifX = w, k, x
+  if not ok then return APPLIM.ifDist[1], APPLIM.ifDist[1] end
+  return max(APPLIM.ifDist[1], round(a.ifDist)), round((a.vr and a.cvD or a.fafDist) + 300)
+end
 function FR.lim(k, id)
   local n = FR.nrm
   if FR.TOS[k] then local q = FR.TOS[k]; return round(n[k] * q[2]), round(n[k] * q[3]), round(n[k] * 0.5), round(n[k] * 2), "TOO SLOW TO LIFT OFF, OR A STALL", "NEEDS MUCH MORE RUNWAY"
   elseif FR.ANG[k] then local q = FR.ANG[k]; return q[2], q[3], 0.5, 30, "VERY FLAT: HILLS MAY BE TOO HIGH", k == "climbFpa" and "SO STEEP IT MAY STALL" or "SO STEEP IT MAY GET TOO FAST"
   elseif k == "gs" then return APPLIM.gs[1], APPLIM.gs[2], 1, 20, "SO FLAT IT MAY HIT THE GROUND", "SO STEEP IT MAY HIT THE GROUND HARD"
   elseif k == "aim" then return APPLIM.aim[1], APPLIM.aim[2], 0, 2000, "", "MAY RUN OFF THE END"
+  elseif k == "ifDist" then local lo, LO = FR.ifMin(id and AIRPORTS[id]); return lo, max(lo, APPLIM.ifDist[2]), LO, 60000, "TOO SHORT TO LINE UP: MAY MISS IT", "A VERY LONG WAY ROUND"
+  elseif k == "fafAgl" then return APPLIM.fafAgl[1], APPLIM.fafAgl[2], 15, 600, "VERY LOW BEFORE THE RUNWAY", "THE AIR MAY BE TOO THIN THERE"
+  elseif k == "tch" then return APPLIM.tch[1], APPLIM.tch[2], 0, 60, "", "LANDS MUCH FURTHER DOWN THE RUNWAY"
+  elseif k == "patW" then return APPLIM.patW[1], APPLIM.patW[2], 300, 20000, "TOO NARROW TO TURN: MAY MISS IT", "A VERY LONG WAY ROUND"
   elseif k == "dVapp" or k == "dV" then local lo, hi = FR.vapLim(id and AIRPORTS[id] and APP(AIRPORTS[id]).gs); return lo, hi, -round(0.4 * n.Vapp), round(0.6 * n.Vapp), "SO SLOW IT MAY STALL ON FINAL", "IT MAY LAND ON THE NOSE WHEEL"
   elseif k == "maxBank" then return min(15, n.bank), FR.bankTop(), 3, 60, "WIDE TURNS: MAY MISS THE FINAL", "MAY LOSE HEIGHT IN TURNS"
   elseif k == "vmo" then return FR.spdLo(), 250, 5, 400, "SLOWER THAN IT FLIES: MAY STALL", "THE CONTROLS MAY GET TOO SHARP"
@@ -3768,6 +3788,8 @@ end
 function FR.setRisk(on)
   if FR.late() then return "TOO LATE: ON FINAL APPROACH" end
   local q = FR.set; q.risk = on or nil; FR.rkQ = nil
+  -- (a final saved shorter than it was flown until now: not suddenly that short, without a warning)
+  if on then for _, r in pairs(AIRPORTS) do local v = r.app and tonumber(r.app.ifDist); if v then r.app.ifDist = max(v, (FR.ifMin(r))) end end end
   if not on then      -- back inside the normal limits, all of it
     q.rk = nil; local function c(k, s, id) if s then local lo, hi = FR.lim(k, id); return clamp(s, lo, hi) end end
     if q.Vmo then q.Vmo = c("vmo", q.Vmo); CFG.Vmo = q.Vmo end
@@ -3775,7 +3797,7 @@ function FR.setRisk(on)
     for _, k in ipairs({ "vClb", "vCrz", "vDes", "Vr", "V2", "climbFpa", "descFpa", "gs", "dVapp" }) do q[k] = c(k, tonumber(q[k])) end
     for k in pairs(FR.ANG) do CFG[k] = q[k] or FR.nrm[k] end; FR.tosPut()
     if M.spdSelMode then M.spdSel = c("spd", M.spdSel) end
-    for id, r in pairs(AIRPORTS) do if r.app then for _, k in ipairs({ "gs", "dV", "vT", "aim" }) do r.app[k] = c(k, tonumber(r.app[k]), id) end end end; saveApts()
+    for id, r in pairs(AIRPORTS) do if r.app then for k in pairs(FR.RKA) do r.app[k] = c(k, tonumber(r.app[k]), id) end end end; saveApts()
   end
   FR.appC = nil; saveT("/apset.txt", q); FR.vapSync(); if M.phase == "AIR" and PLAN.dest then FR.destNew = true end
   return on and "OVERRIDE ON: WARNINGS CAN BE IGNORED" or "OVERRIDE OFF: NORMAL LIMITS AGAIN"
@@ -3841,15 +3863,15 @@ function FR.appSet(id, k, v)
   local r = AIRPORTS[id]; if not r then return id and "NO RUNWAY " .. id or "NO DESTINATION CHOSEN" end
   if PLAN.dest == id and k ~= "maAlt" and FR.late() then return "TOO LATE: ON FINAL APPROACH" end      -- (that height is only used at a go-around)
   local L = APPLIM[k]; r.app = r.app or {}
-  if v and FR.set.risk and (k == "gs" and not (v > L[2] and FR.set.ext) or k == "dV" or k == "vT" or k == "aim") then local e = FR.over(k, v, id); if e then return e end end
+  if v and FR.set.risk and FR.RKA[k] and not (k == "gs" and v > L[2] and FR.set.ext) then local e = FR.over(k, v, id); if e then return e end end
   FR.appC = nil; if k == "gs" then r.app.sd = nil end
   if k == "gs" and v and v > L[2] and FR.set.ext then r.app.sd = round(clamp(v, 12, 45)); v = nil      -- a very steep one
   elseif k == "gs" and v then v = FR.rkClamp(k, round(v * 10) / 10)
   elseif k == "dV" and v then local lo, hi = FR.vapLim(); v = FR.set.risk and FR.rkClamp(k, round(v)) or clamp(round(v), lo, hi)
   elseif k == "vT" and v then v = FR.rkClamp(k, round(v))
-  elseif k == "aim" and v then v = FR.rkClamp(k, v)
+  elseif v and (k == "aim" or FR.set.risk and FR.RKA[k]) then v = FR.rkClamp(k, v, id)
   elseif k == "maAlt" and v then v = round(clamp(v, r.elev + CFG.gearOffset + 50, CFG.ceiling - 10))
-  elseif L and v then v = clamp(v, L[1], L[2]) end
+  elseif L and v then v = clamp(v, L[1], L[2]); if k == "ifDist" then v = max(v, (FR.ifMin(r))) end end
   if k == "cv" or k == "cvA" then r.app = r.app or {}; if v ~= r.app[k] then r.clr = nil; r.tn = r.tops and #r.tops or 0 end; if FR.unkOk == id then FR.unkOk = nil end end      -- another way in: other hills
   r.app[k] = v; if k == "cv" or k == "cvA" then FR.hillFit(r) end; if r.app and next(r.app) == nil then r.app = nil end
   saveApts(); if PLAN.dest == id and M.phase == "AIR" and k ~= "vT" and k ~= "maAlt" then FR.destNew = true end
@@ -4368,7 +4390,7 @@ local function startTakeoff(force, dry)      -- dry: only look, change nothing: 
   if rid then rwyDep = { x = rrw.x, z = rrw.z, crs = rrw.crs, elev = rrw.elev, len = rrw.len, id = rid } end; M.toForce = force
   M.toPos = (S.V < 3) and { x = S.x, z = S.z } or nil
   resetI(); I.v.i = 0
-  FR.mainSteer(0, true); M.phase = "TAKEOFF"; M.lat = "RWY"; M.vert = "TO"; M.athr = "TOGA"; M.ap = true; FR.nearNo = nil; FR.hotD, FR.hotNo = nil, nil; FR.missN = FR.missN and 1      -- (what one trip missed makes the next final a little longer, not more and more)
+  FR.mainSteer(0, true); M.phase = "TAKEOFF"; M.lat = "RWY"; M.vert = "TO"; M.athr = "TOGA"; M.ap = true; FR.nearNo = nil; FR.hotD, FR.hotNo = nil, nil; FR.missN = FR.missN and 1; FR.miss0 = FR.missN; FR.appC = nil      -- (what one trip missed makes the next final a little longer, not more and more)
   FR.drv = nil; FR.st.went = {}; for _, p in ipairs(FR.st.bad) do FR.st.went[p.id] = true end
   M.sgOk = FR.st.rec and not FR.st.chg and not FR.noRot      -- it has landed by itself with the controls as they are
   M.toT = now(); M.full = nil; M.try1 = nil; M.try0 = nil; M.askN = nil; FR.nwR = nil; M.noNose = nil; M.rotate = false; M.verify = {}; M.lineUp = nil; M.rotT = nil; M.vT = nil; M.noseUp = nil; M.soft = nil; M.quick = nil; M.desCap = nil; M.fpaS = nil; M.spdSelMode = false; M.hold = nil
@@ -7912,7 +7934,7 @@ end
 
 _G.FMS = { S = S, M = M, T = T, NAV = NAV, CFG = CFG, PLAN = PLAN, AIRPORTS = AIRPORTS, WPDB = WPDB, ROUTES = ROUTES, cmd = cmd,
   surf = surfCmd, thr = function() return thrCmd end, FUEL = FUEL, ROUTE = function() return ROUTE, legIdx end,
-  api = { buildRoute = buildRoute, replan = FR.replan, apprActive = apprActive, savePlan = savePlan, saveApts = saveApts, saveWpdb = saveWpdb,
+  api = { now = now, buildRoute = buildRoute, replan = FR.replan, apprActive = apprActive, savePlan = savePlan, saveApts = saveApts, saveWpdb = saveWpdb,
     saveRoutes = FR.saveRoutes, APP = APP, APPDEF = APPDEF, APPLIM = APPLIM, rwyDir = rwyDir, rwyIdent = rwyIdent, msg = msg,
     toNeedMin = toNeedMin, toLevels = FR.toLevels, FR = FR, LEARN = LEARN, thrApply = thrApply, PROT = PROT, LV = LV, TAIL = TAIL, AIR = AIR, pressAt = pressAt, airLoad = airLoad, airCurve = airCurve, airList = FR.airList, airUse = airUse, airImport = airImport, airDelete = FR.airDelete, LPERF = LPERF, ldgNeed = ldgNeed, toNeed = toNeed, rwyUnder = rwyUnder, saveRwyEnds = saveRwyEnds, stopD = stopD,
     savePerf = function() local t = {}; for _, k in ipairs(PERFKEYS) do t[k] = CFG[k] end
@@ -8171,6 +8193,7 @@ function FR.hmFile(txt)
   msg(f and "TERRAIN MAP LOADED: " .. (FR.hm[1] and FR.hm[1].name or "?"):sub(1, 20) or "NO ROOM ON THE DISK FOR THE TERRAIN MAP")
 end
 function FR.stor() return LOST.full and "save" or FR.lw and FR.lw.low and "log" or nil end      -- storage full: "save" = settings cannot be saved, "log" = no room for flight logs
+function FR.wall() return os.epoch("utc") / 1000 end
 function FR.resumeTick()
   local t = now()
   -- (owner, 2026-12-25: a full storage is said on the log pages only, never on the main screens)
@@ -8184,7 +8207,7 @@ function FR.resumeTick()
     if r and r.on and LOST["/fplan.txt"] and AIRPORTS[r.dest] and r.dest ~= PLAN.dest then PLAN.dest, PLAN.wps, PLAN.legs = r.dest, {}, nil; savePlan() end      -- the plan was damaged: at least the destination is known
     -- another destination tapped in the very second it went off, or just after: that one it is (it flew straight on for ever)
     if r and r.on and r.dest and PLAN.dest and r.dest ~= PLAN.dest and AIRPORTS[PLAN.dest] then r = { on = true, t = r.t, dest = PLAN.dest } end
-    if not (r and r.on and r.dest == PLAN.dest and t - (r.t or 0) < 1800) or not PLAN.dest and #PLAN.wps < (r.pi or 1) then
+    if not (r and r.on and r.dest == PLAN.dest and FR.wall() - (r.t or 0) < 1800) or not PLAN.dest and #PLAN.wps < (r.pi or 1) then
       -- (it kept straight on for ever, and after 15 s the screen said nothing about it)
       if r and r.circ then FR.cmd("hold here " .. r.circ); msg("RESTARTED: HOLDING ON") else msg("RESTARTED: NO TRIP") end; return
     end
@@ -8202,7 +8225,7 @@ function FR.resumeTick()
     -- a takeoff roll, a controls check and the countdown between two landings are written down too (to, chk, lg: see FR.rollStart)
     local w = M.phase == "TAKEOFF" and "to" or M.phase == "CHECK" and "chk" or (M.phase == "ROLLOUT" or M.phase == "FLARE") and "ro" or M.phase == "PARKED" and FR.lg and FR.lg.left and "lg" or nil
     if w and w == FR.rsKey and t - (FR.rsT or 0) < 20 then return end
-    if w then FR.rsKey = w; FR.rsT = t; saveT("/resume.txt", { t = t, on = w == "to" and M.auto, kind = "dep", pi = 1, dest = PLAN.dest, gnd = w, gy = groundY })
+    if w then FR.rsKey = w; FR.rsT = t; saveT("/resume.txt", { t = FR.wall(), on = w == "to" and M.auto, kind = "dep", pi = 1, dest = PLAN.dest, gnd = w, gy = groundY })
     elseif FR.rsKey ~= "" then FR.rsKey = ""; FR.del("/resume.txt") end
     return
   end
@@ -8212,7 +8235,7 @@ function FR.resumeTick()
   local key = tostring(on) .. "/" .. tostring(cur and cur.kind) .. "/" .. tostring(cur and (cur.pi or cur.name)) .. "/" .. tostring(PLAN.dest) .. "/" .. tostring(h) .. tostring(FR.short ~= nil) .. tostring(FR.hmHeld ~= nil) .. (FR.arAt and FR.arAt.k + (FR.arAt.nd or 0) .. tostring(FR.arAt.done) or "")
   if key == FR.rsKey and t - (FR.rsT or 0) < 20 then return end
   FR.rsKey = key; FR.rsT = t
-  saveT("/resume.txt", { t = t, on = on, kind = cur and cur.kind or "wp", pi = cur and cur.pi, dest = PLAN.dest, circ = h, seek = FR.hmHeld and true or nil, short = FR.short and FR.short == AIRPORTS[PLAN.dest] or nil, fld = fld, ar = FR.arM })
+  saveT("/resume.txt", { t = FR.wall(), on = on, kind = cur and cur.kind or "wp", pi = cur and cur.pi, dest = PLAN.dest, circ = h, seek = FR.hmHeld and true or nil, short = FR.short and FR.short == AIRPORTS[PLAN.dest] or nil, fld = fld, ar = FR.arM })
 end
 function FR.del(p) if LOST.full then LOST.full[p] = nil; if next(LOST.full) == nil then LOST.full = nil end end; for _, x in ipairs({ "", ".tmp", ".bak" }) do pcall(function() if fs.exists(p .. x) then fs.delete(p .. x) end end) end end      -- (an older copy must not come back)
 -- The computer was switched on while the plane rolls fast: stop it like after a landing, straight along the runway. It used to count as
@@ -8228,7 +8251,7 @@ end
 -- climbed away for a whole new round; one that was already rolling at 80 m/s with a wheel in the air was pulled up and fell back.)
 function FR.bootLand(r)
   local hop = r and r.gnd == "ro"      -- it had touched the runway and is a metre up again: there is nothing left to choose
-  local rw = r and (hop or r.on and (r.kind == "rwy" or r.kind == "faf")) and now() - (r.t or 0) < 60 and r.dest == PLAN.dest and AIRPORTS[r.dest]
+  local rw = r and (hop or r.on and (r.kind == "rwy" or r.kind == "faf")) and FR.wall() - (r.t or 0) < 60 and r.dest == PLAN.dest and AIRPORTS[r.dest]
   if not rw then return end
   local dx, dz = rwyDir(rw); local al, off = (S.x - rw.x) * dx + (S.z - rw.z) * dz, (S.x - rw.x) * (-dz) + (S.z - rw.z) * dx
   local A, h = APP(rw), S.y - CFG.gearOffset - FR.rwElev(rw, S.x, S.z)
@@ -8252,7 +8275,7 @@ function FR.airStart()
   if FR.pw0 then setThrust(FR.pw0); I.v.i = FR.pw0; FR.pw0 = nil end      -- the engines run on as they were set: go on from there (it began at nothing, and climbed back to the speed for 5 s)
   -- it was landing in a field because the fuel ends: go on with that at once, there is none to climb back for
   local r = loadT("/resume.txt", nil)
-  if r and r.fld and now() - (r.t or 0) < 120 then
+  if r and r.fld and FR.wall() - (r.t or 0) < 120 then
     AIRPORTS.FIELD = r.fld; FR.fldDest = PLAN.dest; PLAN.dest = "FIELD"; buildRoute(S.x, S.z); ROUTE = { ROUTE[1], ROUTE[#ROUTE] }; legIdx = 2; FR.rsAt = nil
     M.phase = "APPROACH"; M.lat = "LOC"; M.vert = "GS"; M.auto = true; msg("NO FUEL FOR A RUNWAY: LANDING IN THE FIELD AHEAD")
   else FR.bootLand(r) end
@@ -8738,7 +8761,7 @@ local function controlLoop()
   FR.fit()
   -- boot: detect airborne restart and resume holding the current state
   parallel.waitForAll(readPose, readVel, FR.readWow, function() if ENG[1] and ENG[1].getPower and not M.booted then local ok, p = pcall(ENG[1].getPower); FR.pw0 = ok and tonumber(p) or nil end end); updateState(); updateState()
-  local rs = loadT("/resume.txt", nil); if rs and now() - (rs.t or 0) > 3600 then rs = nil end
+  local rs = loadT("/resume.txt", nil); if rs and FR.wall() - (rs.t or 0) > 3600 then rs = nil end
   -- rolling on a saved runway, or where the takeoff began: that is the ground, however high it lies (without a wheel signal a takeoff roll at
   -- Y 110 was taken for flying 47 m up)
   if FR.wow.raw ~= true and S.V > 3 and abs(S.vs) < 1.5 then
@@ -8752,7 +8775,7 @@ local function controlLoop()
   FR.wasAir = not M.booted and FR.wow.raw ~= true and rs ~= nil and not rs.gnd
   -- flying below the height taken for the ground: land lower than that (no wheel signal needed to know it)
   if S.ra < -3 and S.V > 45 * min(FR.sv, 1) and FR.wow.raw ~= true then groundY = S.y - CFG.gearOffset - 30; FR.wow.bad = nil; updateState() end
-  local bnc = rs and rs.gnd == "ro" and now() - (rs.t or 0) < 25 and S.ra < 2.5      -- a hop after the touchdown is not flying
+  local bnc = rs and rs.gnd == "ro" and FR.wall() - (rs.t or 0) < 25 and S.ra < 2.5      -- a hop after the touchdown is not flying
   FR.mainSteer(0, true)      -- (stopped in the middle of a taxi turn: they would still be turned)
   if M.booted then FR.lgNo = "THE COMPUTER HAD A PROBLEM"; if FR.lg and FR.lg.left then FR.legWait(FR.lgNo) end; msg("CTRL loop restarted")
   elseif S.ra > 4 or (not bnc and S.V > 45 * min(FR.sv, 1) and (FR.wow.raw == false or (FR.wow.raw == nil and S.ra > 1))) then      -- the last metres above a runway are flying too

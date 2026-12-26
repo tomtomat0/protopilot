@@ -547,8 +547,12 @@ aerodynamics = { getAirPressure = function(x, y, z) return (SIM.worldP or pressu
   getRaw = function() return rawOf(SIM.srvPts or SABLE_DEF, SIM.srvPts and 5 or 0) end, getDefault = function() return rawOf(SABLE_DEF, 0) end }
 -- HOLE = speed: when the takeoff roll reaches it the server stands still for 0.2 s and then makes up for it in four quick steps (real, 2026-12-23)
 SIM.clkOff = 0
-os.epoch = function() return (SIM.t + SIM.clkOff) * 1000 end
-os.clock = function() return SIM.t + SIM.clkOff end
+-- TPS=10: the server manages only so many ticks a second. The aircraft moves 0.05 s a tick as always, the real clock (os.epoch) runs on faster; os.clock counts ticks.
+-- TPS=8-20: it changes every few seconds. SIM.real = how far the real clock is ahead
+SIM.real = 0; do local a, b = (os.getenv("TPS") or ""):match("^([%d.]+)%-?([%d.]*)$"); a, b = tonumber(a), tonumber(b)
+  if a then SIM.tpsNow = function() if not b then return a end; local n = math.floor(SIM.t / 4); return a + (b - a) * ((n * 7919 % 101) / 100) end end end
+os.epoch = function() return (SIM.t + SIM.clkOff + SIM.real) * 1000 end
+os.clock = function() return SIM.t end      -- (ticks: the short stop of HOLE is one of the real clock)
 local armed = false      -- a wait for one's own timer (FR.idleRest) takes no time here, like sleep(); anything else that waits for events is a mistake
 local function simTimer() armed = true; return 1 end
 local function simEvent() if armed then armed = false; return "timer", 1 end; error("pullEvent not supported in sim") end
@@ -784,6 +788,7 @@ local function tickHook()
   do local h, r = SIM.showH, {}; for i = 1, 8 do r[i] = SIM.engLv(i) end; h[#h + 1] = r; if #h > 60 then table.remove(h, 1) end end
   if SIM.clkOff > 0.001 then SIM.clkOff = math.max(SIM.clkOff - 0.0375, 0)
   elseif os.getenv("HOLE") and _G.FMS and _G.FMS.M.phase == "TAKEOFF" and not SIM.holed and sqrt(SIM.vx ^ 2 + SIM.vz ^ 2) > tonumber(os.getenv("HOLE")) then SIM.holed = true; SIM.clkOff = 0.15 end
+  if SIM.tpsNow then SIM.real = SIM.real + DT * (20 / SIM.tpsNow() - 1) end
   SIM.t = SIM.t + DT; if SIM.inSetup then local v = SIM.vx * sin(rad(SIM.psi)) - SIM.vz * cos(rad(SIM.psi)); if math.abs(v) > 0.5 then SIM.rollB = v < 0 end; return end
   tick = tick + 1
   local el = SIM.t - SCEN.t0

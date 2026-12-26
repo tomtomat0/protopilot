@@ -14,7 +14,7 @@ local fmt = string.format
 
 -- Airbus colour code
 local C = { title = colors.white, lbl = colors.lightGray, sel = colors.lightBlue, comp = colors.lime, cstr = colors.magenta,
-  amber = colors.orange, tmpy = colors.yellow, act = colors.white, dim = colors.gray }
+  amber = colors.orange, bad = colors.red, tmpy = colors.yellow, act = colors.white, dim = colors.gray }
 
 local W = 24
 local page, sub = "FPLN", 1
@@ -615,6 +615,11 @@ function MC.perf(k)      -- the value in use, as text
   if k == "Vapp" then return tostring(round(FR.nrm.Vapp + (FR.set.dVapp or 0) - (FR.lfSub or 0))) end
   return tostring(CFG[k])
 end
+function MC.perfCol(k)      -- red: only OVERRIDE allows it
+  local FR, w = A.FR, MC.PF[k]; if k == "crzAlt" then return C.sel end
+  local v; if k == "Vapp" then w, v = "dVapp", FR.set.dVapp elseif w then v = FR.set[w] elseif k == "maxBank" then v = CFG.maxBank else v = FR.set[k] end
+  return MC.bad(w or k, v) and C.bad or C.sel
+end
 function MC.perfLim(k)      -- what this aircraft can fly, not what the first one could
   local FR = A.FR; if MC.PF[k] then return FR.spdLo(), round(CFG.Vmo or 130) end
   local q = FR.TOS[k]; if q then return round(FR.nrm[k] * q[2]), round(FR.nrm[k] * q[3]) end
@@ -640,8 +645,8 @@ function P.PERF()
   local rows = {}
   for i = 1, 5 do
     local l, r = PERF1[i], PERF1R[i]
-    rows[i] = { ll = l[1], dl = { { MC.perf(l[2]), C.sel } }, onL = function(s) return MC.perfSet(l[2], s) end,
-      lr = r[1], dr = { { MC.perf(r[2]), C.sel } }, onR = function(s) return MC.perfSet(r[2], s) end }
+    rows[i] = { ll = l[1], dl = { { MC.perf(l[2]), MC.perfCol(l[2]) } }, onL = function(s) return MC.perfSet(l[2], s) end,
+      lr = r[1], dr = { { MC.perf(r[2]), MC.perfCol(r[2]) } }, onR = function(s) return MC.perfSet(r[2], s) end }
   end
   local m, thin = A.FR.msa(); local top = (A.FR.terr or {}).top      -- the terrain line: no ground on this server is higher; CLR = flat
   rows[6] = { ll = "TERRAIN LINE", dl = { { top and tostring(top) or ((A.FR.terr or {}).kind == "flat" and "FLAT" or "[   ]"), top and C.sel or C.amber }, { m and " MSA" .. m or "", thin and C.amber or C.comp } },
@@ -662,13 +667,14 @@ function P.PERFAPPR()
     if locked then return "APPR ACTIVE: LOCKED" end
     if s == "CLR" then rw.app[k] = nil; A.saveApts(); if id == PLAN.dest then A.replan() end; return true end
     local lim = A.APPLIM[k] or { lo, hi }; local n = tonumber(s)
-    if n and (k == "gs" or k == "aim") and (n < lim[1] or n > lim[2]) then local e = MC.over(k, n, "ENTRY OUT OF RANGE", id); if e then return e end; lim = { n, n } end
+    if n and A.FR.RKA[k] and A.FR.set.risk then lim = { A.FR.lim(k, id) } end
+    if n and A.FR.RKA[k] and (n < lim[1] or n > lim[2]) then local e = MC.over(k, n, "ENTRY OUT OF RANGE", id); if e then return e end; lim = { n, n } end
     return numEntry(s, lim[1], lim[2], function(v)
       rw.app[k] = v
       A.saveApts(); if id == PLAN.dest then A.replan() end
     end)
   end
-  local function v(k, f) return { { fmt(f or "%s", Ap[k]) .. (rw.app[k] and "" or ""), rw.app[k] and C.sel or C.comp } } end
+  local function v(k, f) return { { fmt(f or "%s", Ap[k]) .. (rw.app[k] and "" or ""), rw.app[k] and (MC.bad(k, rw.app[k], id) and C.bad or C.sel) or C.comp } } end
   local viaTxt = ({ STR = "STRAIGHT IN", L = "LEFT PATTERN", R = "RIGHT PATTERN" })[Ap.via] or Ap.via
   return { title = "PERF APPR " .. id, tcol = locked and C.amber or C.title, pages = "2/2", rows = {
     { ll = "GS ANGLE", dl = v("gs", "%.1f"), onL = function(s) return setp("gs", s) end,
@@ -692,7 +698,7 @@ function P.PERFAPPR()
     { ll = "TCH", dl = v("tch", "%d"), onL = function(s) return setp("tch", s) end,
       lr = "MA ALT", dr = { { rw.app.maAlt and tostring(rw.app.maAlt) or "AUTO", rw.app.maAlt and C.sel or C.comp } },
       onR = function(s) return setp("maAlt", s) end },
-    { ll = "AIM POINT", dl = { { fmt("%d", A.FR.tdOf(Ap)), rw.app.aim and C.sel or C.comp } }, onL = function(s) return setp("aim", s) end,
+    { ll = "AIM POINT", dl = { { fmt("%d", A.FR.tdOf(Ap)), rw.app.aim and (MC.bad("aim", rw.app.aim, id) and C.bad or C.sel) or C.comp } }, onL = function(s) return setp("aim", s) end,
       lr = "ELEV / CRS", dr = { { fmt("%d / %.1f", rw.elev, rw.crs), C.sel } },
       onR = function(s)
         if locked and s ~= "" then return "APPR ACTIVE: LOCKED" end
@@ -875,7 +881,7 @@ function P.FCU()
   local lat, vert = M.lat, M.vert
   local function st(on, txt) return { { txt, on and C.comp or C.sel } } end
   return { title = "FCU / AUTOFLIGHT", pages = "1/2", rows = {
-    { ll = "SPD", dl = M.spdSelMode and { { "SEL " .. round(M.spdSel or 0), C.sel } } or { { "MANAGED", C.cstr } },
+    { ll = "SPD", dl = M.spdSelMode and { { "SEL " .. round(M.spdSel or 0), MC.bad("spd", M.spdSel) and C.bad or C.sel } } or { { "MANAGED", C.cstr } },
       onL = function(s)
         if s == "" then F.cmd("spd managed"); return end
         local v = tonumber(s); if not v then return "FORMAT ERROR" end; local lo, hi = MC.perfLim("Vcrz"); local e = MC.over("spd", v, fmt("OUT OF RANGE: %d-%d", lo, hi)); if e then return e end; F.cmd("spd " .. v); return true
@@ -888,7 +894,7 @@ function P.FCU()
         return numEntry(s, 0, 360, function(v) F.cmd("ap hdg " .. (v % 360)) end)
       end,
       lr = "LNAV", dr = st(lat == "LNAV", (lat == "LNAV") and "ENGAGED" or "PUSH>"), onR = function() F.cmd("lnav") end },
-    { ll = "ALT", dl = { { tostring(round(M.altSel or 0)), (vert == "ALT") and C.comp or C.sel } },
+    { ll = "ALT", dl = { { tostring(round(M.altSel or 0)), (vert == "ALT") and (MC.badAlt(M.altSel) and C.bad or C.comp) or C.sel } },
       onL = function(s) return numEntry(s, CLO() - 20, CHI() + 10, function(v) F.cmd("ap alt " .. v) end) end,
       lr = "VNAV", dr = st(vert == "VNAV" or vert == "GS", (vert == "VNAV" or vert == "GS") and "ENGAGED" or "PUSH>"),
       onR = function() F.cmd("vnav") end },
@@ -1090,7 +1096,7 @@ local function renderPanel(t)
   t.write(fmt("-- MAP %s %s", (mapRange >= 1000) and (round(mapRange / 1000) .. "k") or tostring(mapRange), string.rep("-", 14)):sub(1, 24))
   drawMap(t, x0, 51, 9, 17, x0 + 11, 16)
   -- messages
-  local msgAge = os.epoch("utc") / 1000 - (M.msgT or 0)
+  local msgAge = A.now() - (M.msgT or 0)
   t.setCursorPos(x0, 18); t.setTextColor(msgAge < 20 and colors.orange or colors.gray); t.write((M.msg or ""):sub(1, 24))
   t.setCursorPos(x0, 19); t.setTextColor(F.FUEL.hydOk and colors.gray or colors.red)
   t.write(fmt("HYD %s  P%.2f  N%d", F.FUEL.hydOk and "OK" or "FAIL", S.press or 0, round(CFG.liftN or 0)):sub(1, 24))
@@ -1177,7 +1183,7 @@ local EZPAL = {   -- dark "glass cockpit" palette, only while easy mode is shown
   [colors.orange] = 0xfbbf24, [colors.red] = 0xf43f5e, [colors.purple] = 0xa78bfa, [colors.lightBlue] = 0x7dd3fc,
   [colors.brown] = 0x7a1d33,
 }
-local function ezNow() return os.epoch("utc") / 1000 end
+local function ezNow() return A.now() end
 local function ezToast(s) EZ.toast = s; EZ.toastT = ezNow() end
 local function ezArmed(k) return EZ.arm == k and ezNow() - EZ.armT < 10 end      -- (as long as its message stands there)
 local function ezArm(k)          -- important buttons need a second tap
@@ -1399,19 +1405,27 @@ local function hgt(y) return "Y " .. round(y) end
 -- the one question about the world: how high is the land here?
 local LAND = { flat = "FLAT", hills = "HILLS", mountains = "MOUNTAINS" }
 -- autopilot panel: three rows like a real one. AUTO lit = the computer decides; - / + set your own value
+function EZ.bad(k, v, id)      -- a value that only OVERRIDE allows
+  if not A.FR.set.risk or not tonumber(v) then return false end
+  local lo, hi = A.FR.lim(k, id); return lo ~= nil and (v < lo - 0.01 or v > hi + 0.01)
+end
+function EZ.badAlt(v) return A.FR.set.risk and v and (v > CHI() + 1 or v < min(CLO(), CHI()) - 1) or false end
+MC.bad, MC.badAlt = EZ.bad, EZ.badAlt
+function EZ.badRate() return A.FR.set.risk and ((M.rate or 0) > 0.12 * S.V + 0.5 or (M.rateA or 0) > CFG.climbFpa + 0.01) or false end
 local function apPanel(t)
-  local function row(y, label, now, val, auto, autoLbl, lo, hi, fLo, fHi, fAuto)
+  local function row(y, label, now, val, auto, autoLbl, lo, hi, fLo, fHi, fAuto, bad)
     tx(t, 2, y, label, colors.lightGray, colors.black)
     tx(t, 10, y, now, colors.white)
     btn(t, 2, y + 1, 5, y + 1, lo, colors.gray, colors.white, fLo)
     if label == "THRUST" then tx(t, 7, y + 1, fmt("%-6s", val), colors.yellow, colors.black)
-    else btn(t, 7, y + 1, 12, y + 1, val, colors.gray, auto and colors.cyan or colors.yellow, function() EZ.scr = "dial"; EZ.dial = label; EZ.dl = nil end); EZ.hits[#EZ.hits][6] = label end      -- the number: big steps
+    else btn(t, 7, y + 1, 12, y + 1, val, bad and colors.red or colors.gray, auto and colors.cyan or bad and colors.white or colors.yellow, function() EZ.scr = "dial"; EZ.dial = label; EZ.dl = nil end); EZ.hits[#EZ.hits][6] = label end      -- the number: big steps
     btn(t, 14, y + 1, 17, y + 1, hi, colors.gray, colors.white, fHi)
     EZ.sw(t, 19, y + 1, 25, autoLbl, auto, function() return fAuto() or auto and label .. " IS AUTOMATIC ALREADY" or nil end)
   end
   local function spd(d)
     local lo, hi = A.FR.spdLo(), CFG.Vmo or 130; local st = (CFG.Vcrz or 80) < 50 and 2 or 5
     local b = M.spdSelMode and M.spdSel or floor(((F.T and F.T.spd and F.T.spd > 5) and F.T.spd or S.V) / st + 0.5) * st
+    if A.FR.set.risk then local e = A.FR.over("spd", b + d * st); if e then return e end; F.cmd("spd " .. b + d * st); return end
     if d > 0 and b >= hi then return hi .. " IS VMO: THE FASTEST FOR THIS PLANE" end
     if d < 0 and b <= lo then return lo .. " IS THE SLOWEST FOR THIS PLANE" end
     F.cmd("spd " .. clamp(b + d * st, lo, hi))
@@ -1442,16 +1456,16 @@ local function apPanel(t)
       function() F.cmd("spd managed") end)
   else
     row(8, "SPEED", fmt("now %d m/s", round(S.V)), tostring(round(sAuto and tgtV or M.spdSel)), sAuto, "AUTO", "-", "+",
-      function() return spd(-1) end, function() return spd(1) end, function() F.cmd("spd managed") end)
+      function() return spd(-1) end, function() return spd(1) end, function() F.cmd("spd managed") end, not sAuto and EZ.bad("spd", M.spdSel))
   end
   row(11, "HDG", fmt("now %03d %s", h, EZDIR[floor((h + 22.5) / 45) % 8 + 1]),
     fmt("%03d", round((climbOut and h) or (hAuto and (NAV.crs or h)) or (M.hdgSel or h)) % 360), hAuto, "AUTO", "\17", "\16",
     function() hdg(-10) end, function() hdg(10) end,
     function() if PLAN.dest or #PLAN.wps > 0 then F.cmd("lnav") else return "NO DESTINATION YET - PICK ONE IN AIRPORTS" end end)
   row(14, "ALT", "now " .. hgt(S.y), hgt(vAuto and (NAV.hTgt or S.y) or (M.altSel or S.y)), vAuto, "AUTO", "\31", "\30",
-    function() return alt(-10) end, function() return alt(10) end, function() F.cmd("ap vnav") end)
+    function() return alt(-10) end, function() return alt(10) end, function() F.cmd("ap vnav") end, M.vert == "ALT" and EZ.badAlt(M.altSel))
   if M.vert == "ALT" then      -- how fast it may climb or sink to that height: each tap the next one, then automatic again
-    btn(t, 19, 14, 25, 14, M.rate and (M.rate .. " m/s") or M.rateA and fmt("%.1f\176", M.rateA) or "V/S", colors.gray, (M.rate or M.rateA) and colors.yellow or colors.white, function()
+    btn(t, 19, 14, 25, 14, M.rate and (M.rate .. " m/s") or M.rateA and fmt("%.1f\176", M.rateA) or "V/S", EZ.badRate() and colors.red or colors.gray, EZ.badRate() and colors.white or (M.rate or M.rateA) and colors.yellow or colors.white, function()
       if M.rateA then F.cmd("rate auto"); return "VERTICAL SPEED: AUTO" end
       local nx; for _, r in ipairs({ 1, 2, 3, 5, 8 }) do if not nx and r > (M.rate or 0) and r < 0.12 * S.V then nx = r end end
       F.cmd("rate " .. (nx or "auto")); return nx and "VERTICAL SPEED " .. nx .. " m/s" or "VERTICAL SPEED: AUTO" end)
@@ -1531,7 +1545,7 @@ function EZ.scrDial(t)
   tx(t, 2, 4, up and "now " .. hgt(S.y) or fmt("now %d m/s", round(S.V)), colors.lightGray)
   local own = up and M.vert == "ALT" or not up and M.spdSelMode
   local at = (up and (own and M.altSel or NAV.hTgt or S.y)) or (not up and (own and M.spdSel or F.T and F.T.spd and F.T.spd > 5 and F.T.spd or S.V))
-  tx(t, 2, 5, (own and "selected " or "managed ") .. (up and hgt(at) or round(at) .. " m/s"), own and colors.yellow or colors.lightGray)
+  tx(t, 2, 5, (own and "selected " or "managed ") .. (up and hgt(at) or round(at) .. " m/s"), own and ((up and EZ.badAlt(at) or not up and EZ.bad("spd", at)) and colors.red or colors.yellow) or colors.lightGray)
   local lo, hi = up and min(CLO(), CHI(), own and at or S.y) or A.FR.spdLo(), up and CHI() or CFG.Vmo or 130
   local function to(v) if A.FR.set.risk then local e = EZ.dialAsk(up, v, lo, hi); if e then return e end; v = up and round(v) or round(A.FR.rkClamp("spd", v)) else v = round(clamp(v, lo, hi)) end; F.cmd((up and "ap alt " or "spd ") .. v)
     if up and A.FR.lowSay(v) then return A.FR.lowSay(v) end
@@ -1886,7 +1900,7 @@ function EZ.scrLand(t)
     if v > hi and not (A.FR.set.ext and not Ap.cv) then return CFG.profile and "STEEPER THAN THIS IS NOT SAFE" or Ap.cv and "NOT STEEPER WITH A BEND" or "STEEPER: PERF > VERTICAL > LIMITS EXTENDED" elseif v < lo then return "FLATTER THAN THIS IS NOT SAFE" end
     return (A.FR.appSet(PLAN.dest, "gs", v)) end end
   EZ.setRow(t, 11, "Glideslope", EZ.gsTxt(Ap), (a.gs or a.sd) ~= nil, gs(-0.5), gs(0.5), function()
-    if late then return "TOO LATE: ON FINAL APPROACH" end; return (A.FR.appSet(PLAN.dest, "gs", nil)) end)
+    if late then return "TOO LATE: ON FINAL APPROACH" end; return (A.FR.appSet(PLAN.dest, "gs", nil)) end, not Ap.stp and EZ.bad("gs", a.gs))
   tx(t, 2, 12, fmt("Vapp %d, final %s", round(Ap.vapp), kmTxt(Ap.fafDist)), colors.lightGray, colors.black)
   btn(t, 2, 14, 25, 14, "APPROACH SETUP", colors.blue, colors.white, function() EZ.scr = "app"; EZ.apB = "land"; EZ.apId = PLAN.dest end)
   if not S.onGround then local y, l, c, fg, fn = EZ.toFinal(15); btn(t, 2, y, 25, y, l, c, fg, fn) end
@@ -2282,8 +2296,9 @@ end
 -- how the autopilot flies: the few numbers worth changing
 -- ===== PERF: speeds, vertical profile, approach =====
 -- one setting:  label  [-] value [+] ; light blue = the computer decides, yellow = set by the pilot. A tap on the value: automatic again
-function EZ.setRow(t, y, label, val, own, dn, up, auto)
-  stepRow(t, y, label, val, dn, up, own and colors.yellow or colors.cyan); if own and #label < 12 then tx(t, 13, y, "\7", colors.yellow, colors.black) end
+function EZ.setRow(t, y, label, val, own, dn, up, auto, bad)      -- cyan: automatic, yellow: set by hand, red (bad): beyond the normal limits
+  local c = own and (bad and colors.red or colors.yellow) or colors.cyan
+  stepRow(t, y, label, val, dn, up, c); if own and #label < 12 then tx(t, 13, y, "\7", c, colors.black) end
   if auto then EZ.hits[#EZ.hits + 1] = { 17, y, 22, y, function() if not own then return "AUTOMATIC ALREADY" end; return auto() end, label .. " AUTO" } end
 end
 function EZ.crzRow(t, y, show)      -- the cruise altitude of this trip; a tap on the value: worked out again. show = what it will really fly
@@ -2317,14 +2332,14 @@ function EZ.scrSpeeds(t)
       if A.FR.set.risk and n == v then n = v + d * st end
       if n == v then return d > 0 and hi .. " IS VMO: THE LIMIT IS TWO LINES DOWN" or lo .. " IS THE SLOWEST SAFE SPEED HERE" end
       return FR.setFly(k, n) end end
-    EZ.setRow(t, y, lbl, v, own, go(-1), go(1), function() return FR.setFly(k, nil) end)
+    EZ.setRow(t, y, lbl, v, own, go(-1), go(1), function() return FR.setFly(k, nil) end, EZ.bad(k, v))
   end
   spd(4, "vClb", "Climb"); spd(6, "vCrz", "Cruise"); spd(8, "vDes", "Descent")
   local dv = set.dVapp or 0
-  EZ.setRow(t, 10, "Vapp", round(FR.nrm.Vapp + dv), dv ~= 0, function() return FR.setFly("dVapp", dv - 1) end, function() return FR.setFly("dVapp", dv + 1) end, function() return FR.setFly("dVapp", nil) end)
+  EZ.setRow(t, 10, "Vapp", round(FR.nrm.Vapp + dv), dv ~= 0, function() return FR.setFly("dVapp", dv - 1) end, function() return FR.setFly("dVapp", dv + 1) end, function() return FR.setFly("dVapp", nil) end, EZ.bad("dVapp", dv))
   local function cmd(s) return function() F.cmd(s); return tostring(M.msg) end end
-  EZ.setRow(t, 12, "VMO (max)", hi, hi ~= FR.nrm.Vmo, cmd("vmo " .. hi - 5), cmd("vmo " .. hi + 5), cmd("vmo auto"))
-  EZ.setRow(t, 14, "Bank limit", CFG.maxBank .. "\176", (set.maxBank or FR.nrm.bank) ~= FR.nrm.bank, cmd("bank " .. CFG.maxBank - 1), cmd("bank " .. CFG.maxBank + 1), cmd("bank auto"))
+  EZ.setRow(t, 12, "VMO (max)", hi, hi ~= FR.nrm.Vmo, cmd("vmo " .. hi - 5), cmd("vmo " .. hi + 5), cmd("vmo auto"), EZ.bad("vmo", hi))
+  EZ.setRow(t, 14, "Bank limit", CFG.maxBank .. "\176", (set.maxBank or FR.nrm.bank) ~= FR.nrm.bank, cmd("bank " .. CFG.maxBank - 1), cmd("bank " .. CFG.maxBank + 1), cmd("bank auto"), EZ.bad("maxBank", CFG.maxBank))
   local vt = FR.vCrzTop()
   if max(set.vCrz or 0, set.vDes or 0) > vt + 1 then tx(t, 2, 15, fmt("top speed at Y %d: %d", round(PLAN.crz or CFG.crzAlt or 140), floor(vt)), colors.orange, colors.black)
   elseif set.vCrz then tx(t, 2, 15, "tap a yellow one: auto", colors.lightGray, colors.black)
@@ -2340,7 +2355,7 @@ function EZ.scrTo(t)
     local function go(d) return function()
       if not FR.set.risk and (v + d < floor(n * q[2] + 0.5) or v + d > floor(n * q[3] + 0.5)) then return "THAT IS THE LIMIT FOR THIS PLANE" end
       return FR.setFly(k, v + d) end end
-    EZ.setRow(t, y, lbl, v, set[k] ~= nil, go(-st), go(st), function() return FR.setFly(k, nil) end)
+    EZ.setRow(t, y, lbl, v, set[k] ~= nil, go(-st), go(st), function() return FR.setFly(k, nil) end, EZ.bad(k, v))
   end
   row(4, "Vr", "VR"); tx(t, 2, 5, "here the nose comes up", colors.lightGray, colors.black)
   row(6, "V2", "V2"); tx(t, 2, 7, "lowest climb speed", colors.lightGray, colors.black)
@@ -2408,12 +2423,12 @@ function EZ.scrVert(t)
   btn(t, 14, 5, 25, 5, set.crzY and "ALWAYS " .. set.crzY or "AUTO", colors.gray, set.crzY and colors.yellow or colors.cyan, function() return FR.setFly("crzY", not set.crzY and cz or nil) end); EZ.hits[#EZ.hits][6] = "NEW TRIPS"
   local function ang(y, k, lbl)
     local v = CFG[k]; local function go(d) return function() local n = FR.ANG[k]; if not FR.set.risk and (v + d < n[2] or v + d > n[3]) then return "THAT IS THE LIMIT FOR THIS PLANE" end; return FR.setFly(k, v + d) end end
-    EZ.setRow(t, y, lbl, fmt("%.1f\176", v), set[k] ~= nil, go(-0.5), go(0.5), function() return FR.setFly(k, nil) end)
+    EZ.setRow(t, y, lbl, fmt("%.1f\176", v), set[k] ~= nil, go(-0.5), go(0.5), function() return FR.setFly(k, nil) end, EZ.bad(k, v))
   end
   ang(6, "climbFpa", "Climb FPA"); ang(8, "descFpa", "Desc. FPA")
   local g = set.gs or A.APPDEF.gs; local L = A.APPLIM.gs
   local function gs(d) return function() if not FR.set.risk and (g + d < 2 or g + d > L[2]) then return "THAT IS THE LIMIT FOR THIS PLANE" end; return FR.setFly("gs", g + d) end end
-  EZ.setRow(t, 10, "Glideslope", fmt("%.1f\176", g), set.gs ~= nil, gs(-0.5), gs(0.5), function() return FR.setFly("gs", nil) end)
+  EZ.setRow(t, 10, "Glideslope", fmt("%.1f\176", g), set.gs ~= nil, gs(-0.5), gs(0.5), function() return FR.setFly("gs", nil) end, EZ.bad("gs", set.gs))
   tx(t, 2, 11, "for airports on auto", colors.lightGray, colors.black)
   EZ.extBtn(t, 12)
   local tp = terr.top; local m, thin = FR.msa()
@@ -2455,19 +2470,23 @@ function EZ.scrApp(t)
       if FR.set.risk then return gs(v) end
       if v > L[2] + 0.01 then return fmt("STEEPER THAN %.1f\176 IS NOT SAFE FOR THIS PLANE", L[2]) elseif v < 2 then return "FLATTER THAN 2\176 IS NOT SAFE" end
       return gs(v) end) end
-  tx(t, 14, 5, EZ.gsTxt(Ap), (a.gs or a.sd) and colors.yellow or colors.cyan, colors.black)
+  tx(t, 14, 5, EZ.gsTxt(Ap), (a.gs or a.sd) and (not Ap.stp and EZ.bad("gs", a.gs) and colors.red or colors.yellow) or colors.cyan, colors.black)
   EZ.hits[#EZ.hits + 1] = { 13, 5, 18, 5, function() if not a.gs and not a.sd then return "AUTOMATIC ALREADY" end; return gs(nil) end, "G/S AUTO" }
   local why = Ap.stp and "early pull-up, then " .. fmt("%d\176", Ap.gs) or ({ HILL = "steep: obstacle ahead", PLANE = "flatter: heavy to steer", TERRAIN = "steep: high terrain", STD = "your standard glideslope", SHORT = "flatter: short runway" })[Ap.gsWhy or ""]
   tx(t, 2, 6, why or fmt("descent %s before it", kmTxt(Ap.fafDist)), colors.lightGray, colors.black)
   local vp, lo, hi = put("dV"), FR.vapLim(Ap.gs)
   EZ.setRow(t, 7, "Vapp", round(Ap.vapp), a.dV ~= nil, function() if not FR.set.risk and Ap.dV - 1 < lo then return "SLOWER IS NOT SAFE FOR THIS PLANE" end; return vp(Ap.dV - 1) end,
-    function() if not FR.set.risk and Ap.dV + 1 > hi then return "FASTER IT WOULD LAND ON THE NOSE WHEEL" end; return vp(Ap.dV + 1) end, function() return vp(nil) end)
+    function() if not FR.set.risk and Ap.dV + 1 > hi then return "FASTER IT WOULD LAND ON THE NOSE WHEEL" end; return vp(Ap.dV + 1) end, function() return vp(nil) end, EZ.bad("dV", a.dV, id))
   if Ap.vAuto then tx(t, 2, 8, "slow: short runway", colors.lightGray, colors.black) end
   local vt, lim, vmo = put("vT"), a.vT, CFG.Vmo or 130
-  EZ.setRow(t, 9, "Max arrival", lim or "none", lim ~= nil, function() return vt((lim or vmo) - 5) end, function() if not lim then return "NO SPEED LIMIT ALREADY" end; if lim + 5 >= vmo then return vt(nil) end; return vt(lim + 5) end, function() return vt(nil) end)
+  EZ.setRow(t, 9, "Max arrival", lim or "none", lim ~= nil, function() return vt((lim or vmo) - 5) end, function() if not lim then return "NO SPEED LIMIT ALREADY" end; if lim + 5 >= vmo then return vt(nil) end; return vt(lim + 5) end, function() return vt(nil) end, EZ.bad("vT", lim, id))
   local fa = put("fafAgl"); local fh = round(Ap.fafAgl)
-  EZ.setRow(t, 11, "Final from", fh .. "m", a.fafAgl ~= nil, function() if fh <= 50 then return "NOT LOWER: TOO CLOSE TO THE GROUND" end; fa(floor((fh - 1) / 10) * 10); return "FINAL APPROACH STARTS LOWER" end,
-    function() if fh >= 250 or Ap.fafAlt >= CFG.ceiling - 16 then return "NOT HIGHER FOR THIS PLANE" end; fa((floor(fh / 10) + 1) * 10); return "FINAL APPROACH STARTS HIGHER" end, function() fa(nil); return "FINAL APPROACH ALTITUDE: AUTO" end)
+  local function faR(v, s)      -- OVERRIDE: warned, then as far as wanted
+    local w0 = a.fafAgl; local e, ok = FR.appSet(id, "fafAgl", v); if not ok then return e end
+    if abs(A.APP(r).fafAgl - Ap.fafAgl) < 0.5 then FR.appSet(id, "fafAgl", w0); return v > fh and "NO AIR ABOVE THAT" or "A HILL NEEDS IT THIS HIGH" end
+    return s end
+  EZ.setRow(t, 11, "Final from", fh .. "m", a.fafAgl ~= nil, function() if FR.set.risk then return faR(floor((fh - 1) / 10) * 10, "FINAL APPROACH STARTS LOWER") end; if fh <= 50 then return "NOT LOWER: TOO CLOSE TO THE GROUND" end; fa(floor((fh - 1) / 10) * 10); return "FINAL APPROACH STARTS LOWER" end,
+    function() if FR.set.risk then return faR((floor(fh / 10) + 1) * 10, "FINAL APPROACH STARTS HIGHER") end; if fh >= 250 or Ap.fafAlt >= CFG.ceiling - 16 then return "NOT HIGHER FOR THIS PLANE" end; fa((floor(fh / 10) + 1) * 10); return "FINAL APPROACH STARTS HIGHER" end, function() fa(nil); return "FINAL APPROACH ALTITUDE: AUTO" end, EZ.bad("fafAgl", a.fafAgl, id))
   tx(t, 2, 13, "Pattern", colors.lightGray, colors.black)
   local via = Ap.via or "STR"
   btn(t, 11, 13, 25, 13, Ap.cv and "CURVED FROM " .. ({ "N", "E", "S", "W" })[floor((Ap.vr.crs + 180) % 360 / 90 + 0.5) % 4 + 1] or ({ STR = "STRAIGHT-IN", L = "LEFT PATTERN", R = "RIGHT PATTERN" })[via], colors.blue, colors.white, function()
@@ -2489,14 +2508,14 @@ function EZ.scrApp2(t)
   local a, Ap, L = r.app or {}, A.APP(r), A.APPLIM
   tx(t, 2, 3, ("APPR " .. id:gsub("/", " ")):sub(1, 17), colors.cyan, colors.black)
   local function row(y, k, lbl, step, show, say, lo, hi)
-    lo, hi = lo or L[k][1], hi or L[k][2]; if k == "aim" and FR.set.risk then hi = 2000 end
+    lo, hi = lo or L[k][1], hi or L[k][2]; if FR.set.risk then lo, hi = -1e9, 1e9 end      -- (appSet warns, and knows the outermost ends)
     local function val(P) return k == "aim" and FR.tdOf(P) or P[k] or 0 end      -- (the aim point is where it touches down)
     local function go(d) return function()
       local v = (d > 0 and floor(val(Ap) / step + 0.01) + 1 or math.ceil(val(Ap) / step - 0.01) - 1) * step; if d > 0 and v < lo then v = lo end; if v < lo or v > hi then return "THAT IS THE LIMIT FOR THIS PLANE" end
       local was, w0 = val(Ap), a[k]; local e, ok = FR.appSet(id, k, v); if not ok then return e end
       if abs(val(A.APP(r)) - was) < 0.01 then FR.appSet(id, k, w0); return "THAT IS THE LIMIT FOR THIS PLANE" end      -- (the approach itself needs more)
       return say end end
-    EZ.setRow(t, y, lbl, show(val(Ap)), a[k] ~= nil, go(-1), go(1), function() local e, ok = FR.appSet(id, k, nil); return ok and lbl:upper() .. ": AUTOMATIC" or e end)
+    EZ.setRow(t, y, lbl, show(val(Ap)), a[k] ~= nil, go(-1), go(1), function() local e, ok = FR.appSet(id, k, nil); return ok and lbl:upper() .. ": AUTOMATIC" or e end, EZ.bad(k, a[k], id))
   end
   local function m(v) return round(v) .. "m" end
   local function km(v) return fmt("%.1fkm", v / 1000) end

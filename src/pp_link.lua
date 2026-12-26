@@ -337,7 +337,7 @@ local function find(a)      -- the runway meant by { apt = } or { x =, z = }
   if not b or bd > 1500 then return nil, fmt("NO RUNWAY WITHIN 1500 M OF %d %d: A PLANE CANNOT LAND THERE", round(x), round(z)) end
   return FR.bestRwy(b)
 end
-local function hands() return not S.onGround and (not M.ap or M.lat == "MAN" or M.vert == "MAN") or now() - (FR.keyT or -99) < 10 end
+local function hands() return not S.onGround and (not M.ap or M.lat == "MAN" or M.vert == "MAN") or (A.now or now)() - (FR.keyT or -99) < 10 end
 local function goTo(id, wps, wait)      -- a new destination, as a tap on it does; parked: and takes off
   local r = APT[id]; local e = FR.noUse(id) or FR.thin(r); if e then return false, e end
   if S.onGround then if M.phase ~= "PARKED" then return false, "NOT WHILE IT IS ROLLING" end
