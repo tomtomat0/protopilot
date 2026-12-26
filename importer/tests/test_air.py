@@ -47,6 +47,27 @@ class Air(unittest.TestCase):
         (self.w.parent.parent / "mods" / "bad.jar").write_bytes(b"no zip")
         self.assertEqual(len(air.of(self.src)["points"]), 2)
 
+    def test_a_mod_is_read_once_until_it_changes(self):
+        d = self.w.parent.parent / "mods"
+        d.mkdir()
+
+        def jar(v, extra=""):
+            with zipfile.ZipFile(d / "m.jar", "w") as z:
+                z.writestr("data/m/dimension_physics/o.json", json.dumps(dict(C, base_pressure=v)))
+                z.writestr("x.txt", extra)
+        jar(0.5)
+        n, real = [], air._pack
+        air._pack = lambda q: n.append(q) or real(q)
+        try:
+            self.assertEqual([air.of(self.src)["base"] for _ in range(3)], [0.5] * 3)
+            self.assertEqual(len(n), 1)
+            jar(0.7, "another size")
+            self.assertEqual(air.of(self.src)["base"], 0.7)
+            (d / "m.jar").unlink()
+            self.assertIsNone(air.of(self.src))
+        finally:
+            air._pack = real
+
     def test_flat_and_clean(self):
         self.assertIsNone(air.flat(None))
         self.assertIsNone(air.flat(air.usual("W")))

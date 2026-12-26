@@ -129,6 +129,7 @@ local function physics(dt)
   local cmd0 = _G.FMS and _G.FMS.surf or { pitch = 0, roll = 0, yaw = 0 }
   local cmd = { pitch = cmd0.pitch * wsign("pitch"), roll = cmd0.roll * wsign("roll"), yaw = cmd0.yaw * wsign("yaw") }
   if SPEC then cmd = SPEC.deflect() end         -- what the bearings really do with the signals on their faces
+  if SPEC and SIM.inv then local c = {}; for k, v in pairs(cmd) do c[k] = v end; for k in pairs(SIM.inv) do c[k] = -(c[k] or 0) end; cmd = c end      -- (turned round in flight by a scenario)
   if TECH then TECH(cmd) end
   local k = clamp(dt / P.actTau, 0, 1)
   SIM.el = SIM.el + (math.floor(cmd.pitch * 15 + 0.5) / 15 - SIM.el) * k

@@ -173,13 +173,15 @@ local function parsePoint(s)
 end
 local function storePoint(p) if p.store then WPDB[p.name] = { x = round(p.x), z = round(p.z) }; A.saveWpdb() end end
 
+-- a value outside the normal limits: refused, or with OVERRIDE a warning (the same entry again = go)
+function MC.over(k, v, no, id) local e = A.FR.over(k, v, id, no); return e and e:find("AGAIN = GO", 1, true) and "DANGEROUS. AGAIN = GO" or e and e:sub(1, 24) or nil end
 -- constraint entry: 140 | +140 | -140 | /90 | 90/140 | 90/+140 | CLR
 local function parseCstr(s, w)
   if s == "CLR" then w.alt = nil; w.altType = nil; w.spd = nil; return true end
   local spd, alt = s:match("^(%d*)/([%+%-]?%d*)$")
   if not spd then alt = s; spd = "" end
   if spd ~= "" then
-    local v = tonumber(spd); local lo, hi = A.FR.spdLo(), CFG.Vmo or 130; if not v or v < lo or v > hi then return fmt("OUT OF RANGE: %d-%d", lo, hi) end
+    local v = tonumber(spd); local lo, hi = A.FR.spdLo(), CFG.Vmo or 130; local e = not v and "FORMAT ERROR" or MC.over("spd", v, fmt("OUT OF RANGE: %d-%d", lo, hi)); if e then return e end
     w.spd = v
   end
   if alt and alt ~= "" then
@@ -624,7 +626,9 @@ function MC.perfSet(k, s)      -- the same settings as in Easy mode; CLR = autom
   if s == "" then return nil end
   local FR = A.FR; local v = tonumber(s); if s ~= "CLR" and not v then return "FORMAT ERROR" end
   if v and FR.first and (MC.PF[k] or k == "Vapp") then return "FIRST FLIGHT: AUTOMATIC" end      -- (how fast it must be is not known yet: 77 was taken for one that flies at 16)
-  if v then local lo, hi = MC.perfLim(k); if v < lo or v > hi then return fmt("OUT OF RANGE: %g-%g", lo, hi) end end
+  if v then local lo, hi = MC.perfLim(k); local no = fmt("OUT OF RANGE: %g-%g", lo, hi)
+    if k == "crzAlt" then if v < lo or v > hi then return no end
+    elseif v < lo or v > hi then local e = MC.over(k == "Vapp" and "dVapp" or MC.PF[k] or k, k == "Vapp" and v - round(FR.nrm.Vapp - (FR.lfSub or 0)) or v, no); if e then return e end end end
   if k == "maxBank" then F.cmd("bank " .. (v or "auto"))
   elseif k == "crzAlt" then if not v then return "NOT ALLOWED" end; CFG.crzAlt = v; A.savePerf()
   elseif k == "Vapp" then local d = v and v - round(FR.nrm.Vapp - (FR.lfSub or 0)); if d == 0 then d = nil end; local m = FR.setFly("dVapp", d); if FR.set.dVapp ~= d then return FR.late() and "TOO LATE: ON FINAL" or tostring(m):sub(1, 24) end
@@ -657,7 +661,8 @@ function P.PERFAPPR()
     if s == "" then return end
     if locked then return "APPR ACTIVE: LOCKED" end
     if s == "CLR" then rw.app[k] = nil; A.saveApts(); if id == PLAN.dest then A.replan() end; return true end
-    local lim = A.APPLIM[k] or { lo, hi }
+    local lim = A.APPLIM[k] or { lo, hi }; local n = tonumber(s)
+    if n and (k == "gs" or k == "aim") and (n < lim[1] or n > lim[2]) then local e = MC.over(k, n, "ENTRY OUT OF RANGE", id); if e then return e end; lim = { n, n } end
     return numEntry(s, lim[1], lim[2], function(v)
       rw.app[k] = v
       A.saveApts(); if id == PLAN.dest then A.replan() end
@@ -873,7 +878,7 @@ function P.FCU()
     { ll = "SPD", dl = M.spdSelMode and { { "SEL " .. round(M.spdSel or 0), C.sel } } or { { "MANAGED", C.cstr } },
       onL = function(s)
         if s == "" then F.cmd("spd managed"); return end
-        local v = tonumber(s); if not v then return "FORMAT ERROR" end; local lo, hi = MC.perfLim("Vcrz"); if v < lo or v > hi then return fmt("OUT OF RANGE: %d-%d", lo, hi) end; F.cmd("spd " .. v); return true
+        local v = tonumber(s); if not v then return "FORMAT ERROR" end; local lo, hi = MC.perfLim("Vcrz"); local e = MC.over("spd", v, fmt("OUT OF RANGE: %d-%d", lo, hi)); if e then return e end; F.cmd("spd " .. v); return true
       end,
       lr = "A/THR", dr = st(M.athr ~= "OFF", M.athr),
       onR = function() F.cmd((M.athr == "OFF") and "athr on" or "athr off") end },
@@ -1235,11 +1240,14 @@ function EZ.way(apt, d)      -- in the air: with the turn onto the final (the st
   if not S.onGround and PLAN.dest and aptOf(PLAN.dest) == apt and M.lat ~= "HDG" and not M.hold then local r = routeRemaining(); if r then return mins(r, F.ROUTE()) end end
   local id = not S.onGround and bestRwy(apt); return mins(id and APTS[id].len and max(A.FR.wayTo(id), d) or d)
 end
+function EZ.rwBad(id)      -- the same for one runway, in a word or two
+  local r = APTS[id]; local Ap = A.APP(r)
+  return (CFG.ceiling and CFG.ceiling - (r.elev or CFG.groundY or 63) - CFG.gearOffset < 70 and "thin air") or (Ap.tooShort and "too short") or (r.app and r.app.noLdg and "no landing") or (Ap.nfBad and "no-fly zone") or (Ap.obsBad and "hill") or nil
+end
 local function aptBad(apt)
   local why
   for _, id in ipairs(rwysOf(apt)) do
-    local r = APTS[id]; local Ap = A.APP(r)
-    local w = (CFG.ceiling and CFG.ceiling - (r.elev or CFG.groundY or 63) - CFG.gearOffset < 70 and "thin air") or (Ap.tooShort and "too short") or (r.app and r.app.noLdg and "no landing") or (Ap.nfBad and "no-fly zone") or (Ap.obsBad and "hill") or nil
+    local w = EZ.rwBad(id)
     if not w then return nil end
     why = why or w
   end
@@ -1250,8 +1258,10 @@ local function ezGo(apt, near, rw)      -- near: LAND NEAREST keeps the further 
   if not id then return end
   local r = APTS[id]
   local Ap = A.APP(r)
-  if Ap.tooShort then ezToast(fmt("%s RUNWAY TOO SHORT: %d m, NEEDS %d m", apt, r.len, Ap.needS)); return end
-  local bad = not rw and aptBad(apt) or nil; if rw and A.FR.noUse(rw) then ezToast(A.FR.noUse(rw)); return end
+  local anyway; if A.FR.set.risk and not A.FR.rkOn(r) and not ((M.phase == "TAKEOFF" or M.phase == "ROLLOUT") and S.onGround) then      -- OVERRIDE: said once, the second tap goes
+    local w = A.FR.noUse(id); if w and (rw or aptBad(apt)) then local e = A.FR.ask("land" .. id, w); if e then ezToast(e); return end; anyway = true end end
+  if anyway then A.FR.rkAdd(id) elseif Ap.tooShort then ezToast(fmt("%s RUNWAY TOO SHORT: %d m, NEEDS %d m", apt, r.len, Ap.needS)); return end
+  local bad = not anyway and not rw and aptBad(apt) or nil; if rw and not anyway and A.FR.noUse(rw) then ezToast(A.FR.noUse(rw)); return end
   if bad == "no landing" then ezToast("NO LANDING ALLOWED AT " .. apt .. " (OPEN > EDIT > RULES)"); return end
   if bad == "thin air" then ezToast("THE AIR IS TOO THIN FOR THIS PLANE AT " .. apt); return end
   if bad == "no-fly zone" then ezToast((A.FR.noUse(id) or "NO-FLY ZONE BEFORE " .. apt) .. ". CHANGE IT: MAP > ZONES"); return end
@@ -1294,7 +1304,7 @@ local function ezLoadRoute(k)
   if np.dest then
     local apt = np.dest:match("^[^/]+"); if not APTS[np.dest] or A.FR.noUse(np.dest) then np.dest = bestRwy(apt) end
     if not np.dest then return "F-PLN " .. k .. " NOT LOADED: NO RUNWAY AT " .. apt end
-    local bad = A.FR.noUse(np.dest); if bad then return bad end
+    local bad = A.FR.noUse(np.dest); if bad then local e = A.FR.ask("land" .. np.dest, bad); if e then return e end; A.FR.rkAdd(np.dest) end
   end
   local gone
   if type(r.legs) == "table" and np.dest then np.legs = deep(r.legs); np.legs.at = aptOf(np.dest)
@@ -1419,6 +1429,7 @@ local function apPanel(t)
     local here = floor(S.y / 10 + 0.5) * 10
     local b = (M.vert == "ALT") and M.altSel or (vAuto and NAV.hTgt and floor(NAV.hTgt / 10 + 0.5) * 10) or here
     local lo, hi = min(CLO(), CHI(), (M.vert == "ALT") and b or here), CHI()
+    if A.FR.set.risk and M.vert == "ALT" and (d > 0 and b >= hi or d < 0 and b <= lo) then local e = EZ.dialAsk(true, b + d, lo, hi); if e then return e end; F.cmd("ap alt " .. b + d); return "SELECTED ALTITUDE " .. hgt(M.altSel) end
     if M.vert == "ALT" and d > 0 and b >= hi then return "Y " .. hi .. " IS THE CEILING: THE AIR IS TOO THIN ABOVE" end
     if M.vert == "ALT" and d < 0 and b <= lo then return "NOT LOWER HERE: TOO CLOSE TO THE GROUND" end
     F.cmd("ap alt " .. clamp(b + d, lo, hi)); return A.FR.lowSay(M.altSel) or vAuto and M.vert == "ALT" and PLAN.dest and "STAYS AT " .. hgt(M.altSel) .. " UNTIL YOU TAP AUTO" or nil
@@ -1489,6 +1500,11 @@ function EZ.toFinal(y)
     F.cmd("dir FAF"); F.cmd("auto"); EZ.scr = nil; EZ.tab = "fly"      -- (auto: a height or speed set by hand would keep it from landing)
     return "FLIES TO THE FINAL OF " .. aptOf(PLAN.dest) .. " AND LANDS" end
 end
+function EZ.dialAsk(up, v, lo, hi)      -- OVERRIDE on the pages SELECT ALTITUDE and SELECT SPEED: a warning first, or nil
+  if not up then return A.FR.over("spd", v) end
+  local g = S.y - (S.ra or 0); if v < round(lo) then if v < g + CFG.gearOffset + 5 then return "THAT IS IN THE GROUND" end; return A.FR.ask("alt-", "SO LOW IT MAY HIT THE GROUND") end
+  if v > round(hi) then if v > 2000 then return "NOT EVEN WITH OVERRIDE: UP TO Y 2000" end; return A.FR.ask("alt+", "ABOVE ITS CEILING: MAY STALL") end
+end
 function EZ.scrDial(t)
   local k = EZ.dial
   if not (M.ap and M.phase == "AIR" and not M.hold and not A.FR.em) or M.athr == "OFF" and k == "SPEED" then EZ.scr = nil; return end
@@ -1517,22 +1533,22 @@ function EZ.scrDial(t)
   local at = (up and (own and M.altSel or NAV.hTgt or S.y)) or (not up and (own and M.spdSel or F.T and F.T.spd and F.T.spd > 5 and F.T.spd or S.V))
   tx(t, 2, 5, (own and "selected " or "managed ") .. (up and hgt(at) or round(at) .. " m/s"), own and colors.yellow or colors.lightGray)
   local lo, hi = up and min(CLO(), CHI(), own and at or S.y) or A.FR.spdLo(), up and CHI() or CFG.Vmo or 130
-  local function to(v) v = round(clamp(v, lo, hi)); F.cmd((up and "ap alt " or "spd ") .. v)
+  local function to(v) if A.FR.set.risk then local e = EZ.dialAsk(up, v, lo, hi); if e then return e end; v = up and round(v) or round(A.FR.rkClamp("spd", v)) else v = round(clamp(v, lo, hi)) end; F.cmd((up and "ap alt " or "spd ") .. v)
     if up and A.FR.lowSay(v) then return A.FR.lowSay(v) end
     return (up and "SELECTED ALTITUDE " .. hgt(v) or "FLIES " .. v .. " m/s") .. ((v >= round(hi)) and (up and ": THE CEILING" or ": THE FASTEST") or (v <= round(lo)) and (up and ": NOT LOWER HERE" or ": THE SLOWEST") or "") end
   for i, d in ipairs(up and { -100, -50, 50, 100 } or { -20, -10, 10, 20 }) do
     local x = 2 + (i - 1) * 6; btn(t, x, 7, x + 4 + floor(i / 4), 8, fmt("%+d", d), colors.gray, colors.white, function() return to((up and floor(at / 10 + 0.5) * 10 or at) + d) end) end
   -- (a slip of the finger, 18 for 180, sent it down to 35 m above the ground: a typed number out of range is refused)
   EZ.exact(t, 15, "or type it", function(v)
-    if v < floor(lo) or v > math.ceil(hi) then return fmt(up and "ALTITUDE: FROM Y %d TO Y %d" or "SPEED: FROM %d TO %d m/s", math.ceil(lo), floor(hi)), true end
+    if not A.FR.set.risk and (v < floor(lo) or v > math.ceil(hi)) then return fmt(up and "ALTITUDE: FROM Y %d TO Y %d" or "SPEED: FROM %d TO %d m/s", math.ceil(lo), floor(hi)), true end
     return to(v) end)
   if not up then btn(t, 2, 13, 25, 13, "THRUST BY HAND", colors.gray, colors.white, function() F.cmd("athr off"); return back("YOU SET THE THRUST NOW. AUTO GIVES IT BACK") end)
   else      -- how it gets there: metres per second, or the angle of the path; - below the lowest = automatic
     local vs, an = M.rate, M.rateA; local function need() if M.vert ~= "ALT" then return "FIRST SELECT AN ALTITUDE" end end
     stepRow(t, 12, "V/S m/s", vs or "auto", function() local e = need(); if e then return e end; F.cmd("rate " .. ((vs and vs > 1) and vs - 1 or "auto")) end,
-      function() local e = need(); if e then return e end; local n = floor(vs or 0) + 1; if n > 0.12 * S.V then return "FASTER IS NOT SAFE FOR THIS PLANE" end; F.cmd("rate " .. n) end, vs and colors.yellow or colors.cyan)
+      function() local e = need(); if e then return e end; local n = floor(vs or 0) + 1; if n > 0.12 * S.V then local e = A.FR.ask("rate", A.FR.set.risk and "SO STEEP IT MAY STALL" or "FASTER IS NOT SAFE FOR THIS PLANE"); if e then return e end end; F.cmd("rate " .. n) end, vs and colors.yellow or colors.cyan)
     stepRow(t, 13, "FPA", an and fmt("%.1f\176", an) or "auto", function() local e = need(); if e then return e end; F.cmd((an and an > 0.5) and "rate fpa " .. an - 0.5 or "rate auto") end,
-      function() local e = need(); if e then return e end; local n = (an or 0.5) + 0.5; if n > CFG.climbFpa then return "STEEPER THAN THE CLIMB FPA OF PERF: NO" end; F.cmd("rate fpa " .. n) end, an and colors.yellow or colors.cyan)
+      function() local e = need(); if e then return e end; local n = (an or 0.5) + 0.5; if n > CFG.climbFpa then local e = A.FR.ask("rfpa", A.FR.set.risk and "STEEPER THAN THE CLIMB FPA: MAY STALL" or "STEEPER THAN THE CLIMB FPA OF PERF: NO"); if e then return e end end; F.cmd("rate fpa " .. n) end, an and colors.yellow or colors.cyan)
   end
   if up and PLAN.dest and not own then EZ.crzRow(t, 14) end
   if up then btn(t, 2, 10, 25, 10, "LEVEL OFF", colors.blue, colors.white, function() F.cmd("level"); return back("LEVELS OFF AT " .. hgt(M.altSel)) end)
@@ -1668,7 +1684,7 @@ function EZ.scrLegAdd(t)
     if a then
       local bad = aptBad(a.apt)
       btn(t, 2, y, 25, y, "", colors.gray, colors.white, function()
-        if bad then return "IT CANNOT LAND AT " .. a.apt end
+        if bad then local id = bestRwy(a.apt); local e = not id and "NO RUNWAY AT " .. a.apt or A.FR.ask("land" .. id, "IT CANNOT LAND AT " .. a.apt .. ": " .. bad:upper()); if e then return A.FR.set.risk and e or "IT CANNOT LAND AT " .. a.apt end; A.FR.rkAdd(id) end
         local e = EZ.legDo("add", a.apt); if e then return e end
         EZ.scr = "legs"; return "AFTER " .. last .. " IT FLIES ON TO " .. a.apt end)
       EZ.hits[#EZ.hits][6] = "TO " .. a.apt
@@ -1846,10 +1862,11 @@ function EZ.scrLand(t)
       local bg = arm and colors.orange or (on and colors.green) or colors.gray
       btn(t, 2, y, 25, y + 1, "", bg, colors.white, function()
         if on then return "THAT IS WHERE IT LANDS NOW" end
-        if bad then return bad end
+        if bad and not A.FR.set.risk then return bad end
         if S.onGround and (M.phase == "TAKEOFF" or M.phase == "ROLLOUT") then return "NOT WHILE IT IS ROLLING. TRY AGAIN IN A MOMENT" end
         if late then return "TOO LATE: ON FINAL APPROACH" end
-        if not S.onGround and not ezArm("ld" .. id) then return "LAND ON RUNWAY " .. rwyNm(id) .. " INSTEAD? TAP AGAIN" end
+        if bad then local e = A.FR.ask("land" .. id, bad); if e then return e end
+        elseif not S.onGround and not ezArm("ld" .. id) then return "LAND ON RUNWAY " .. rwyNm(id) .. " INSTEAD? TAP AGAIN" end
         if EZ.round == PLAN.dest then EZ.round = id end
         F.cmd("dest " .. id); EZ.tripLen = nil; return (not S.onGround and M.hold and not M.holdExit and "TAP EXIT HOLD ON FLY TO LEAVE FOR RUNWAY " or "IT WILL LAND ON RUNWAY ") .. rwyNm(id) end)
       EZ.hits[#EZ.hits][6] = "RUNWAY " .. rwyNm(id)
@@ -1865,6 +1882,7 @@ function EZ.scrLand(t)
   local function gs(d) return function()
     if late then return "TOO LATE: ON FINAL APPROACH" end
     local v = EZ.gsNext(Ap, d)
+    if A.FR.set.risk and (v > hi and not (A.FR.set.ext and not Ap.cv) or v < lo) then return (A.FR.appSet(PLAN.dest, "gs", Ap.gs + d)) end
     if v > hi and not (A.FR.set.ext and not Ap.cv) then return CFG.profile and "STEEPER THAN THIS IS NOT SAFE" or Ap.cv and "NOT STEEPER WITH A BEND" or "STEEPER: PERF > VERTICAL > LIMITS EXTENDED" elseif v < lo then return "FLATTER THAN THIS IS NOT SAFE" end
     return (A.FR.appSet(PLAN.dest, "gs", v)) end end
   EZ.setRow(t, 11, "Glideslope", EZ.gsTxt(Ap), (a.gs or a.sd) ~= nil, gs(-0.5), gs(0.5), function()
@@ -2296,6 +2314,7 @@ function EZ.scrSpeeds(t)
     local own = set[k] ~= nil; local v = round(own and FR.spdOf(k) or FR.spdAuto(k))
     local function go(d) return function()
       local n = clamp((d > 0 and floor(v / st + 0.01) or math.ceil(v / st - 0.01)) * st + d * st, lo, hi)
+      if A.FR.set.risk and n == v then n = v + d * st end
       if n == v then return d > 0 and hi .. " IS VMO: THE LIMIT IS TWO LINES DOWN" or lo .. " IS THE SLOWEST SAFE SPEED HERE" end
       return FR.setFly(k, n) end end
     EZ.setRow(t, y, lbl, v, own, go(-1), go(1), function() return FR.setFly(k, nil) end)
@@ -2319,7 +2338,7 @@ function EZ.scrTo(t)
   local function row(y, k, lbl)
     local v = round(CFG[k]); local n, q = FR.nrm[k], FR.TOS[k]
     local function go(d) return function()
-      if v + d < floor(n * q[2] + 0.5) or v + d > floor(n * q[3] + 0.5) then return "THAT IS THE LIMIT FOR THIS PLANE" end
+      if not FR.set.risk and (v + d < floor(n * q[2] + 0.5) or v + d > floor(n * q[3] + 0.5)) then return "THAT IS THE LIMIT FOR THIS PLANE" end
       return FR.setFly(k, v + d) end end
     EZ.setRow(t, y, lbl, v, set[k] ~= nil, go(-st), go(st), function() return FR.setFly(k, nil) end)
   end
@@ -2351,7 +2370,7 @@ end
 -- a takeoff without a trip: straight ahead up to the cruise altitude, there it waits for orders
 function EZ.free()
   if not S.onGround or M.phase ~= "PARKED" then return "ONLY WHEN PARKED" end
-  if not F.FUEL.hydOk then return CFG.steam and "NO STEAM POWER" or "NO CONTROL POWER" end
+  if not F.FUEL.hydOk and not A.FR.set.risk then return CFG.steam and "NO STEAM POWER" or "NO CONTROL POWER" end
   if A.FR.terr and not A.FR.terr.kind then return "FIRST SET TERRAIN: PERF > VERTICAL" end
   if not ezArm("free") then return (A.rwyUnder(15, 30) and "" or "NOT ON A RUNWAY! ") .. "CLIMBS STRAIGHT AHEAD, F-PLAN REMOVED. TAP AGAIN" end
   local d0, w0, l0 = PLAN.dest, PLAN.wps, PLAN.legs
@@ -2388,12 +2407,12 @@ function EZ.scrVert(t)
   tx(t, 2, 5, "new trips", colors.lightGray, colors.black)      -- fitted to the distance, or always the one of now
   btn(t, 14, 5, 25, 5, set.crzY and "ALWAYS " .. set.crzY or "AUTO", colors.gray, set.crzY and colors.yellow or colors.cyan, function() return FR.setFly("crzY", not set.crzY and cz or nil) end); EZ.hits[#EZ.hits][6] = "NEW TRIPS"
   local function ang(y, k, lbl)
-    local v = CFG[k]; local function go(d) return function() local n = FR.ANG[k]; if v + d < n[2] or v + d > n[3] then return "THAT IS THE LIMIT FOR THIS PLANE" end; return FR.setFly(k, v + d) end end
+    local v = CFG[k]; local function go(d) return function() local n = FR.ANG[k]; if not FR.set.risk and (v + d < n[2] or v + d > n[3]) then return "THAT IS THE LIMIT FOR THIS PLANE" end; return FR.setFly(k, v + d) end end
     EZ.setRow(t, y, lbl, fmt("%.1f\176", v), set[k] ~= nil, go(-0.5), go(0.5), function() return FR.setFly(k, nil) end)
   end
   ang(6, "climbFpa", "Climb FPA"); ang(8, "descFpa", "Desc. FPA")
   local g = set.gs or A.APPDEF.gs; local L = A.APPLIM.gs
-  local function gs(d) return function() if g + d < 2 or g + d > L[2] then return "THAT IS THE LIMIT FOR THIS PLANE" end; return FR.setFly("gs", g + d) end end
+  local function gs(d) return function() if not FR.set.risk and (g + d < 2 or g + d > L[2]) then return "THAT IS THE LIMIT FOR THIS PLANE" end; return FR.setFly("gs", g + d) end end
   EZ.setRow(t, 10, "Glideslope", fmt("%.1f\176", g), set.gs ~= nil, gs(-0.5), gs(0.5), function() return FR.setFly("gs", nil) end)
   tx(t, 2, 11, "for airports on auto", colors.lightGray, colors.black)
   EZ.extBtn(t, 12)
@@ -2433,6 +2452,7 @@ function EZ.scrApp(t)
   for _, q in ipairs({ { 6, "-.5", -0.5 }, { 10, "-.1", -0.1 }, { 19, "+.1", 0.1 }, { 23, "+.5", 0.5 } }) do
     btn(t, q[1], 5, q[1] + 2, 5, q[2], colors.gray, colors.white, function()
       local v = floor((g + q[3]) * 10 + 0.5) / 10; if abs(q[3]) > 0.3 and FR.set.ext then v = EZ.gsNext(Ap, q[3]); if v > L[2] or Ap.stp then return gs(v) end elseif Ap.stp then return "USE -.5 AND +.5 FOR STEEP ONES" end
+      if FR.set.risk then return gs(v) end
       if v > L[2] + 0.01 then return fmt("STEEPER THAN %.1f\176 IS NOT SAFE FOR THIS PLANE", L[2]) elseif v < 2 then return "FLATTER THAN 2\176 IS NOT SAFE" end
       return gs(v) end) end
   tx(t, 14, 5, EZ.gsTxt(Ap), (a.gs or a.sd) and colors.yellow or colors.cyan, colors.black)
@@ -2440,8 +2460,8 @@ function EZ.scrApp(t)
   local why = Ap.stp and "early pull-up, then " .. fmt("%d\176", Ap.gs) or ({ HILL = "steep: obstacle ahead", PLANE = "flatter: heavy to steer", TERRAIN = "steep: high terrain", STD = "your standard glideslope", SHORT = "flatter: short runway" })[Ap.gsWhy or ""]
   tx(t, 2, 6, why or fmt("descent %s before it", kmTxt(Ap.fafDist)), colors.lightGray, colors.black)
   local vp, lo, hi = put("dV"), FR.vapLim(Ap.gs)
-  EZ.setRow(t, 7, "Vapp", round(Ap.vapp), a.dV ~= nil, function() if Ap.dV - 1 < lo then return "SLOWER IS NOT SAFE FOR THIS PLANE" end; return vp(Ap.dV - 1) end,
-    function() if Ap.dV + 1 > hi then return "FASTER IT WOULD LAND ON THE NOSE WHEEL" end; return vp(Ap.dV + 1) end, function() return vp(nil) end)
+  EZ.setRow(t, 7, "Vapp", round(Ap.vapp), a.dV ~= nil, function() if not FR.set.risk and Ap.dV - 1 < lo then return "SLOWER IS NOT SAFE FOR THIS PLANE" end; return vp(Ap.dV - 1) end,
+    function() if not FR.set.risk and Ap.dV + 1 > hi then return "FASTER IT WOULD LAND ON THE NOSE WHEEL" end; return vp(Ap.dV + 1) end, function() return vp(nil) end)
   if Ap.vAuto then tx(t, 2, 8, "slow: short runway", colors.lightGray, colors.black) end
   local vt, lim, vmo = put("vT"), a.vT, CFG.Vmo or 130
   EZ.setRow(t, 9, "Max arrival", lim or "none", lim ~= nil, function() return vt((lim or vmo) - 5) end, function() if not lim then return "NO SPEED LIMIT ALREADY" end; if lim + 5 >= vmo then return vt(nil) end; return vt(lim + 5) end, function() return vt(nil) end)
@@ -2469,7 +2489,7 @@ function EZ.scrApp2(t)
   local a, Ap, L = r.app or {}, A.APP(r), A.APPLIM
   tx(t, 2, 3, ("APPR " .. id:gsub("/", " ")):sub(1, 17), colors.cyan, colors.black)
   local function row(y, k, lbl, step, show, say, lo, hi)
-    lo, hi = lo or L[k][1], hi or L[k][2]
+    lo, hi = lo or L[k][1], hi or L[k][2]; if k == "aim" and FR.set.risk then hi = 2000 end
     local function val(P) return k == "aim" and FR.tdOf(P) or P[k] or 0 end      -- (the aim point is where it touches down)
     local function go(d) return function()
       local v = (d > 0 and floor(val(Ap) / step + 0.01) + 1 or math.ceil(val(Ap) / step - 0.01) - 1) * step; if d > 0 and v < lo then v = lo end; if v < lo or v > hi then return "THAT IS THE LIMIT FOR THIS PLANE" end
@@ -2514,7 +2534,7 @@ function EZ.scrFlaps(t)
     if S.onGround then return "ONLY WHILE FLYING: THE TAKEOFF SETS THEM ITSELF" end
     if M.phase ~= "AIR" then return "NOT DURING THE LANDING" end
     if not L then return "NOT MEASURED YET: FLY STRAIGHT AND LEVEL" end
-    if v and v > 0 and S.V > 1.35 * CFG.Vapp then return "TOO FAST FOR FLAPS: SLOW DOWN FIRST" end
+    if v and v > 0 and S.V > 1.35 * CFG.Vapp then local e = A.FR.ask("flap", "TOO FAST FOR FLAPS: SLOW DOWN FIRST"); if e then return e end end
     F.cmd(v and "flap " .. v .. " ez" or "flap"); return v and "FLAPS " .. n .. ". AUTOMATIC AGAIN FOR THE LANDING" or "FLAPS: AUTO" end end
   if full > 0 then
     local function on(v) return (M.flapOvr == v) and colors.cyan or colors.gray, (M.flapOvr == v) and colors.black or colors.white end
@@ -2720,11 +2740,11 @@ local function scrPick(t, title, back, hello)
     local y = 3 + i * 3 - 1
     if a then
       local sel = aptOf(PLAN.dest) == a.apt
-      btn(t, 2, y, 25, y + 1, "", sel and colors.green or colors.gray, colors.white, function() ezGo(a.apt) end)
+      btn(t, 2, y, 19, y + 1, "", sel and colors.green or colors.gray, colors.white, function() ezGo(a.apt) end); EZ.hits[#EZ.hits][6] = "FLY TO " .. a.apt
       tx(t, 3, y, a.apt, colors.white, sel and colors.green or colors.gray)
-      local bad = aptBad(a.apt)
-      tx(t, 3, y + 1, kmTxt(a.d) .. "  " .. (bad or EZ.way(a.apt, a.d)), bad and (sel and colors.orange or colors.red) or sel and colors.white or colors.lightGray)
-      tx(t, 23, y, "\16", colors.cyan)
+      local bad = aptBad(a.apt); local km = kmTxt(a.d); tx(t, 19 - #km, y, km, sel and colors.white or colors.lightGray)
+      tx(t, 3, y + 1, bad or EZ.way(a.apt, a.d), bad and (sel and colors.orange or colors.red) or sel and colors.white or colors.lightGray)
+      btn(t, 21, y, 25, y + 1, "RWY", colors.blue, colors.white, function() EZ.rwA = a.apt; EZ.rwP = EZ.pg; EZ.pg = 0; EZ.scr = "pickrw" end); EZ.hits[#EZ.hits][6] = "RWY " .. a.apt
     end
   end
   -- a circuit: take off, fly round and land on the same runway (the first flight of a new aircraft, or for practice)
@@ -2754,6 +2774,31 @@ local function scrPick(t, title, back, hello)
   if M.phase == "PARKED" or M.phase == "AIR" then b[#b + 1] = { "ANY PLACE", colors.blue, nil, EZ.goFree }; EZ.anyP = nil end
   if not S.onGround then b[#b + 1] = { ezArmed("near") and "TAP AGAIN" or "LAND NEAREST", ezArmed("near") and colors.orange or colors.blue, nil, ezNearest } end
   if #b > 0 then bottom(t, b) end
+end
+
+-- DIVERT TO? / DESTINATION? > RWY: the runways of one airport, to land on this one and no other. (A tap on the airport itself takes the best one)
+-- Always in the same order: sorted by the way there, the rows would change places under the finger
+function EZ.scrPickRw(t)
+  local apt = EZ.rwA; local l = apt and rwysOf(apt) or {}; if #l == 0 then EZ.scr = "pick"; EZ.pg = 0; return end
+  local per = 4; tx(t, 2, 3, apt, colors.cyan, colors.black); tx(t, 2, 4, "Land on which runway?", colors.lightGray); pager(t, #l, per); local best = bestRwy(apt)
+  for i = 1, per do local id = l[EZ.pg * per + i]; local y = 2 + i * 3
+    if id then
+      local r = APTS[id]; local why = A.FR.noUse(id); local bad = why and (EZ.rwBad(id) or "cannot land"); local on = PLAN.dest == id; local bg = on and colors.green or colors.gray
+      btn(t, 2, y, 25, y + 1, "", bg, colors.white, function()
+        if why then local e = A.FR.ask("land" .. id, why); if e then return e end end
+        if on and not M.hold and M.lat ~= "HDG" then return "THAT IS WHERE IT LANDS NOW" end
+        if not S.onGround and M.phase == "AIR" and M.lat == "LNAV" and not M.hold and PLAN.dest and aptOf(PLAN.dest) == apt and not A.FR.late() then      -- the same place, another runway: the trip stays as it is
+          F.cmd("dest " .. id); if PLAN.dest ~= id then return tostring(M.msg) end
+          EZ.tripLen = nil; EZ.scr = nil; return "IT WILL LAND ON RUNWAY " .. rwyNm(id) end
+        ezGo(apt, nil, id); if PLAN.dest == id and not S.onGround then ezToast("NOW FLYING TO " .. apt .. ", RUNWAY " .. rwyNm(id)) end end)
+      EZ.hits[#EZ.hits][6] = "RUNWAY " .. rwyNm(id)
+      tx(t, 3, y, "Runway " .. rwyNm(id), colors.white, bg); local m = on and "CHOSEN" or id == best and not bad and "BEST" or ""; tx(t, 25 - #m, y, m, on and colors.white or colors.lime, bg)
+      local d = EZDIR[floor(((r.crs or 0) % 360 + 22.5) / 45) % 8 + 1]; local fg = bad and (on and colors.orange or colors.red) or on and colors.white or colors.lightGray
+      tx(t, 3, y + 1, bad or (S.onGround and "" or mins(A.FR.wayTo(id)) .. ", ") .. "flying " .. d, fg, bg)
+      if r.len then local n = r.len .. "m"; tx(t, 25 - #n, y + 1, n, fg, bg) end
+    end
+  end
+  bottom(t, { { "BACK", colors.gray, nil, function() EZ.scr = "pick"; EZ.pg = EZ.rwP or 0 end }, { "BEST ONE", colors.blue, nil, function() ezGo(apt) end } })
 end
 
 -- what the self-test found wrong, worst first: s = words for the line, l = words for the list
@@ -2872,7 +2917,7 @@ local function scrReady(t)
     { "MORE", colors.gray, nil, function() EZ.scr = "more" end },
     { ezArmed("to") and (EZ.any and "GO ANYWAY" or "TAP AGAIN") or "\16 TAKE OFF", ezArmed("to") and colors.orange or colors.green, ezArmed("to") and colors.black or colors.white,
       function()
-        if not F.FUEL.hydOk then ezToast(CFG.steam and "NO STEAM POWER: LIGHT THE BOILER, FILL IN WATER" or "NO CONTROL POWER: THE CONTROLS CANNOT MOVE"); return end
+        if not F.FUEL.hydOk and not A.FR.set.risk then ezToast(CFG.steam and "NO STEAM POWER: LIGHT THE BOILER, FILL IN WATER" or "NO CONTROL POWER: THE CONTROLS CANNOT MOVE"); return end
         if A.FR and A.FR.terr and not A.FR.terr.kind then return "FIRST SAY HOW HIGH THE LAND IS. NOT SURE: HILLS" end
         if A.FR.unk(PLAN.dest) and A.FR.unkOk ~= PLAN.dest then return EZ.hillPage("ONE QUESTION ABOUT THE LANDING") end
         if hillBad and A.FR.hmId and not (rw.tops and #rw.tops > 0) then A.FR.hmPre(); if A.FR.hmOpp then return "PEAKS IN THE WAY: BETTER " .. A.FR.hmOpp end end      -- (the map knows the hill, and that the other end is free)
@@ -3142,7 +3187,9 @@ EZ.HELP = {
   land = "Choose the end of the runway it lands on. Steeper glideslope: better over hills, needs more runway.",
   stops = "Tap a saved place (SEARCH finds a name), or TYPE X AND Z of any place (F3 shows them). X deletes a saved one.",
   circ = "What it does at this place. OVER IT: holds above it. ROUND IT: a circle with the place in the middle. AREA: flies over all of it in lanes, for example to map it.",
-  pick = "Tap an airport to fly there. SEARCH: type a part of its name. ANY PLACE: fly to any place first, circle it or sweep an area, and choose where to land later with DIVERT.",
+  extra = "OVERRIDE ON: what it refuses (short runway, hill, speeds and angles beyond the limits) becomes a warning. The same tap again does it. It can crash. OFF: normal limits come back.",
+  pickrw = "Tap the runway it shall land on. BEST ONE: the plane chooses. Red: it cannot land there, a tap says why.",
+  pick = "Tap an airport to fly there, or RWY to choose the runway. SEARCH: type a part of its name. ANY PLACE: fly to any place first, circle it or sweep an area, and choose where to land later with DIVERT.",
   hill = "The computer cannot see hills. Low land there: tap NO. Else go to the top of the hill, press F3 and type X Y Z here. Not sure: I DON'T KNOW, it comes in steep.",
   zones = "Places it must not fly over, for example guns. It flies round them. Tap the map where one is, then NO-FLY ZONE: a circle, or tap its CORNERS. HEIGHT: above that it may fly.",
   other = "BACK goes one page back. The top row always works. Ask for a word below: WORDS." }
@@ -3162,6 +3209,13 @@ function EZ.scrHelp(t)
   bottom(t, { { "BACK", colors.gray, nil, EZ.help }, { EZ.hw and "THIS PAGE" or "WORDS", colors.blue, nil, function() EZ.hw = not EZ.hw; EZ.pg = 0 end } })
 end
 -- rarely needed things
+function EZ.riskBtn(t, y)      -- OVERRIDE: refusals become warnings
+  local on, ar = A.FR.set.risk, ezArmed("risk")
+  btn(t, 15, y, 25, y, ar and "TAP AGAIN" or on and "ON: DANGER" or "OFF", ar and colors.orange or on and colors.red or colors.gray, colors.white, function()
+    if on then return A.FR.setRisk(false) end
+    if not ezArm("risk") then return "IGNORE LIMITS AND WARNINGS? IT CAN CRASH. TAP AGAIN" end
+    return A.FR.setRisk(true) end); EZ.hits[#EZ.hits][6] = "OVERRIDE"
+end
 function EZ.scrExtra(t)
   local FR = A.FR or {}
   tx(t, 2, 3, "EXTRAS", colors.cyan, colors.black)
@@ -3180,6 +3234,7 @@ function EZ.scrExtra(t)
     F.cmd("ground clear"); return "GROUND HEIGHTS FORGOTTEN" end)
   local keep = FR.set and FR.set.ground      -- (off by itself: the file takes room on the computer)
   tx(t, 2, 12, "Save ground", colors.lightGray, colors.black); btn(t, 15, 12, 25, 12, keep and "SAVE ON" or "SAVE OFF", keep and colors.green or colors.gray, colors.white, function() return FR.setGround(not keep) end)
+  tx(t, 2, 13, "Override", colors.lightGray, colors.black); EZ.riskBtn(t, 13)
   tx(t, 2, 14, "Plane on map", colors.lightGray, colors.black); btn(t, 15, 14, 25, 14, EZ.icon or "ARROW", colors.blue, colors.white, EZ.iconNext); EZ.hits[#EZ.hits][6] = "MAP ICON"
   tx(t, 2, 15, "Version " .. tostring(A.VERSION), colors.lightGray, colors.black)
   bottom(t, { { "BACK", colors.gray, nil, function() EZ.scr = "more" end },
@@ -3754,6 +3809,7 @@ local function renderEasy(t)
   elseif tab == "places" then scrPlaces(t)
   elseif tab == "plane" then scrPlane(t)
   elseif tab == "perf" then ((EZ.pf == "vert") and EZ.scrVert or (EZ.pf == "to") and EZ.scrTo or (EZ.pf == "app") and EZ.scrApp or EZ.scrSpeeds)(t)
+  elseif scr == "pickrw" then EZ.scrPickRw(t)
   elseif scr == "pick" then scrPick(t, S.onGround and "DESTINATION?" or "DIVERT TO?", true)
   elseif S.onGround and M.phase == "PARKED" and A.FR and A.FR.last and not A.FR.lg and (EZ.round ~= PLAN.dest or not PLAN.dest) then scrCard(t)
   elseif S.onGround then
@@ -3904,7 +3960,7 @@ function MC.key(k)
       local w = {}
       for x in sp:sub(2):gmatch("%S+") do w[#w + 1] = x end
       if w[1] then w[1] = w[1]:lower() end
-      if w[2] and not w[2]:find("/") and not tonumber(w[2]) and (({ ap = 1, athr = 1, spd = 1, rwy = 1, wp = 1, air = 1, land = 1, ground = 1, drill = 1, engcheck = 1, flightlog = 1, learning = 1, sound = 1, fastcrz = 1, terrain = 1, flap = 1 })[w[1]]
+      if w[2] and not w[2]:find("/") and not tonumber(w[2]) and (({ ap = 1, athr = 1, spd = 1, rwy = 1, wp = 1, air = 1, land = 1, ground = 1, drill = 1, engcheck = 1, override = 1, flightlog = 1, learning = 1, sound = 1, fastcrz = 1, terrain = 1, flap = 1 })[w[1]]
         or (w[1] == "hold" and not WPDB[w[2]] and ({ EXIT = 1, HERE = 1, CANCEL = 1, RESUME = 1, OFF = 1 })[w[2]:upper()])) then w[2] = w[2]:lower() end
       local c = table.concat(w, " "); sp = ""
       local ok, e = pcall(F.cmd, c); if not ok then flash(tostring(e):sub(1, 24)) end

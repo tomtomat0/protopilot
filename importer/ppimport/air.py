@@ -25,11 +25,23 @@ def _pack(p):
                     yield z.read(i).decode("utf-8", "replace")
 
 
+_READ = {}      # file: (its date and size, what was read). A game has hundreds of mods, reading them all takes seconds, and they hardly ever change
+
+
+def _once(p, read):
+    """read(p), or what it gave the last time if the file is still the same"""
+    s = p.stat()
+    k, now = str(p), (s.st_mtime_ns, s.st_size)
+    if _READ.get(k, (None,))[0] != now:
+        _READ[k] = now, read(p)
+    return _READ[k][1]
+
+
 def _texts(packs):
     out = []
     for name, p in packs:
         try:
-            out += [(name, t) for t in _pack(p)]
+            out += [(name, t) for t in (_pack(p) if p.is_dir() else _once(p, lambda q: list(_pack(q))))]
         except (OSError, zipfile.BadZipFile, RuntimeError):
             continue
     return out
@@ -38,11 +50,15 @@ def _texts(packs):
 def _off(world):
     """Names of the data packs that are switched off. One that was put there since the last start is in neither list: the game switches it on when the world is opened"""
     try:
-        d = nbtread.plain(nbtread.parse(nbtread.unpack((world / "level.dat").read_bytes())))
-        d = d.get("", d) if isinstance(d, dict) else {}
-        return set((d.get("Data") or d)["DataPacks"]["Disabled"])
+        return _once(world / "level.dat", _disabled)
     except Exception:
         return set()
+
+
+def _disabled(f):
+    d = nbtread.plain(nbtread.parse(nbtread.unpack(f.read_bytes())))
+    d = d.get("", d) if isinstance(d, dict) else {}
+    return frozenset((d.get("Data") or d)["DataPacks"]["Disabled"])
 
 
 def _curve(text, dim):

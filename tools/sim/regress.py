@@ -181,12 +181,18 @@ J += [("dense_" + n, "scen_dense", dict({"MEMFS": "1"}, **e), "DENSE OK", "DENSE
 _Q = lambda n, l, **e: dict({"SETUP": "src/setup.lua", "PLANE": "tools/sim/planes60/%s.lua" % n, "RLEN": l, "LEGS": "2", "DUR": "6000"}, **e)
 J += [("fresh_" + n, "scen_fresh", dict({"MEMFS": "1"}, **e), "FRESH OK", "FRESH FAIL") for n, e in (("wj", dict(_W, TH="48000", CURVE2="1", RA="0.317", RP="2.39")), ("wjbad", dict(_W, TH="48000", CURVE2="1", BAD="0.36", LEGS="2")),
       ("14", _Q("14", "1200", CURVE2="1")), ("14bad", _Q("14", "2000", BAD="0.36")), ("31", _Q("31", "3000")), ("31bad", _Q("31", "3000", CURVE2="1", BAD="0.36")), ("40", _Q("40", "2500")), ("22", _Q("22", "2500", EL="63")))]      # (brand-new, circuits without any help; bad = it has learned a wrong roll damping)
+J += [("pickrw", "scen_pickrw", {"MEMFS": "1"}, "ALL PASS", "FAIL")]      # DIVERT > RWY
+J += [("override", "scen_override", {"MEMFS": "1"}, "ALL PASS", "FAIL")]      # MORE > EXTRAS > OVERRIDE
+J += [("slow0", "scen_slow", {"MEMFS": "1"}, "ALL PASS", "FAIL"), ("slow_g", "scen_slow", {"MEMFS": "1", "GUST": "3"}, "ALL PASS", "FAIL")] + [("slow_" + n, "scen_slow", {"MEMFS": "1", "SETUP": "src/setup.lua", "PLANE": "tools/sim/planes60/%s.lua" % n}, "ALL PASS", "FAIL") for n in ("7", "14", "22")]
+# an elevator that answers the wrong way round from the liftoff on: swapped in the air, then a normal landing (the flare was minutes long after it)
+J += [("flip_wj", "scen_flip", dict(_W, MEMFS="1", TH="36000", CURVE2="1", RA="0.317", RP="2.39"), "FLIP PASS", "FLIP FAIL")] + [("flip_" + n, "scen_flip", {"MEMFS": "1", "SETUP": "src/setup.lua", "PLANE": "tools/sim/planes60/%s.lua" % n}, "FLIP PASS", "FLIP FAIL") for n in ("14", "22", "40")]
 # the takeoff on a short runway: one that is just coming up goes on (600 m), one too weak to fly is stopped before the end
 J += [("rto_40", "scen_rto", dict(_Q("40", "600"), DUR="150", MEMFS="1"), "flew at", "OFF THE END"), ("rto_22", "scen_rto", dict(_Q("22", "600"), DUR="150", MEMFS="1"), "RTO: RUNWAY END", "OFF THE END"),
       ("rto_14", "scen_rto", dict(_Q("14", "700"), DUR="150", MEMFS="1"), "RTO: NOSE STAYS", "OFF THE END")]
 J += [("rotaxi" + n, "scen_rotaxi", dict({"MEMFS": "1"}, **e), "ALL PASS", " FAIL ") for n, e in (("", {}), ("rto", {"RTO": "1"}), ("leg", {"LEGS": "1"}), ("pro", {"PRO": "1"}), ("tap", {"SETUP": "src/setup.lua", "PLANE": "tools/sim/planes60/14.lua"}))]
 # an aircraft from the desktop program, 1.4 x its weight in thrust: flies off only with the nose up early (the same airliner did so for real, 2026-12-25). It was called too weak
 J += [("weakjet", "../../importer/ppimport/lua/pp_flight", {"MEMFS": "1", "SYNC": "1", "NO_THRFILE": "1", "ROUTER": "0", "RUD": "5", "PLANE": "tools/sim/plane_weakjet.lua", "SETUP": "importer/ppimport/lua/pp_setup.lua"}, ("ARRIVED", "run=1"), "NOSE STAYS DOWN")]      # (run: 1150 blocks, 2700 without the early nose)
+J += [("nose_" + m, "scen_noseback", dict(_W, MEMFS="1", EL="63", HH="0", MODE=m), "PASS nose", "FAIL") for m in ("push", "slope", "wrong", "quarter")]      # rolling backwards is no wrong nose direction
 W = {"MEMFS": "1", "THRX": "1.1", "PP": "noseW=0.9", "GNDMU": "4", "Q": "0"}
 J += [("weakto", "scen_shortto", dict(W, LEN="1600"), "SHORTTO 1600: PASS", "lift at -"), ("weakto3", "scen_shortto", dict(W, LEN="1600", THRFILE="3"), "SHORTTO 1600: PASS", "lift at -"),
       ("weakrwy", "scen_shortto", dict(W, LEN="600", THRFILE="3"), ("SHORTTO 600: PASS", "ENGINES WEAKER, RUNWAY"), "SHORTTO 600: FAIL"), ("weakno", "scen_shortto", dict(W, LEN="600"), "T/O RWY SHORT", "FAIL")]
@@ -201,6 +207,7 @@ def run(j):
     except subprocess.TimeoutExpired: return n, False, "TIMEOUT", ""
     t = o.stdout + o.stderr + "\nexit %d" % o.returncode
     open(os.path.join(box, "out.txt"), "w").write(t)
+    t = t.replace("IT CAN CRASH", "IT CAN GO WRONG")      # (the warning of OVERRIDE, not an accident)
     bad = [w for w in ("CRASH", "CTRL RESTART", "UI RESTART", "SEQ RESTART") + (() if sc == "scen_fault" else ("CTRL ERR",)) if w in t] + ([mustnot] if mustnot and mustnot in t else [])
     ok = all(w in t for w in ([must] if isinstance(must, str) else must)) and not bad      # (several texts: all of them)
     L = [l for l in t.splitlines() if re.search(r"END|AIRBOOT|TWICE|askew|lowest|leg 1:|ground at|CRUISE|CONTROLS|CRASH|RESTART|RTO|GO AROUND|HILL|FAIL", l)]

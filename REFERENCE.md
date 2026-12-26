@@ -6,7 +6,7 @@ Every screen, message, setting and number. To learn how to fly, read the [manual
 
 **Takeoff, speeds and landing:** [The check before takeoff](#the-check-before-takeoff-all-systems-ok) · [Taking off from a runway](#taking-off-from-a-runway) · [Takeoff thrust](#takeoff-thrust) · [Messages when a takeoff is stopped](#messages-when-a-takeoff-is-stopped) · [Speeds, angles and approaches](#speeds-angles-and-approaches-perf-tab) · [Fastest cruise altitude](#fastest-cruise-altitude-perf--vertical--fastest-at) · [Runways with two ends](#runways-with-two-ends-length-aware-landings-and-takeoffs) · [Runway rules](#runway-rules-airports--open--edit--rules) · [No wheel brakes](#no-wheel-brakes) · [Thrust lever](#thrust-lever)
 
-**Hills and no-fly zones:** [High land](#high-land-hills-and-mountains) · [Terrain map: let it know every hill](#terrain-map-let-it-know-every-hill) · [No-fly zones](#no-fly-zones) · [Extended limits](#extended-limits-perf--vertical--limits)
+**Hills and no-fly zones:** [High land](#high-land-hills-and-mountains) · [Terrain map: let it know every hill](#terrain-map-let-it-know-every-hill) · [No-fly zones](#no-fly-zones) · [Extended limits](#extended-limits-perf--vertical--limits) · [Override](#override-more--extras)
 
 **The aircraft:** [Putting Protopilot into another aircraft](#putting-protopilot-into-another-aircraft) · [After rebuilding the plane: controls check](#after-rebuilding-the-plane-controls-check) · [Wing blocks from different mods](#wing-blocks-from-different-mods) · [Do landing flaps help?](#do-landing-flaps-help) · [Landing flaps of their own](#landing-flaps-of-their-own) · [Small and slow planes](#small-and-slow-planes) · [Planes with propellers](#planes-with-propellers) · [Engine thrust setting](#engine-thrust-setting) · [Air curves](#air-curves-plane--air-curves) · [Clearance under the tail, nose and wing tips](#clearance-under-the-tail-nose-and-wing-tips-no-sensors)
 
@@ -63,6 +63,7 @@ Buttons that change a lot need a **second tap within 10 seconds**: the button tu
 - **In flight (FLY):** the screen shows what the plane is doing ("EN ROUTE TO FAR", "HOLDING", "FINAL APPROACH FAR"), what comes next, a progress bar, the distance and time left, and how long the fuel lasts. The top line shows what the autopilot is doing right now, then height above the ground (RA) and speed, see *The mode line*.
   - **HOLD HERE** circles just ahead (between mountains: at the nearest place with room for the circle, also in PRO with HOLD HERE). A new destination chosen while you hold is kept until you tap EXIT HOLD; if the plane itself is circling and asks WHERE TO, it leaves at once. **EXIT HOLD** finishes the lap and flies on (up to 3 minutes); before the circle has begun it cancels it at once. **KEEP HOLDING** takes EXIT HOLD back.
   - **DIVERT** sends the plane somewhere else. One tap on the airport is enough, and the stops of the old trip are removed.
+  - **RWY** beside an airport (on DIVERT and on DESTINATION?) lists all its runways, each direction by itself, with length and flight time. Tap the one it shall land on. *BEST* marks the one the plane would take, red means it cannot land there and a tap says why. *BEST ONE* leaves the choice to the plane. Another runway of the airport it already flies to: the waypoints stay.
   - **LAND NEAREST** (tap twice) goes to the runway where the plane can be down soonest and safely (not always the closest one). The first tap shows the airport and the time.
   - **AP OFF** (tap twice) hands you the controls: **S** nose up, **W** nose down, **A/D** bank left/right. Speed is held for you and the safety limits stay on. **AP ON** gives the plane back and it carries on with the trip.
   - **The number between − and +** (SPEED, HDG, ALT) is a button, too: it opens a page with big steps, see *New buttons and pages*.
@@ -285,7 +286,7 @@ Row 2 has tabs: **FLY**, **MAP**, **FPLN** (flight plan), **AIRPORTS**, **PERF**
 
 **TAXI after a landing or a rejected takeoff:** below 16 m/s the FLY page shows a **TAXI** button, so that the plane can leave the runway without stopping first. With a typewriter you steer by hand at once; set some thrust with +, or it soon stands. Without one it rolls on slowly, with LEFT, AHEAD and RIGHT. The landing is in the logbook as usual, only the length of its roll is not learned. A trip with further landings waits for you (NOT FLYING ON: YOU TAXI). Typed command: `taxi` (above that speed: TAXI: ONLY BELOW 16 M/S).
 
-**MORE > EXTRAS.** Look for radars, forget the ground heights, save them or not (*SAVE OFF* / *SAVE ON*), the plane's icon on the map, the version, PRO MODE.
+**MORE > EXTRAS.** Look for radars, forget the ground heights, save them or not (*SAVE OFF* / *SAVE ON*), *Override* (see [Override](#override-more--extras)), the plane's icon on the map, the version, PRO MODE.
 
 ## HOLD HERE
 
@@ -398,7 +399,8 @@ These say directly what to do:
 **An elevator connected the wrong way round:** on its first takeoff the computer notices when the nose does not follow. It pushes the elevator the other way for about half a second and compares. If that is the right way, it keeps it, and says so. It remembers this only until the computer restarts, because you may turn the bearing round yourself: best correct the sign in setup.
 
 `THE NOSE DIRECTION WAS READ WRONG: CORRECTED`: the plane lies differently in its physics body than assumed (after a
-rebuild). The computer corrected it and stopped the takeoff; start again.
+rebuild). The computer corrected it and stopped the takeoff; start again. Only the push of its own engines counts for
+this: a plane that is towed, or rolls back down a slope, keeps its direction.
 
 ## Speeds, angles and approaches (PERF tab)
 
@@ -421,7 +423,7 @@ You can normally leave VR and V2 on AUTO: on the first plane they hardly change 
 |---|---|
 | Climb, Cruise, Descent | Speed in m/s for each part of the flight, in steps of 5. In thin air the plane may need more speed than you set; then it flies faster instead of stalling. There is also a top speed for each altitude (about 105 m/s at Y 160 on the first plane): above it the wings lift too much. The page then says `top speed at Y 160: 105`; higher up it can go faster. It still slows down by itself for turns that would not fit, holds and the approach. |
 | Vapp | The usual speed on the final approach. Slower lands shorter but harder, faster needs more runway. Only a few m/s either way are safe (83 to 92 on the first plane, normally 88). |
-| VMO (max) | The limit: the plane never cruises faster than this. |
+| VMO (max) | The limit: the plane never cruises faster than this. It may also be set below the usual cruise speed, down to the slowest speed. |
 | Bank limit | How steeply it turns, 15 to 30 degrees. Gentle turns need more room, so below 18 degrees the final starts further out. |
 | Auto cruise | MAX CRUISE: as fast as the air and VMO allow. ECON: the normal, slower speed. Shown while Cruise is on AUTO. |
 
@@ -618,6 +620,35 @@ What the plane does with them:
 Zones are known only where you draw them: the plane cannot see turrets. Helicopters, quadcopters, VTOLs and airships know them too: see "No-fly zones for hovering craft" below. To take the zones over, copy the file `zones.txt` from one aircraft's computer to the other (a floppy disk will do) and restart that computer.
 
 At the keyboard: `zone GUNS 2000 -1500 900` (name, X, Z, radius), a height limit as fifth value, `zone BASE corner 2600 -800` for each corner, `zone BASE top 200` or `top any`, `zone GUNS off`, `zone GUNS del`, `zone` for the list.
+
+## Override (MORE > EXTRAS)
+
+Off by default. *Override* turns refusals into warnings. Tap it twice to switch it on, once to switch it off. In PRO mode: `/override on` and `/override off`.
+
+With it on, the first tap shows what can go wrong and ends with `AGAIN = GO`. The same tap again within 20 seconds does it. For the next 30 seconds further steps of the same value are not asked again. In PRO mode the message is `DANGEROUS. AGAIN = GO`: press CLR, then the same line key again.
+
+| What | Normally | With override |
+|---|---|---|
+| Runway too short, landing not allowed, thin air, hill, no-fly zone | refused | lands there. It aims at the start of the runway and does not go around because the runway is ending |
+| Speeds, VMO | from the slowest safe speed to VMO, VMO up to 250 | 3 to 400 m/s, also slower than the wings carry it |
+| Vapp | about -6 % to +5 % | -40 % to +60 % |
+| VR, V2 | 85 % to 125 % | 50 % to 200 % |
+| Bank | up to 30 degrees | 3 to 60 degrees |
+| Climb and descent angle | 3 to 9, 2 to 5 degrees | 0.5 to 30 degrees |
+| Glideslope | up to 8 or 10 degrees | 1 to 20 degrees |
+| Aim point | up to 400 m | up to 2000 m |
+| Selected altitude | between the ground and the ceiling | lower, or above the ceiling as far as the wings carry it |
+| Takeoff with a control surface missing or without control power | refused | goes |
+
+What it does not switch off: the pull-up in front of the ground or a hill, and the stall protection that lowers the nose. So before a hill that is really in the way it may still pull up and go around.
+
+Switching it off brings every value back inside the normal limits, also those of single airports.
+
+## The slowest speed
+
+A speed you choose yourself can go down to where the nose stands about 11 degrees up. That counts what the engines carry with the nose up, as in the recordings of real flights: the airliner of the tests may go down to about 80 m/s at Y 150 in normal air, where it used to stop at about 105. On its own the plane still keeps a little faster than that. In turns, or with little thrust on the way down, it speeds up by itself before the nose gets too high. Higher up the air is thinner, so the slowest speed is higher there.
+
+**Know the price:** at the slowest speed there is no speed left to trade for height. If an engine stops there, the plane drops before it is fast enough again: the airliner of the tests lost 70 blocks, and close to the ground it touched down at 7 to 8 m/s instead of 2 to 3. Fly that slowly only with some 150 blocks of air below you, and with fuel in every engine.
 
 ## Extended limits (PERF > VERTICAL > Limits)
 
@@ -993,7 +1024,7 @@ With the mod **HUD Glasses CC**: put its HUD modem next to the computer, hold th
 A program for your PC. Its six steps: choose the aircraft, look at it, will it fly, tune, install, after flying.
 - **Windows:** double-click `Protopilot.exe`. Nothing else is needed. Windows may warn about an unknown program: *More info*, *Run anyway*.
 - **Linux:** unpack `Protopilot-linux.tar.gz`, double-click `Protopilot-linux`.
-- **Mac, or if you prefer to use your own Python:** unpack `Protopilot-3.5.11.zip` and double-click the start file.
+- **Mac, or if you prefer to use your own Python:** unpack `Protopilot-3.5.12.zip` and double-click the start file.
 - It opens in its own window. Closing the window ends the program.
 - It works for planes, helicopters, multicopters, VTOLs and airships.
 - The one-file versions bring all they need. The zip runs on Python 3.9 or newer; if Windows has none, its start file offers to install it: press Y. Its test flights borrow the Java of your Minecraft launcher and the Lua inside CC: Tweaked.

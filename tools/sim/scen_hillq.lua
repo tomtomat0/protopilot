@@ -12,7 +12,7 @@ function S.every(F, SIM, P, el)
     tap("\16 TAKE OFF"); shot("question"); W.look(T.mc(), "question"); chk("asks", T.has("HILLS BEFORE IT?") and T.has("from the S"))
     tap("SAVE THE TOP"); chk("empty is refused", T.toast():find("F3"), T.toast())
     key("3010"); T.mc().key("ENTER"); key("130"); T.mc().key("ENTER"); key("-12600"); shot("typed"); tap("SAVE THE TOP"); chk("hill is saved", A["LAKE/36"].app and A["LAKE/36"].app.obsH == 67, tostring(A["LAKE/36"].app and A["LAKE/36"].app.obsH) .. " " .. T.toast())
-    local g = F.api.APP(A["LAKE/36"]).gs; chk("glideslope clears it", g > 2.5 and g < 4.5, g); shot("saved"); W.look(T.mc(), "saved")
+    local g = F.api.APP(A["LAKE/36"]).gs; chk("glideslope clears it", g > 2.5 and g < 4.5, g); do local n, t = tonumber(T.toast():match("LANDS (%d+) M IN") or T.toast():match("LANDS (%d+) m IN")), FR.tdOf(F.api.APP(A["LAKE/36"])); chk("the message says where it touches down", n and math.abs(n - t) < 2, tostring(n) .. " / " .. tostring(t)) end; shot("saved"); W.look(T.mc(), "saved")
     key("3010"); T.mc().key("ENTER"); key("90"); T.mc().key("ENTER"); key("-17000"); tap("SAVE THE TOP"); chk("a top behind the runway is refused", T.toast():find("NOT BEFORE"), T.toast())
     tap("OTHER SIDE"); chk("other side", F.PLAN.dest == "LAKE/18" and T.has("from the N"), F.PLAN.dest); tap("NO, ALL LOW THERE"); chk("known now", not FR.unk("LAKE/18") and math.abs(F.api.APP(A["LAKE/18"]).gs - 3) < 0.01, F.api.APP(A["LAKE/18"]).gs)
     tap("\16 TAKE OFF") end

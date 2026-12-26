@@ -256,6 +256,7 @@ Look where you are going: the plane does not see houses.
 | I want to … | Do this |
 |---|---|
 | land somewhere else | **DIVERT**, then tap the airport |
+| choose the runway there too | **DIVERT**, then **RWY** beside the airport |
 | get down quickly | **LAND NEAREST** (two taps) |
 | wait | **HOLD HERE**. **EXIT HOLD** goes on |
 | fly faster, slower, higher, lower or another way | **−** and **+** at SPEED, HDG or ALT. The number turns yellow |
@@ -496,6 +497,7 @@ Most planes need none of these. In **PERF**, light blue means the computer decid
 | record flights | MORE → LOGBOOK |
 | remember ground heights after a restart | MORE → EXTRAS → SAVE OFF |
 | use the airliner-style MCDU | MORE → EXTRAS → PRO MODE |
+| do something it refuses (short runway, speed beyond the limit) | MORE → EXTRAS → Override. **It can crash.** |
 
 ### Stop learning when it flies perfectly
 

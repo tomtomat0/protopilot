@@ -13,7 +13,7 @@ function S.every(F, SIM, P, el)
   tap("PERF"); tap("SPEEDS"); see("speeds auto")
   for r, k in pairs({ [4] = "vClb", [6] = "vCrz", [8] = "vDes" }) do
     click(15, r); click(24, r); local a = FR.set[k]; click(15, r); local b = FR.set[k]; chk(k .. " moves", a and b and a > b and a - b <= 5, tostring(a) .. " " .. tostring(b) .. " " .. T.toast())
-    for _ = 1, 60 do click(15, r) end; local lo = FR.set[k]; for _ = 1, 60 do click(24, r) end; local hi = FR.set[k]; chk(k .. " limits", lo and hi and lo >= FR.vMin() and hi <= C.Vmo and hi > lo, tostring(lo) .. "-" .. tostring(hi) .. " vMin " .. FR.vMin() .. " Vmo " .. C.Vmo) end
+    for _ = 1, 60 do click(15, r) end; local lo = FR.set[k]; for _ = 1, 60 do click(24, r) end; local hi = FR.set[k]; chk(k .. " limits", lo and hi and lo >= FR.spdLo() - 1 and hi <= C.Vmo and hi > lo, tostring(lo) .. "-" .. tostring(hi) .. " vMin " .. FR.vMin() .. " Vmo " .. C.Vmo) end
   see("speeds highest"); tap("VERTICAL"); for r = 6, 10, 2 do for _ = 1, 20 do click(24, r) end end; see("vertical highest"); chk("standard G/S <= 8", (FR.set.gs or 3) <= 8, FR.set.gs)
   tap("APPROACH"); see("approach"); for _ = 1, 12 do click(24, 5) end; chk("G/S 8 at most", F.api.APP(A[id]).gs <= 8.01, F.api.APP(A[id]).gs .. " " .. T.toast())
   local n = FR.nrm.Vapp; for _ = 1, 12 do click(24, 7) end; local hi = F.api.APP(A[id]).vapp; for _ = 1, 24 do click(15, 7) end; local lo = F.api.APP(A[id]).vapp
