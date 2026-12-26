@@ -492,9 +492,28 @@ Most planes need none of these. In **PERF**, light blue means the computer decid
 | allow very steep landings between mountains (first plane only) | PERF → VERTICAL → Limits |
 | set or forbid a landing direction | AIRPORTS → OPEN → EDIT → RULES |
 | turn the warning tones off | PERF → SYSTEMS → Tones |
+| keep the plane exactly as it flies now | PLANE → LEARNING ON |
 | record flights | MORE → LOGBOOK |
 | remember ground heights after a restart | MORE → EXTRAS → SAVE OFF |
 | use the airliner-style MCDU | MORE → EXTRAS → PRO MODE |
+
+### Stop learning when it flies perfectly
+
+The plane learns from its takeoffs and landings: how much runway it needs, where it touches down, how well its wings carry. Once you are happy with it, open **PLANE** and tap **LEARNING ON**, so that it says **LEARNING OFF**. What it has learned then stays as it is.
+
+- It still learns what it has **never** measured, and a new plane learns until its first landing.
+- Thrust and fuel use are still measured, because they change with the fuel.
+- If a takeoff or landing takes much longer than learned, it tells you. Then tap **LEARNING OFF** to let it learn again.
+- After you **rebuild** the plane, switch learning on, or better: read it into the program again (chapter 2).
+
+### Test world with the air of your server
+
+Some servers change how thin the air gets with the height. Your single player world should have the same air, or the aircraft flies differently there.
+
+1. Start the desktop program and click **Air of a test world ...** under the list of worlds.
+2. Paste the server's curve, or drop its data pack or .json file on the page.
+3. Choose the world and click **Set the air**.
+4. If the world is open, leave it and open it again.
 
 ### Two aircraft that are built the same
 

@@ -540,7 +540,25 @@ local function updateState()
     local cb = cos(rad(S.roll))
     local alphaB = S.alpha / max(cb, 0.5)             -- body AoA: pitch-fpa = alpha*cos(bank)
     local sa = CFG.liftA + CFG.liftB * sin(rad(alphaB))
-    if sa > (CFG.liftA < 0.3 and 0.08 or 0.2) then
+    local see = sa > (CFG.liftA < 0.3 and 0.08 or 0.2)
+    -- Other wings than the learned ones (rebuilt)? Lift goes with the air pressure, so what is seen up here holds for every height: all of them are put right at once.
+    -- Each height by itself was learned only while flying there: with 30 % less lift than learned the plane knew it in the cruise, not near the ground, and crashed in the flare
+    if see and (not CFG.profile or LEARN.flown) and (FR.lfLv or 0) == 0 and abs(S.q) < 1.5 and S.press > 0.25 then
+      if not FR.npB then FR.npB = {}; for j = 8, 20 do FR.npB[j] = NP[j] end; FR.lrQ, FR.lrN, FR.lrA = 0, 0, 0 end
+      local f = clamp(S.press * 20, 8, 20); local i = floor(f); local b = FR.npB[i] + ((FR.npB[i + 1] or FR.npB[i]) - FR.npB[i]) * (f - i)
+      local L = S.mass * (S.grav * cos(rad(S.fpa)) + S.V * rad(S.fpaRate or 0)) / cb - (thrCmd * CFG.thrustMax) * sin(rad(alphaB))
+      -- (all the lift by all that was expected, 10 seconds at a time, twice in a row. At small angles, in a fast cruise, only a big difference counts:
+      -- a wing that lifts otherwise there than assumed is right again on the approach. Taken for other wings it came in wrong, and gave up in gusts)
+      if FR.lrN == 0 then FR.lrA, FR.lrX, FR.lrG = 0, 0, 0 end
+      FR.lrN, FR.lrA, FR.lrX, FR.lrG = FR.lrN + 1, FR.lrA + L, FR.lrX + max(S.press, 0.2) * S.V * sa * b, FR.lrG + alphaB
+      if FR.lrN >= 200 then
+        local q = clamp(FR.lrA / FR.lrX, 0.2, 5); FR.lrN = 0
+        if abs(q - 1) <= (FR.lrG > 200 * 4 and 0.15 or 0.25) then FR.lrQ = 0 elseif abs(q - FR.lrQ) > 0.05 then FR.lrQ = q
+        else for j = 8, 20 do NP[j] = clamp(FR.npB[j] * (q + FR.lrQ) / 2, 3, 20000) end; FR.npB, FR.lrL = nil, true; FR.lrOff("lift"); if CFG.profile then FR.refit = true end end
+      end
+    end
+    if see and not FR.lrn() and not FR.lrL then FR.nAir = nil; CFG.liftN = liftNat(S.press)      -- (learning is off)
+    elseif see then
       local L = S.mass * (S.grav * cos(rad(S.fpa)) + S.V * rad(S.fpaRate or 0)) / cb - (thrCmd * CFG.thrustMax) * sin(rad(alphaB))
       local Nest = L / (max(S.press, 0.2) * S.V * sa)
       if CFG.profile and (FR.lfLv or 0) == 0 and abs(S.q) < 1.5 and S.press > 0.25 then FR.wingTick(alphaB, L / (S.press * S.V)) end
@@ -961,7 +979,7 @@ function FR.airK(y)      -- the same for ground at any height y
   y = round((y or CFG.groundY) * 2) / 2; local k = C[y]
   if not k then
     if C.n > 400 then C = { pts = AIR.pts, base = AIR.base, n = 0 }; FR.kC = C end; C.n = C.n + 1
-    k = clamp(pressAt(CFG.groundY + CFG.gearOffset) / max(pressAt(y + CFG.gearOffset), 0.3), 1, 1.7)      -- lift = pressure x speed: straight proportion
+    k = clamp(pressAt(CFG.groundY + CFG.gearOffset) / max(pressAt(y + CFG.gearOffset), 0.3), 0.55, 1.7)      -- lift = pressure x speed: straight proportion. (Below 1: a runway far under sea level, where the air is denser. With at least 1 it came to Y -60 with 88 m/s instead of 58, rose again in every flare and went around for ever: the owner, 2026-12-26)
     C[y] = k
   end
   return k
@@ -1106,8 +1124,21 @@ local NOSE = CFG.noseLen or 40           -- nose ahead of the reference point: m
 -- distance ~ V/0.29 = 3.45 V; 5 = 45 % margin.
 local function stopD(V) return V * (CFG.wheelBrakes and 1.7 or 5) end
 local function pmax(t) local m = 0; for _, v in ipairs(t or {}) do m = max(m, v) end; return m end
+-- LEARNING OFF (PLANE page, or /learning off): what was measured on this aircraft stays as it is. What was never measured is still measured once, and an aircraft
+-- that has not landed yet learns until it has. Thrust and fuel are no learned habits but the state of the engines today: they are always measured.
+function FR.lrn() return not FR.set.noLrn or CFG.profile and not LEARN.flown or false end
+function FR.lrOff(what) if not FR.lrW or FR.lrW == "lift" and FR.lrS then FR.lrW = what; FR.lrS = nil end end      -- it no longer flies as learned: said once (FR.lrTick), and shown on the PLANE page
+function FR.setLrn(on)
+  FR.set.noLrn = not on or nil; saveT("/apset.txt", FR.set); FR.lrW, FR.lrS, FR.lrL, FR.npB = nil, nil, nil, nil
+  return on and "LEARNING ON" or FR.lrn() and "LEARNING STOPS AFTER THE FIRST LANDING" or "LEARNING OFF: THE VALUES STAY AS THEY ARE"
+end
 local function learn(k, v)
   FR.appC = nil
+  if not FR.lrn() and type(LPERF[k]) == "table" and #LPERF[k] > 0 and not (LPERF.def and LPERF.def[k]) then
+    local to = k:sub(1, 2) == "to"
+    if (to and v or v / FR.vapX()) > 1.25 * pmax(LPERF[k]) + 20 * min(FR.sv or 1, 1) then FR.lrOff(to and "takeoff" or "landing") end
+    return
+  end
   if type(LPERF[k]) ~= "table" then LPERF[k] = {} end
   if LPERF.def and LPERF.def[k] then LPERF[k] = {}; LPERF.def[k] = nil end      -- the first own value replaces the estimate
   if k:sub(1, 2) ~= "to" then v = v / FR.vapX() end
@@ -1148,7 +1179,7 @@ end
 -- (the short flare of a slow plane in calm air learns for itself: with what two long ones had taught, the glideslope lay 230 m too early and the real
 -- propeller plane touched 31 m behind the start of the runway instead of 170)
 function FR.tdKey(a) return (a.stp and "x" or a.gs < 4.5 and "n" or "s") .. (FR.flFit() and "c" or "") end
-function FR.tdLearn(e, a) FR.appC = nil; local L = type(LPERF.tdE) == "table" and not LPERF.tdE[1] and LPERF.tdE or {}; LPERF.tdE = L; local k = FR.tdKey(a); local t = L[k] or {}; L[k] = t
+function FR.tdLearn(e, a) FR.appC = nil; local L = type(LPERF.tdE) == "table" and not LPERF.tdE[1] and LPERF.tdE or {}; LPERF.tdE = L; local k = FR.tdKey(a); local t = L[k] or {}; L[k] = t; if #t > 0 and not FR.lrn() then return end
   t[#t + 1] = round(clamp(e, -250, 250)); while #t > 3 do table.remove(t, 1) end; saveT("/lperf.txt", LPERF) end
 function FR.tdBias(a) local t, n = type(LPERF.tdE) == "table" and LPERF.tdE[FR.tdKey(a)] or {}, 0; for _, v in ipairs(t) do n = n + v end; return #t > 0 and round(n / (#t + (CFG.profile and #t < 3 and 0.5 or 0))) or 0 end      -- (one landing alone is not believed whole)
 function FR.tdOf(a) return round(a.aim + FR.flX(a) + (a.tdB or 0)) end      -- where it will touch down, from the start of the runway
@@ -1964,7 +1995,8 @@ FR.WORDS = {
   { "^ONE ENGINE CANNOT", 3, "TOO WEAK TO STAY UP: LANDING STRAIGHT AHEAD", function() return FR.em ~= nil end },
   { "^THRUST IS BACK", 1, "THE ENGINES ARE BACK: FLYING ON" }, { "^FLYING ON", 1 },
   { "^LANDED: ENGINE OUT", 2, "LANDED: AN ENGINE STOPPED IN FLIGHT" },
-  { "^NO DRILL: THE ENGINE", 1, "PRACTICE NEEDS THE ENGINE CHECK: SWITCH IT ON" }, { "^ENGINE CHECK", 0 }, { "^FLIGHTS ARE", 0 }, { "^RECORDED FLIGHTS", 0 }, { "^FLIGHT LOG", 0 },
+  { "^NO DRILL: THE ENGINE", 1, "PRACTICE NEEDS THE ENGINE CHECK: SWITCH IT ON" }, { "^ENGINE CHECK", 0 }, { "^FLIGHTS ARE", 0 }, { "^RECORDED FLIGHTS", 0 }, { "^FLIGHT LOG", 0 }, { "^LEARNING", 0 },
+  { "^LONGER (%u+) THAN LEARNED", 2, "LONGER %1 THAN LEARNED: SWITCH LEARNING ON (PLANE)" }, { "^THE WINGS LIFT DIFF", 2, "THE WINGS LIFT DIFFERENTLY NOW: MEASURED AGAIN" },
   { "^NO DRILL", 1, "NO PRACTICE WITH PROPELLERS" }, { "^DRILL ENDED", 2, "PRACTICE ENDED: TOO WEAK TO STAY UP" }, { "^DRILL: ENGINE (%d+) OFF", 1, "PRACTICE: ENGINE %1 IS OFF" },
   { "TAKE OFF AGAIN = GO ANYWAY$", 0, nil, nil, "warn" }, { " MISSING: ", 2 }, { "^PLANE WAS CHANGED", 2 }, { "^STILL CHECKING", 0 }, { "^NOTED: ", 0 }, { "^PARTS OK", 0 },
   { "^ENGINE THRUST IS", 0 }, { "^ENGINES WEIGHED", 0 },
@@ -2672,7 +2704,8 @@ local function lnav(bankLim)
   local err = wrap180(want - S.trk); if CFG.profile and abs(err) > 135 and err * S.roll < 0 and abs(S.roll) > 8 and bend == 0 and M.lat == "LNAV" and M.phase == "AIR" then err = err - (err > 0 and 360 or -360) end
   if FR.hmId and not FR.hmOff and abs(err) > 100 and bend == 0 and M.lat == "LNAV" and M.phase == "AIR" and real.ra > 25 then local s = FR.arcPick(err, bankLim); if s and s * err < 0 then err = err + 360 * s end end
   FR.bendB = bend ~= 0 and abs(bend) or nil
-  if CFG.profile and M.lat == "LOC" and bend == 0 and abs(xtk) < 80 and abs(err) < 3 and not real.onGround then
+  -- (only when it really sits beside the line: collected while it was still turning in, it pushed a slow roller 17 m to the side for the whole final)
+  if CFG.profile and M.lat == "LOC" and bend == 0 and abs(xtk) < 80 and abs(err) < 3 and abs(S.gs * sin(rad(wrap180(S.trk - crs)))) < 0.5 and not real.onGround then
     FR.locI = clamp((FR.locI or 0) + 0.35 * FR.turnW(bankLim) * FR.ktrk(bankLim) * err * clamp(real.dt or 0.05, 0, 0.2), -4, 4)
   elseif M.lat ~= "LOC" or bend ~= 0 then FR.locI = 0 end
   local bk = clamp(FR.ktrk(bankLim) * err + bend + (CFG.profile and FR.locI or 0), -max(bankLim, abs(bend) + 5), max(bankLim, abs(bend) + 5)); FR.xNow = nil
@@ -2722,6 +2755,13 @@ function FR.logWrite()
     if a > 0 and a + #t > min(CFG.logMax or 200000, 0.4 * room) then if fs.exists("/log.old") then fs.delete("/log.old") end; fs.move("/log.csv", "/log.old") end
     local f = fs.open("/log.csv", "a"); f.write(t); f.close()
   end) then if fs.exists("/log.old") then pcall(fs.delete, "/log.old") else pcall(fs.delete, "/log.csv") end end
+end
+function FR.lrTick()
+  if FR.dmpS and M.phase == "PARKED" then FR.dmpS = nil; saveT("/fms_learn.txt", LEARN) end
+  if FR.lrW and not FR.lrS and (M.phase == "PARKED" or M.phase == "AIR" and S.clk - (FR.lrT or S.clk) > 15) then FR.lrS = true
+    msg(({ landing = "LONGER LANDING THAN LEARNED", takeoff = "LONGER TAKEOFF THAN LEARNED" })[FR.lrW] or "THE WINGS LIFT DIFFERENTLY NOW") end
+  if M.phase == "PARKED" then FR.lrL, FR.npB = nil, nil; if FR.lrW == "lift" and FR.lrS then FR.lrW = nil end end
+  if M.phase ~= "AIR" then FR.lrT = nil else FR.lrT = FR.lrT or S.clk end
 end
 -- /log.csv is written only when the pilot switches the recording of the flights on (MORE > LOGBOOK, or /flightlog on): it would fill the disk. The logbook with the landings is always kept
 function FR.logSize() local n = 0; for _, p in ipairs({ "/log.csv", "/log.old" }) do pcall(function() if fs.exists(p) then n = n + fs.getSize(p) end end) end; return n end
@@ -3924,6 +3964,9 @@ function FR.fit()
   -- (a choice made for another weight, or before the first flight with the speeds of another aircraft: 5 less than 17 was shown as 12, and the step back was refused)
   if FR.set.dVapp then local lo, hi = FR.vapLim(); local d = clamp(FR.set.dVapp, lo, hi); if d ~= FR.set.dVapp then FR.set.dVapp = d ~= 0 and d or nil; FR.vapSync() end end
   -- distances never flown on this aircraft: those of the first one, scaled with the speed
+  FR.lperfFit()
+end
+function FR.lperfFit()
   for k in pairs(LPERF.def or {}) do
     local f = (k == "roll" or k == "rollS") and FR.sv or FR.sv ^ 2
     if k == "to" and FR.prop and LEARN.known then f = f * FR.propRun() end
@@ -5659,6 +5702,22 @@ function FR.ahead(fpaT)
   end
   return fpaT
 end
+-- The half minute of small bank changes (TUNE) tells well how hard the ailerons push, but not always how much the wings hold against it: a real airliner came out with a
+-- damping of 0.87 instead of 2.4, was steered as if it rolled three times as fast, swung 13 m to both sides of the runway and had to go around (2026-12-26). In every
+-- turn it can be seen: push of the ailerons = damping x roll rate + something constant. That is measured all the time, and the learned value follows it.
+function FR.dampTick(y, dt)
+  local D = FR.dmp; if not D or D.e ~= CFG.ailEff then D = { e = CFG.ailEff, p = S.p, y = y, t = 0, w = 0, sp = 0, sy = 0, pp = 0, py = 0, yy = 0 }; FR.dmp = D end
+  local g, k = min(dt / 1.5, 1), 1 - min(dt / 90, 1); D.p, D.y = D.p + (S.p - D.p) * g, D.y + (y - D.y) * g
+  D.w, D.sp, D.sy = D.w * k + dt, D.sp * k + D.p * dt, D.sy * k + D.y * dt
+  D.pp, D.py, D.yy = D.pp * k + D.p * D.p * dt, D.py * k + D.p * D.y * dt, D.yy * k + D.y * D.y * dt
+  D.t = D.t + dt; if D.t < 25 or not (LEARN.mdl and LEARN.mdl.ailEff) or FR.tune then return end
+  D.t = D.t - 2
+  local vp, vy = D.pp / D.w - (D.sp / D.w) ^ 2, D.yy / D.w - (D.sy / D.w) ^ 2; local c = D.py / D.w - D.sp * D.sy / D.w ^ 2
+  if vp < 0.12 * min(FR.sv or 1, 1) or c <= 0 or c * c < 0.75 * vp * vy then return end      -- (too little rolling, or something else rolls it)
+  local d = clamp(c / vp, 0.05, 20); D.d = d; if abs(d / CFG.pDamp - 1) < 0.12 then return end
+  CFG.pDamp = CFG.pDamp + clamp(d - CFG.pDamp, -0.2 * CFG.pDamp, 0.3 * CFG.pDamp); FR.ailA, FR.ailM = nil, nil
+  if FR.lrn() then LEARN.mdl.pDamp = CFG.pDamp; FR.dmpS = true end
+end
 function FR.reversed(uR, uP, dt)
   local R = FR.rev
   if not R or S.clk - R.t > 0.5 then R = { q = S.q, p = S.p, uR = uR, uP = uP, a = 0, b = 0, c = 0, d = 0 }; FR.rev = R end
@@ -5668,6 +5727,7 @@ function FR.reversed(uR, uP, dt)
   local mP = (CFG.elCv and (S.q - R.q) / dt + vp * (CFG.elMa * S.alpha - CFG.elCv)) or ((S.q - R.q) / dt + CFG.elMa * S.alpha * vp - (CFG.profile and CFG.elC / 88 * vp or CFG.elC))
   if CFG.profile then mP = mP + (CFG.qDamp or 0.3) * S.q end      -- a fast steady swing against the elevator is no small matter: the damping holds it steady
   local mR = (S.p - R.p) / dt + CFG.pDamp * S.p
+  if CFG.profile and FR.deadN == 0 and abs(S.beta) < 8 and not S.onGround then FR.dampTick(CFG.ailEff * vp * R.uR - (S.p - R.p) / dt, dt) end
   R.q, R.p = S.q, S.p
   local xP, xR = CFG.elEff * vp * R.uP, CFG.ailEff * vp * R.uR
   R.a = R.a + (mR * xR - R.a) * g; R.b = R.b + (xR * xR - R.b) * g
@@ -5863,7 +5923,10 @@ local function control()
       -- soon too late to stop: from here on all the thrust there is, until it flies. Eased back, it got no faster just below the lift-off speed
       if CFG.profile and rem < stopD(S.V) + 3 * S.V + NOSE + 20 then M.full = true end
       -- (a plane whose wheels are leaving the ground is not called off: it fell back from 5 m)
-      if rem < stopD(S.V) + NOSE + 20 and not (M.rotate and FR.liftD() < rem) and not FR.goOn(rem) and not (CFG.profile and S.ra > 0.5 and S.vs > 0.5) then
+      -- (its springs come up first, at 0.2 m/s: a brand-new setup was called off with its springs out and 300 m to go, real flight 2026-12-26. While it keeps rising it may go on
+      -- for as long as it can really still stop: stopD has some in hand: from 59 m/s it took 250 m, 4.2 V)
+      local U = FR.sprU; if not U or U.id ~= M.toT or S.clk - U.t > 1 then U = { id = M.toT, t = S.clk, ra = S.ra, up = U and U.id == M.toT and S.ra - U.ra > 0.1 }; FR.sprU = U end
+      if rem < stopD(S.V) * ((U.up or S.ra - U.ra > 0.1) and S.ra > 0.5 and S.vs > 0 and 0.9 or 1) + NOSE + 20 and not (M.rotate and FR.liftD() < rem) and not FR.goOn(rem) and not (CFG.profile and S.ra > 0.5 and S.vs > 0.5) then
         if CFG.profile then FR.flyOn = now() end
         M.phase = "ROLLOUT"; M.tdT = now() - 2; M.td = nil; setThrust(0); msg(FR.first and FR.noFly(M.vT and S.clk - M.vT > 2) or "RTO: RUNWAY END" .. FR.thinS()); return
       end
@@ -6043,7 +6106,7 @@ local function control()
         local d = sqrt((S.x - M.toPos.x) ^ 2 + (S.z - M.toPos.z) ^ 2); M.toPos = nil
         if d > 80 * min(FR.sv ^ 2, 1) and d < 2000 and not M.toMix then learn(M.quick and "toQ" or M.flex and FR.fxKey(tox) or FR.toKey(tox), d / FR.farK(groundY, 0.8)) end
       end
-      if CFG.profile and FR.vGnd then local v = FR.vGnd / FR.vk(); LEARN.vlo = LEARN.vlo and (LEARN.vlo + v) / 2 or v
+      if CFG.profile and FR.vGnd and (FR.lrn() or not LEARN.vlo) then local v = FR.vGnd / FR.vk(); LEARN.vlo = LEARN.vlo and (LEARN.vlo + v) / 2 or v
         if not (M.flex or M.toMix or FR.prop) and FR.ac and FR.ac.a0 and FR.ac.id == M.toT then LEARN.toA = LEARN.toA and (LEARN.toA + FR.ac.a0) / 2 or FR.ac.a0 end; saveT("/fms_learn.txt", LEARN) end
       if M.try1 and M.try1 > 0 then if FR.elOk() or S.q < FR.nwQ + 0.5 then FR.tryOff() else saveT("/fms_cfg.txt", { sign = CFG.sign }) end end      -- (kept only if the nose came up faster with it; the check in the air has the last word)
       M.try1 = nil
@@ -7513,6 +7576,8 @@ local function cmd(line)
   elseif c == "ground" and (a[2] == "on" or a[2] == "off") then msg(FR.setGround(a[2] == "on"))
   elseif c == "flightlog" then      -- flightlog on | off | delete
     msg(a[2] == "delete" and FR.logClear() or (a[2] == "on" or a[2] == "off") and FR.setLog(a[2] == "on") or ("FLIGHT LOG %s, %d KB"):format(FR.set.log and "ON" or "OFF", math.ceil(FR.logSize() / 1000)))
+  elseif c == "learning" then      -- learning on | off
+    msg((a[2] == "on" or a[2] == "off") and FR.setLrn(a[2] == "on") or "LEARNING IS " .. (FR.set.noLrn and "OFF" or "ON"))
   elseif c == "engcheck" then      -- engcheck on | off
     if a[2] ~= "on" and a[2] ~= "off" then msg("ENGINE CHECK: " .. (FR.set.noEng and "OFF" or "ON")) else msg(FR.setEng(a[2] == "on")) end
   elseif c == "limits" then msg(FR.setExt(a[2] == "ext" or a[2] == "extended"))
@@ -7564,9 +7629,10 @@ local function cmd(line)
       end
     else msg(airLoad()) end
   elseif c == "lperf" and a[2] == "reset" then
-    FR.lperfDefaults(true)
-    FR.del("/lperf.txt")
-    msg("LEARNED DISTANCES RESET")
+    for k in pairs(LPERF) do if k ~= "nb" and k ~= "soft" then LPERF[k] = nil end end      -- (where it touches down belongs to it; and the estimates are those of this aircraft, not of the first one)
+    FR.lperfDefaults(true); if CFG.profile then FR.lperfFit() end; FR.appC = nil
+    FR.del("/lperf.txt"); local off = FR.set.noLrn; if off then FR.setLrn(true) end      -- (forgotten to be learned anew)
+    msg("LEARNED DISTANCES RESET" .. (off and ", LEARNING IS ON" or ""))
   elseif c == "rwy" and a[2] == "set" and a[3] then   -- rwy set APT[/NN] [elev] : runway threshold at present position/heading
     local crs = round(S.hdg * 10) / 10
     local apt = a[3]:upper():match("^[^/]+"); local id = a[3]:upper():find("/") and a[3]:upper()
@@ -8020,7 +8086,7 @@ function FR.tripEnd()
   if not T or not T.sink or not T.dest or not T.t1 then return end
   local dt = T.t1 - T.t0; local f1 = FR.fuelAll()
   FR.last = { from = T.from, dest = T.dest, sink = T.sink, side = T.side, d = T.d, t = dt, fuel = T.fuel and f1 and not (FR.fuel.fed or LEARN.fed) and max(0, T.fuel - f1) or nil }
-  if T.d > 8000 and dt > 30 then LEARN.vavg = round((LEARN.vavg and (0.6 * LEARN.vavg + 0.4 * T.d / dt) or T.d / dt) * 10) / 10; saveT("/fms_learn.txt", LEARN) end
+  if T.d > 8000 and dt > 30 and (FR.lrn() or not LEARN.vavg) then LEARN.vavg = round((LEARN.vavg and (0.6 * LEARN.vavg + 0.4 * T.d / dt) or T.d / dt) * 10) / 10; saveT("/fms_learn.txt", LEARN) end
   local L = loadT("/logbook.txt", {}); L[#L + 1] = FR.last; while #L > 30 do table.remove(L, 1) end; saveT("/logbook.txt", L)
 end
 -- seconds to add to the time for the bare way from place i of list L on: planned circles, and turning round at the start of it.
@@ -8427,7 +8493,7 @@ local function controlLoop()
     if FR.nfA[1] and n % 10 == 6 then local okN, eN = pcall(FR.nfTick); if not okN then FR.hmErr = eN end end
     if FR.hmLt then pcall(FR.hmLate) end
     if FR.hmCo then local okH, eH = pcall(FR.hmRun); if not okH then FR.hmCo, FR.hmErr = nil, eH end end
-    if n % 40 == 9 then pcall(FR.fuelTick); pcall(FR.tryTick); pcall(FR.tripTick) end
+    if n % 40 == 9 then pcall(FR.fuelTick); pcall(FR.tryTick); pcall(FR.tripTick); pcall(FR.lrTick) end
     if n % 10 == 4 then queue(function() pcall(FR.radarRead) end) end
     if n % 1200 == 700 then queue(function() pcall(FR.mapSave) end) end
     if n % 20 == 7 or (M.phase == "TAKEOFF" and (n % 5 == 2 or FR.tw and not FR.thrKnown)) then queue(function() pcall(FR.thrProbe) end) end

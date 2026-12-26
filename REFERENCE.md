@@ -191,6 +191,8 @@ The row above the bottom buttons speaks plain words. **White on red** is a dange
 | HOLDING HEADING: PICK A DESTINATION | After a restart it does not know a trip to go on with. Tap DIVERT. |
 | THE COMPUTER RESTARTED: ROLLING TO A STOP / TAKEOFF REJECTED: THE COMPUTER RESTARTED | It stops on the runway. Then start again (turn round first if there is not enough runway left). |
 | FILE DAMAGED: OLDER COPY USED (...) / ... LOST | The power went while something was saved. Check what is named there (for SAVED RUNWAYS: the AIRPORTS page) before you fly. |
+| LONGER LANDING (or TAKEOFF) THAN LEARNED: SWITCH LEARNING ON | Learning is off, and the plane needed at least a quarter more runway than it had learned. Once can be the wind. If it comes again, tap PLANE > LEARNING OFF. |
+| THE WINGS LIFT DIFFERENTLY NOW: MEASURED AGAIN | The wings carry clearly more or less than learned (at least 15 %), as after a rebuild. The plane has already corrected it. If you rebuilt it, read it into the desktop program again. |
 | THE AIR SETTING DOES NOT FIT THIS WORLD | PLANE > AIR CURVES, choose one that says *fits*. |
 | AIR CURVE ... CANNOT BE READ: USING DEFAULT | The file of that curve is damaged. Import it again. |
 | THE PROPELLERS LOOK TOO WEAK: MORE SAILS, OR LESS WEIGHT · THE SPEED CONTROL OF PROPELLER 1 IS NOT THERE | Repair that before you fly. See *Planes with propellers*. |
@@ -223,7 +225,7 @@ Row 2 has tabs: **FLY**, **MAP**, **FPLN** (flight plan), **AIRPORTS**, **PERF**
   take off there before you save. You may look at other tabs meanwhile; BACK throws a new runway away.
 - **PLANE** shows what this plane needs (landing, short-field landing and takeoff distance, learned from its own
   flights), the air (pressure at the plane, top height, gravity, which air curve is in use, see "Air curves" below) and the
-  room under nose, tail and wing tips. *short field* is the distance for a short runway, with a firmer landing. FORGET LEARNED (two taps) goes back to estimates. FLIGHT DATA shows the exact numbers: position, heading and track, how far off the route and off the path it is, how far to the descent, flaps.
+  room under nose, tail and wing tips. *short field* is the distance for a short runway, with a firmer landing. FORGET (two taps) goes back to estimates and switches learning on. LEARNING ON / OFF: see "Learning on or off" below. FLIGHT DATA shows the exact numbers: position, heading and track, how far off the route and off the path it is, how far to the descent, flaps.
 - **Arriving from the wrong side:** when the plane is sent to the approach from close to the airport, it now flies a
   base leg first instead of trying a turn that is too sharp.
 
@@ -572,7 +574,7 @@ The same page shows the hills before each of your runways, suggests a terrain li
 
 From then on, without any typing:
 
-- **Hills before a runway** are known. It no longer asks *HILLS BEFORE IT?* where the map covers the way in, picks the slope that clears them, or says that the hill is too high. A top you typed, or "NO", still counts more than the map.
+- **Hills before a runway** are known. It no longer asks *HILLS BEFORE IT?* where the map covers the way in, picks the slope that clears them, or says that the hill is too high. If the other end of the runway is free, one tap on TAKE OFF offers it. A top you typed, or "NO", still counts more than the map.
 - **The route goes round peaks** that are too high: ROUTE GOES ROUND THE PEAKS. The points RND1, RND2 ... on the way are the bends it added. If there is no way, it says so before the takeoff.
 - **It keeps checking in flight.** Every three seconds the plane works out where the rest of the route will take it, with its real speed and bank, and also a little slower, because a turn costs speed and is then tighter. If a peak is in that path, it changes the route in time (ROUTE GOES ROUND THE PEAKS). If it finds no way at all, it circles where there is room and asks: NO WAY ROUND THE PEAKS: HOLDING. PICK ANOTHER RUNWAY. While it circles it keeps looking, and goes on by itself when it finds a way (FOUND A WAY ROUND THE PEAKS: GOING ON). If you press HOLD among mountains, it may first fly a little to the side, to a place where the whole circle is clear. If there is no such place near by, it stays on its way. It can only avoid hills that are on the map: land that nobody has seen yet counts as unknown. For a hold it takes land the map knows, if there is room.
 - **No endless detours.** Sometimes a way shows up from far away and is gone again close by. After four failed attempts in more than four minutes, without getting nearer to the place, the plane stops trying, circles and asks WHERE TO. If nobody answers, it looks for another runway after about 2 to 3 minutes; that can also be the same runway from the other side.
@@ -661,7 +663,7 @@ Every button also has a key, shown in brackets, for grey computers. If the setup
 
 If the nose stays down on the first takeoff, the computer tries the elevator the other way round by itself (THE CONTROLS WORKED THE WRONG WAY: CORRECTED). This does not always save the plane.
 
-On the first long straight stretch above 60 m the plane makes small movements for 30 seconds to measure how it answers. To repeat that: PERF > SYSTEMS > TUNE.
+On the first long straight stretch above 60 m the plane makes small movements for 30 seconds to measure how it answers. To repeat that: PERF > SYSTEMS > TUNE. After that it checks in every turn how quickly it really rolls and corrects the value by itself, so a measurement that went wrong does not stay. (Up to 3.5.10 it could stay, and the plane then swung from side to side on the approach.)
 
 Engines on one side only do not work. Without a rudder it flies; without a typewriter it flies too, but nobody can take over by hand. Any number of engines, one or several steered wheels and any weight work. A big advanced monitor becomes a touch display. A throttle lever is only used if it touches the computer. Planes that park nose-high on a tail wheel are the least tested kind.
 
@@ -790,6 +792,20 @@ every takeoff and rescales itself: ENGINE THRUST IS x1.10 - ADJUSTED. It keeps t
 - The lever shows engine power: 15 of 15 is everything the engines have. Takeoff uses all of it.
 - Taxi by lever fades the thrust out towards 16 m/s, however far the lever is pushed.
 
+## Learning on or off (PLANE > LEARNING ON)
+
+Learning is on by default. One tap switches it off or on, in PRO mode `/learning off` and `/learning on`. The switch is saved.
+
+| | Learning off |
+|---|---|
+| Landing and takeoff distances, touchdown point, lift-off speed, usual trip speed | stay as they are. What was never measured is measured once |
+| Lift of the wings | stays as it is. Only if it is off by 15 % or more for 20 seconds (in a fast cruise 25 %), it is measured again on that flight, for safety |
+| Thrust, fuel use, engine check | always measured: they depend on the fuel and the server |
+| How quickly it rolls | corrected during the flight if it is wrong, but not saved |
+| TUNE, and the measuring of landing flaps | only happen once or when you ask for them, so the switch does not change them |
+
+A plane that has never landed learns until its first landing, also with learning off. FORGET switches learning on. `clone` copies the switch together with the learned values. Helicopters and other hovering aircraft do not have this switch: they correct their thrust all the time to hold their height.
+
 ## Air curves (PLANE > AIR CURVES)
 
 The air curve says how thin the air gets with height. It sets the plane's top height. Curves are kept as presets:
@@ -813,6 +829,12 @@ Two ways to import a file:
 - Put the file into the computer's `/air` folder as `NAME.json`.
 
 **In the desktop program** the curve decides the top height, the speeds and the test flights. An aircraft picked from a world gets that world's own curve (data packs that are switched on, and mods). For a schematic you choose it in step 4, **Change how it flies > Air of the world**: normal, a world on this computer, or a file (`.json`, or a data pack `.zip` or mod `.jar`; you can also drop it on the page). The choice is remembered for that aircraft. It is a copy: if the world's curve changes later, choose it again. It is not written to the aircraft, which uses the curve chosen under PLANE > AIR CURVES.
+
+**Bring a curve into the desktop program:** drop the server's data pack (.zip) or .json file on the page. Or copy the curve as text and paste it there (Ctrl+V). A piece like `"pressure_function": [ ... ]` is enough.
+
+**Give a test world the same air:** click **Air of a test world ...** under the list of worlds in step 1 (or **Give a test world this air ...** in step 4), choose the air and the world, then **Set the air**. It counts from the next time the world is opened. *Normal air* takes it back. The program writes a small data pack called `protopilot_air` into the world and touches no other data pack.
+
+**Runways far below sea level**, as in a superflat world at Y -60: the air is denser there, up to 1.5 times with the usual air. The plane lands slower to match. (Up to version 3.5.10 it kept the sea-level speed, floated and went around again and again.)
 
 ## Clearance under the tail, nose and wing tips (no sensors)
 
@@ -971,7 +993,7 @@ With the mod **HUD Glasses CC**: put its HUD modem next to the computer, hold th
 A program for your PC. Its six steps: choose the aircraft, look at it, will it fly, tune, install, after flying.
 - **Windows:** double-click `Protopilot.exe`. Nothing else is needed. Windows may warn about an unknown program: *More info*, *Run anyway*.
 - **Linux:** unpack `Protopilot-linux.tar.gz`, double-click `Protopilot-linux`.
-- **Mac, or if you prefer to use your own Python:** unpack `Protopilot-3.5.10.zip` and double-click the start file.
+- **Mac, or if you prefer to use your own Python:** unpack `Protopilot-3.5.11.zip` and double-click the start file.
 - It opens in its own window. Closing the window ends the program.
 - It works for planes, helicopters, multicopters, VTOLs and airships.
 - The one-file versions bring all they need. The zip runs on Python 3.9 or newer; if Windows has none, its start file offers to install it: press Y. Its test flights borrow the Java of your Minecraft launcher and the Lua inside CC: Tweaked.

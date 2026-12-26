@@ -2622,7 +2622,8 @@ local function scrPlane(t)
   local toMin = A.toNeedMin and A.toNeedMin() or A.toNeed()
   row(6, "Takeoff dist", toMin .. " m")
   local dT, dL = L.def and (L.def.to or L.def.roll), L.def and L.def.roll
-  if dT and dL then row(7, "Not flown yet:", "estimates", colors.orange)
+  if A.FR.lrW then row(7, "No longer matches", A.FR.lrW, colors.orange)
+  elseif dT and dL then row(7, "Not flown yet:", "estimates", colors.orange)
   else local n = dL and 0 or #(L.roll or {}) + #(L.rollS or {}); row(7, "Learned from", n .. ((n == 1) and " landing" or " landings")) end
   tx(t, 2, 9, "AIR", colors.cyan, colors.black)
   row(10, "Air pressure", fmt("%.2f", S.press or 0), ((S.press or 1) < (AIR.minP or 0.51) + 0.05) and colors.orange or colors.white)
@@ -2645,7 +2646,8 @@ local function scrPlane(t)
   bottom(t, {
     { "FLIGHT DATA", colors.blue, nil, function() EZ.scr = "data" end },
     { "AIR CURVES", colors.blue, nil, function() EZ.scr = "air"; EZ.pg = 0; EZ.airL = nil end },
-    { ezArmed("lp") and "TAP AGAIN" or "FORGET LEARNED", ezArmed("lp") and colors.orange or colors.gray, nil,
+    { A.FR.set.noLrn and "LEARNING OFF" or "LEARNING ON", A.FR.set.noLrn and colors.gray or colors.green, nil, function() return A.FR.setLrn(A.FR.set.noLrn) end },
+    { ezArmed("lp") and "TAP AGAIN" or "FORGET", ezArmed("lp") and colors.orange or colors.gray, nil,
       function() if ezArm("lp") then F.cmd("lperf reset"); return "LEARNED DISTANCES FORGOTTEN" end end },
   })
 end
@@ -2794,7 +2796,7 @@ local function scrReady(t)
   for _, w in ipairs(PLAN.wps) do pts[#pts + 1] = w end
   for _, w in ipairs(approachItems(PLAN)) do pts[#pts + 1] = w end
   for _, w in ipairs(pts) do rem = rem + sqrt((w.x - lx) ^ 2 + (w.z - lz) ^ 2); lx, lz = w.x, w.z end
-  local lg = A.FR.lg; local run = lg and lg.left; local hillBad = rw and not A.FR.unk(PLAN.dest) and A.APP(rw).obsBad and not A.APP(rw).nfBad; local znBad = rw and A.FR.nfBad(PLAN.dest)
+  local lg = A.FR.lg; local run = lg and lg.left; local hillBad = rw and not A.FR.unk(PLAN.dest) and A.APP(rw).obsBad and not A.APP(rw).nfBad and not (A.FR.hmOpp and A.FR.hmOppD == PLAN.dest and APTS[A.FR.hmOpp]); local znBad = rw and A.FR.nfBad(PLAN.dest)
   EZ.keepW = nil; local W = EZ.lst(); local cT = A.FR.circT(PLAN.wps)
   tx(t, 2, 3, run and "NEXT LANDING" or apt and EZ.round == PLAN.dest and "ROUND TRIP, BACK TO" or "READY TO FLY TO", colors.lightGray, colors.black)
   tx(t, 2, 5, " " .. (apt or tostring(W.name)) .. " ", colors.black, colors.cyan)
@@ -2873,6 +2875,7 @@ local function scrReady(t)
         if not F.FUEL.hydOk then ezToast(CFG.steam and "NO STEAM POWER: LIGHT THE BOILER, FILL IN WATER" or "NO CONTROL POWER: THE CONTROLS CANNOT MOVE"); return end
         if A.FR and A.FR.terr and not A.FR.terr.kind then return "FIRST SAY HOW HIGH THE LAND IS. NOT SURE: HILLS" end
         if A.FR.unk(PLAN.dest) and A.FR.unkOk ~= PLAN.dest then return EZ.hillPage("ONE QUESTION ABOUT THE LANDING") end
+        if hillBad and A.FR.hmId and not (rw.tops and #rw.tops > 0) then A.FR.hmPre(); if A.FR.hmOpp then return "PEAKS IN THE WAY: BETTER " .. A.FR.hmOpp end end      -- (the map knows the hill, and that the other end is free)
         if hillBad then return EZ.hillPage("HILL TOO HIGH: OTHER SIDE, OR BACK AND CHANGE") end
         if ezArm("to") then
           EZ.tripLen = nil; EZ.any = nil; F.cmd("auto")
@@ -3901,7 +3904,7 @@ function MC.key(k)
       local w = {}
       for x in sp:sub(2):gmatch("%S+") do w[#w + 1] = x end
       if w[1] then w[1] = w[1]:lower() end
-      if w[2] and not w[2]:find("/") and not tonumber(w[2]) and (({ ap = 1, athr = 1, spd = 1, rwy = 1, wp = 1, air = 1, land = 1, ground = 1, drill = 1, engcheck = 1, flightlog = 1, sound = 1, fastcrz = 1, terrain = 1, flap = 1 })[w[1]]
+      if w[2] and not w[2]:find("/") and not tonumber(w[2]) and (({ ap = 1, athr = 1, spd = 1, rwy = 1, wp = 1, air = 1, land = 1, ground = 1, drill = 1, engcheck = 1, flightlog = 1, learning = 1, sound = 1, fastcrz = 1, terrain = 1, flap = 1 })[w[1]]
         or (w[1] == "hold" and not WPDB[w[2]] and ({ EXIT = 1, HERE = 1, CANCEL = 1, RESUME = 1, OFF = 1 })[w[2]:upper()])) then w[2] = w[2]:lower() end
       local c = table.concat(w, " "); sp = ""
       local ok, e = pcall(F.cmd, c); if not ok then flash(tostring(e):sub(1, 24)) end

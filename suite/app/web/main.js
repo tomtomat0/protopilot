@@ -64,7 +64,7 @@ function places(side) {
   if (!S.places) { swap(side, el('p', { class: 'dim' }, 'Looking for Minecraft ...')); return; }
   if (!S.places.length) { swap(side, el('p', {}, 'I found no Minecraft folder with worlds or schematics.'), el('p', { class: 'dim small' }, 'You can also drop a schematic (.nbt) on this page.'), other(true)); return; }
   const b = (label, path, note) => el('button', { class: S.list?.path === path ? 'on' : null, 'aria-pressed': String(S.list?.path === path), onclick: guard(() => list(path, label)), title: path }, el('span', {}, label), el('span', { class: 'dim small' }, note));
-  swap(side, ...S.places.flatMap(p => [el('h3', { title: p.launcher }, p.name), p.worlds.map(w => b(w.name, w.path, ago(w.played))), p.schematicCount ? b('Schematics', p.schematics, p.schematicCount) : []]).flat(), other(false));
+  swap(side, ...S.places.flatMap(p => [el('h3', { title: p.launcher }, p.name), p.worlds.map(w => b(w.name, w.path, ago(w.played))), p.schematicCount ? b('Schematics', p.schematics, p.schematicCount) : []]).flat(), el('button', { class: 'setair', title: 'Give a test world the same air as your server', onclick: guard(() => airBox()) }, 'Air of a test world ...'), other(false));
 }
 function latest() {      // the world that was played last: most players want the aircraft in there
   const W = S.places.flatMap(p => p.worlds).sort((a, b) => b.played - a.played)[0], q = S.places.find(p => p.schematicCount); if (W) return list(W.path, W.name); if (q) return list(q.schematics, 'Schematics');
@@ -99,7 +99,8 @@ function shelf(cards) {
 }
 async function take(files) {      // dropped or chosen files: a schematic, or what an autopilot wrote down
   const f = files.find(q => /\.nbt$/i.test(q.name)); if (S.step === LAND && !f && shown?.take) return shown.take(files); if (f) leave();
-  const own = !f && files.find(q => /\.(json|zip|jar)$/i.test(q.name)); if (own && S.view && S.step >= 1 && S.step <= 3) return takeAir(own);      // the air of a server
+  const own = !f && files.find(q => /\.(json|zip|jar)$/i.test(q.name)); if (own) return takeAir(own);      // the air of a server
+  if (!f) for (const q of files) if (/\.txt$/i.test(q.name) && q.size < 1e5 && CURVE.test(await q.text())) return airText(await q.text());
   if (!f) { if (files.some(q => /\.(csv|txt|old)$/i.test(q.name))) return readAfter(files); throw new Error('I can read Create schematics (.nbt), and the files of the autopilot (log.csv, logbook.txt ...).'); }
   const r = await fetch('upload', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-Name': encodeURIComponent(f.name) }, body: f }), a = await r.json(); if (!r.ok) throw new Error(a.error);
   S.step = 0; foot(); bar(); main.className = 'full'; const l = await list(a.path, a.label); if (l && l.sources.length === 1 && !l.sources[0].error) { await open({ list: S.list.job, index: 0 }); S.dropped = true; }
@@ -240,10 +241,28 @@ function airHint() {      // a world on this computer has its own air, and nobod
 function airPick() {
   const now = S.settings.air, L = S.airList || [], own = S.view.air, same = w => now && w.air.name === now.name && JSON.stringify(w.air.points) === JSON.stringify(now.points), at = L.findIndex(same), games = new Set(L.map(w => w.game)).size > 1;
   const s = el('select', { 'aria-label': 'Air of the world', onchange: () => { const v = s.value; if (v === 'file') { s.value = was; return airFile(); } return useAir(v === '' ? null : v === 'now' ? now : L[v].air); } }, el('option', { value: '' }, schematic() ? 'Normal air' : 'As in the world it stands in'), now && at < 0 ? el('option', { value: 'now' }, now.name || 'Your file') : null, L.map((w, i) => el('option', { value: i }, `World "${w.name}"${games ? ` (${w.game.split(/[\\/]/).filter(p => !/^\.?minecraft$/.test(p)).pop()})` : ''}${w.own ? ', own air' : ''}`)), el('option', { value: 'file' }, 'From a file of the server ...')), was = !now ? '' : at < 0 ? 'now' : String(at); s.value = was;
-  return el('div', { class: 'slider airpick' }, el('div', { class: 'top' }, el('h3', {}, 'Air of the world'), el('output', {}, own ? 'own air' : 'normal')), s, el('p', { class: 'dim small' }, S.airList ? null : 'Looking at your worlds ... ', own ? thinner(own.at) : 'Some servers change how thin the air gets with the height. That decides how high and how fast it can fly.', ' For a server, take its data pack (.zip) or the .json file with the air. On the aircraft itself you need not set anything.'));
+  return el('div', { class: 'slider airpick' }, el('div', { class: 'top' }, el('h3', {}, 'Air of the world'), el('output', {}, own ? 'own air' : 'normal')), s, el('p', { class: 'dim small' }, S.airList ? null : 'Looking at your worlds ... ', own ? thinner(own.at) : 'Some servers change how thin the air gets with the height. That decides how high and how fast it can fly.', ' For a server, take its data pack (.zip) or the .json file with the air, or copy the curve and paste it on this page (Ctrl+V). On the aircraft itself you need not set anything.'), el('button', { class: 'quiet setair', onclick: guard(() => airBox(S.settings.air || undefined)) }, 'Give a test world this air ...'));
 }
-function airFile() { const f = el('input', { type: 'file', accept: '.json,.zip,.jar', hidden: true, onchange: guard(async () => { f.remove(); if (f.files[0]) await takeAir(f.files[0]); }) }); document.body.append(f); f.click(); }
-async function takeAir(f) { const r = await fetch('upload', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-Name': encodeURIComponent(f.name) }, body: f }), a = await r.json(); if (!r.ok) throw new Error(a.error); await useAir(a.air); }
+function airFile() { const f = el('input', { type: 'file', accept: '.json,.zip,.jar,.txt', hidden: true, onchange: guard(async () => { f.remove(); if (f.files[0]) await takeAir(f.files[0]); }) }); document.body.append(f); f.click(); }
+const CURVE = /"pressure_function"|"altitude"\s*:/, counts = () => S.view && S.step >= 1 && S.step <= 3 && !$('dialog.airbox');      // counts: a curve that comes now is for the open aircraft
+async function readAir(f) { const r = await fetch('upload', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-Name': encodeURIComponent(f.name) }, body: f }), a = await r.json(); if (!r.ok) throw new Error(a.error); return a; }
+async function takeAir(f) { const a = await readAir(f); if (counts()) return useAir(a.air); return airBox(a.air); }
+const airText = t => takeAir(new File([t], 'Your curve.json'));      // pasted, or a marked text dropped on the page
+// a world on this computer gets the air of the server: then test flights in it are honest
+async function airBox(curve) {
+  if (!$('dialog.airbox')) document.body.append(el('dialog', { class: 'airbox', 'aria-label': 'Air of a test world', onclose: e => e.target.remove() })); const d = $('dialog.airbox'); if (!d.open) d.showModal();
+  if (!S.airList) { swap(d, el('p', { class: 'dim' }, 'Looking at your worlds ...')); await airs(); if (!d.isConnected) return; }
+  const key_ = a => JSON.stringify(a.points), played = new Map((S.places || []).flatMap(p => p.worlds).map(w => [w.path, w.played])), W = [...S.airList].sort((a, b) => (played.get(b.path) || 0) - (played.get(a.path) || 0)), from = W.filter((w, i) => w.own && W.findIndex(v => v.own && key_(v.air) === key_(w.air)) === i);
+  if (curve) d.mine = curve; const mine = d.mine; if (!W.length) return swap(d, el('h2', {}, 'Air of a test world'), el('p', {}, 'I found no world on this computer.'), el('div', { class: 'row end' }, el('button', { onclick: () => d.close() }, 'Close')));
+  const which = el('select', { 'aria-label': 'Which air' }, mine ? el('option', { value: 'mine' }, mine.name) : null, from.map(w => el('option', { value: w.path }, `As in "${w.name}"`)), el('option', { value: '' }, 'Normal air')), world = el('select', { 'aria-label': 'Which world', onchange: () => { d.to = world.value; say(); } }, W.map(w => el('option', { value: w.path }, w.name + (w.own ? ' (own air now)' : ''))));
+  const say = (t, ok) => swap(note, t ? [lamp(ok ? 'green' : 'red'), el('span', {}, t)] : null), note = el('p', { class: 'so', role: 'status' }), text = el('textarea', { rows: 4, spellcheck: 'false', placeholder: '"pressure_function": [ ... ]', 'aria-label': 'Paste the curve here', oninput: guard(async () => { if (CURVE.test(text.value)) try { airBox((await readAir(new File([text.value], 'Your curve.json'))).air); } catch (e) { say(e.message); } }) });
+  which.value = mine ? 'mine' : from[0]?.path ?? ''; if (curve) d.to ??= null; if (d.to) world.value = d.to;
+  const set = guard(async () => { const name = W.find(w => w.path === world.value).name, c = which.value === 'mine' ? mine : which.value ? W.find(w => w.path === which.value).air : null, a = await api('airset', { world: world.value, air: c }); S.airList = a.worlds.sort((x, y) => y.own - x.own); d.to = world.value; const keep_ = which.value; await airBox(); const s = d.querySelector('select'); if ([...s.options].some(o => o.value === keep_)) s.value = keep_;
+    d.say(`Done: "${name}" has ${c ? 'this air' : 'normal air'}. ${a.open ? 'The world is open now. Leave it and open it again, then it counts.' : 'It counts from the next time you open the world.'}`, true); if (S.view && S.step >= 1 && S.step <= 3) $('.airpick')?.replaceWith(airPick()); });
+  d.say = say; swap(d, el('h2', {}, 'Air of a test world'), el('p', {}, 'Give a world on this computer the same air as your server. Then an aircraft flies there as it does on the server.'),
+    el('label', { class: 'field' }, 'Which air?', which), el('label', { class: 'field' }, 'Or paste the curve here. You can also drop it on this page, as text or as a file.', text), el('label', { class: 'field' }, 'Which world?', world), note,
+    el('div', { class: 'row end' }, el('button', { class: 'quiet', onclick: () => d.close() }, 'Close'), el('button', { class: 'go', onclick: set }, 'Set the air')));
+}
 const STYLE = ['very gentle', 'gentle', 'normal', 'agile', 'very agile'], settled = () => { const q = $('#chosen'); if (q) q.textContent = chosen(); };
 const wing = () => S.view.kind === 'plane' || S.view.kind === 'unknown', usual = () => !wing() ? 'only a few seconds' : S.pace ? S.pace < 8 ? 'only a few seconds' : waiting({ left: S.pace, at: 0 }, 0).replace(' left', '') : '1 to 2 minutes';
 function chosen() { const q = S.settings; return [STYLE[(q.style ?? 0) + 2], q.cruise ? `cruise ${q.cruise} m/s` : 'cruise automatic', q.line ? `terrain line ${q.line}` : 'terrain line not set', wing() && q.runway ? `runway ${q.runway} blocks` : null, q.air ? `air of ${q.air.name}` : S.view.air ? 'air of its world' : 'normal air'].filter(Boolean).join(' · '); }
@@ -369,7 +388,8 @@ async function watch(r) {
 // ---------------------------------------------------------------- start
 let over = 0; const drop = v => $('#drop').className = v ? 'show' : '';
 addEventListener('dragenter', e => { e.preventDefault(); over++; drop(true); }); addEventListener('dragleave', () => { if (--over <= 0) { over = 0; drop(false); } }); addEventListener('dragover', e => e.preventDefault());
-addEventListener('drop', e => { e.preventDefault(); over = 0; drop(false); const F = [...e.dataTransfer.files]; if (F.length) guard(take)(F); });
+addEventListener('drop', e => { e.preventDefault(); over = 0; drop(false); const F = [...e.dataTransfer.files], t = e.dataTransfer.getData('text/plain'); if (F.length) guard(take)(F); else if (CURVE.test(t)) guard(airText)(t); });
+addEventListener('paste', e => { if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return; const F = [...e.clipboardData.files], t = e.clipboardData.getData('text/plain'); if (F.length) guard(take)(F); else if (CURVE.test(t)) guard(airText)(t); });
 addEventListener('keydown', e => { if (e.altKey && e.key >= '1' && e.key <= '6') { e.preventDefault(); go(Number(e.key) - 1); } });
 $('#landButton').onclick = guard(land);
 $('#manual').onclick = () => window.open('manual.html', '_blank', 'noopener');

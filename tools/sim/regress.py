@@ -173,6 +173,17 @@ J += [("prest" + k, "scen_patrest", {"MEMFS": "1", "KIND": k}, "PASS PATREST", "
 # default thrusters (x1.1): the nose has to come up early, or it never leaves its wheels (real flights 2026-12-25); weaker than remembered on a short runway: it stops at once
 J += [("attack" + r, "scen_link_attack", {"MEMFS": "1", "HOOK": "1", "PP": "link,radio", "REM": r}, "ALL PASS", "FAIL") for r in "10"]      # a stranger with a modem tries to take the plane over
 # TAXI on the landing page: off the runway without stopping first (typewriter: by hand; without: by taps), after a rejected takeoff, on a route, by the typed command
+_F = {"SETUP": "src/setup.lua", "PLANE": "tools/sim/planes60/14.lua"}
+J += [("learn_" + n, "scen_learn", dict({"MEMFS": "1", "MODE": m}, **e), "ALL PASS", " FAIL ") for n, m, e in (("off", "off", {}), ("on", "on", {}), ("long", "long", {}), ("forget", "forget", {}), ("forget14", "forget", _F), ("first", "first", _F),
+      ("second", "second", _F), ("lift130", "lift", {}), ("lift75", "lift", {"OFF": "0.75"}), ("lift108", "lift", {"OFF": "1.08"}), ("lift112", "lift", {"OFF": "1.12"}), ("lift90", "lift", {"OFF": "0.9"}), ("lift130on", "lift", {"ON": "1"}))]
+_W = {"SYNC": "1", "NO_THRFILE": "1", "ROUTER": "0", "RUD": "5", "PLANE": "tools/sim/plane_weakjet.lua", "SETUP": "importer/ppimport/lua/pp_setup.lua"}
+J += [("dense_" + n, "scen_dense", dict({"MEMFS": "1"}, **e), "DENSE OK", "DENSE FAIL") for n, e in (("own", {}), ("own2", {"CURVE2": "1"}), ("wj", _W), ("wj2", dict(_W, CURVE2="1", RLEN="2000"))) + tuple((n, {"SETUP": "src/setup.lua", "PLANE": "tools/sim/planes60/%s.lua" % n, "RLEN": l}) for n, l in (("14", "1200"), ("31", "3000"), ("40", "2500")))]      # (a runway at Y -60)
+_Q = lambda n, l, **e: dict({"SETUP": "src/setup.lua", "PLANE": "tools/sim/planes60/%s.lua" % n, "RLEN": l, "LEGS": "2", "DUR": "6000"}, **e)
+J += [("fresh_" + n, "scen_fresh", dict({"MEMFS": "1"}, **e), "FRESH OK", "FRESH FAIL") for n, e in (("wj", dict(_W, TH="48000", CURVE2="1", RA="0.317", RP="2.39")), ("wjbad", dict(_W, TH="48000", CURVE2="1", BAD="0.36", LEGS="2")),
+      ("14", _Q("14", "1200", CURVE2="1")), ("14bad", _Q("14", "2000", BAD="0.36")), ("31", _Q("31", "3000")), ("31bad", _Q("31", "3000", CURVE2="1", BAD="0.36")), ("40", _Q("40", "2500")), ("22", _Q("22", "2500", EL="63")))]      # (brand-new, circuits without any help; bad = it has learned a wrong roll damping)
+# the takeoff on a short runway: one that is just coming up goes on (600 m), one too weak to fly is stopped before the end
+J += [("rto_40", "scen_rto", dict(_Q("40", "600"), DUR="150", MEMFS="1"), "flew at", "OFF THE END"), ("rto_22", "scen_rto", dict(_Q("22", "600"), DUR="150", MEMFS="1"), "RTO: RUNWAY END", "OFF THE END"),
+      ("rto_14", "scen_rto", dict(_Q("14", "700"), DUR="150", MEMFS="1"), "RTO: NOSE STAYS", "OFF THE END")]
 J += [("rotaxi" + n, "scen_rotaxi", dict({"MEMFS": "1"}, **e), "ALL PASS", " FAIL ") for n, e in (("", {}), ("rto", {"RTO": "1"}), ("leg", {"LEGS": "1"}), ("pro", {"PRO": "1"}), ("tap", {"SETUP": "src/setup.lua", "PLANE": "tools/sim/planes60/14.lua"}))]
 # an aircraft from the desktop program, 1.4 x its weight in thrust: flies off only with the nose up early (the same airliner did so for real, 2026-12-25). It was called too weak
 J += [("weakjet", "../../importer/ppimport/lua/pp_flight", {"MEMFS": "1", "SYNC": "1", "NO_THRFILE": "1", "ROUTER": "0", "RUD": "5", "PLANE": "tools/sim/plane_weakjet.lua", "SETUP": "importer/ppimport/lua/pp_setup.lua"}, ("ARRIVED", "run=1"), "NOSE STAYS DOWN")]      # (run: 1150 blocks, 2700 without the early nose)
@@ -185,6 +196,7 @@ def run(j):
     n, sc, env, must, mustnot = j
     box = tempfile.mkdtemp(prefix="pp_%s_" % n)
     e = dict(os.environ, SIMDIR=D, MCDU=os.path.abspath(os.path.join(R, ui)), **env)
+    e["SCENNAME"] = n      # (for a look at one case from inside the program)
     try: o = subprocess.run(["lua5.4", D + "/harness.lua", os.path.join(R, fms), "%s/%s.lua" % (D, sc), box], capture_output=True, text=True, encoding="latin-1", timeout=560, env=e, cwd=R)
     except subprocess.TimeoutExpired: return n, False, "TIMEOUT", ""
     t = o.stdout + o.stderr + "\nexit %d" % o.returncode

@@ -70,6 +70,51 @@ class Air(unittest.TestCase):
             with self.assertRaises(ValueError):
                 air.from_file(n, d)
 
+    SNIP = '''"pressure_function": [
+  { "altitude": -64.0,  "value": 1.161082, "slope": -0.001365 },
+  { "altitude": 63.0,   "value": 1.0,      "slope": -0.001176 },
+  { "altitude": 1000.0, "value": 0.0,      "slope": -0.004203 }
+]'''
+
+    def test_a_piece_as_people_copy_it(self):
+        want = [(-64.0, 1.161082), (63.0, 1.0), (1000.0, 0.0)]
+        k = self.SNIP.index("[")
+        for t in (self.SNIP, self.SNIP + ",", "\ufeff" + self.SNIP, "```json\n" + self.SNIP + "\n```", self.SNIP[k:], self.SNIP[k + 1:-1], "{" + self.SNIP + "}", '"base_pressure": 1.0,\n' + self.SNIP + ",\n", self.SNIP.replace("},\n]", "}\n]").replace(" }\n]", " },\n]")):
+            c = air.from_file("Your curve.json", t.encode())
+            self.assertEqual([(q["altitude"], q["value"]) for q in c["points"]], want, t)
+        for t in ("", "hello", '"pressure_function": [', '"pressure_function": []', '"altitude": 3'):
+            with self.assertRaises(ValueError):
+                air.from_file("x.json", t.encode())
+
+    def test_put(self):
+        dp = self.w / "datapacks"
+        c = air.from_file("a.json", self.SNIP.encode())
+        self.assertTrue(air.put(self.w, c))
+        self.assertEqual(air.of(self.src)["points"], c["points"])
+        self.assertTrue(air.put(self.w, dict(c, points=c["points"][1:])))
+        self.assertEqual(len(air.of(self.src)["points"]), 2)
+        self.assertEqual([p.name for p in dp.iterdir()], ["protopilot_air"])
+        self.assertFalse(air.put(self.w, None))      # back to normal: nothing is left behind
+        self.assertIsNone(air.of(self.src))
+        self.assertEqual(list(dp.iterdir()), [])
+        # a pack of somebody else with a high priority stays, and ours wins; normal air then has to be written down
+        self.pack("theirs", dict(C, priority=50))
+        air.put(self.w, c)
+        self.assertEqual(air.of(self.src)["points"], c["points"])
+        self.assertTrue(air.put(self.w, None))
+        self.assertIsNone(air.of(self.src))
+        self.assertFalse(air.put(self.w, air.clean(dict(C, points=C["pressure_function"], gravity=11))))      # what theirs says already
+        self.assertEqual([p.name for p in dp.iterdir()], ["theirs"])
+        # a folder of that name that is not ours is left alone
+        (dp / "protopilot_air").mkdir()
+        (dp / "protopilot_air" / "mine.txt").write_text("x")
+        air.put(self.w, c)
+        self.assertEqual(sorted(p.name for p in dp.iterdir()), ["protopilot_air", "protopilot_air_2", "theirs"])
+        air.put(self.w, air.clean(dict(C, points=C["pressure_function"], gravity=11)))
+        self.assertEqual((dp / "protopilot_air" / "mine.txt").read_text(), "x")
+        with self.assertRaises(ValueError):
+            air.put(self.w / "no", c)
+
     def test_worlds(self):
         self.pack("a", C)
         L = air.worlds([{"path": "G", "worlds": [{"name": "W", "path": str(self.w)}, {"name": "gone", "path": str(self.w) + "x"}]}])

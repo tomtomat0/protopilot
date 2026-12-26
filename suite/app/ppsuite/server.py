@@ -98,6 +98,24 @@ class App(landpage.Pages, base.App):
         L = air.worlds(app_find.find_places())
         return {"worlds": [dict(w, own=bool(w["air"]), air=dict(w["air"] or air.usual(), name=w["name"]), at=air.shares(w["air"])) for w in L]}
 
+    def do_airset(self, q):
+        """Gives a world on this computer the air of a curve (none: the usual one)"""
+        w = next((w for p in app_find.find_places() for w in p["worlds"] if w["path"] == q.get("world")), None)
+        if not w:
+            raise Say("Choose a world from the list.")
+        c = None
+        if q.get("air") is not None:
+            c = air.clean(q["air"])
+            if not c:
+                raise Say("This curve cannot be used.")
+        try:
+            air.put(w["path"], c)
+        except ValueError as e:
+            raise Say(str(e))
+        except OSError:
+            raise Say("I could not write into this world.")
+        return dict(self.do_airs(q), open=install.in_use(w["path"]) == "open")
+
     def do_prefs(self, q):
         return store.prefs(theme=q.get("theme") if q.get("theme") in ("light", "dark") else None)
 
@@ -193,7 +211,10 @@ class App(landpage.Pages, base.App):
         """{name: bytes} for the computer in the aircraft"""
         r = j.result
         if r["program"] == "plane":
-            return app_output.computer_files(r["files"])
+            F = app_output.computer_files(r["files"])
+            if "setup.lua" in F:      # (needed once, but it took 65 KB of the 1 MB for good: about 46 KB were left for all the aircraft learns and records, now 85)
+                F["setup.lua"] = bundle.packed("setup.lua", F["setup.lua"])
+            return F
         P = hoversim.program()
         if not P:
             raise Say("The flight program for this kind of aircraft is not in this download yet.")

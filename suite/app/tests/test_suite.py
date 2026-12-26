@@ -182,6 +182,30 @@ class TestOneFile(unittest.TestCase):
         F = app_output.computer_files({"/aircraft.txt": "{}"})
         self.assertLess(len(bundle.make("X", F, install.OLD)), app_output.UPLOAD_MAX)
 
+    def test_a_packed_program_is_the_same(self):      # setup.lua: kept small on the computer, unpacks itself
+        import random
+        from ppimport import app_output
+        F = app_output.computer_files({"/aircraft.txt": "{}"})
+        ran = b"local a = ...; print('ran', a) -- " + bytes(random.Random(1).choices(b"ab ]=[x", k=9000))
+        T = """colors = setmetatable({}, { __index = function() return 1 end }); term = {}; write = function() end; shell = { getRunningProgram = function() return arg[1] end }
+        fs = { exists = function() return true end, open = function(p) local h = io.open(p, "rb"); return { readAll = function() return h:read("a") end, close = function() h:close() end } end }
+        os.queueEvent, os.pullEvent = function() end, function() end
+        if arg[2] then load = function(t) return function() local h = io.open(arg[2], "wb"); h:write(t); h:close() end end end
+        assert(loadfile(arg[1]))("check")"""
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / "t.lua").write_text(T)
+            for text in (F["setup.lua"], ran):
+                small = bundle.packed("setup.lua", text)
+                self.assertLess(len(small), len(text))
+                (d / "setup.lua").write_bytes(small)
+                subprocess.run([LUA, "t.lua", "setup.lua", "out"], cwd=d, check=True, timeout=60)
+                self.assertEqual((d / "out").read_bytes(), text)
+            self.assertIn("ran\tcheck", subprocess.run([LUA, "t.lua", "setup.lua"], cwd=d, capture_output=True, text=True, timeout=60).stdout)
+        self.assertEqual(bundle.packed("x.lua", b"print(1)"), b"print(1)")
+        room = 1000000 - sum(max(len(v), 500) for v in dict(F, **{"setup.lua": bundle.packed("setup.lua", F["setup.lua"])}).values())
+        self.assertGreater(room, 35000, "the aircraft must have room for what it learns")
+
 
 class TestServer(unittest.TestCase):
     @classmethod

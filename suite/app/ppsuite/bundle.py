@@ -121,3 +121,20 @@ def make(name, files, forget, program="protopilot"):
                  ("LIST", ", ".join("{ %s, %d }" % (q("/" + n), len(files[n])) for n in order)), ("FORGET", ", ".join(q(p) for p in forget))):
         t = t.replace("@" + k + "@", v)
     return t.encode("ascii") + data + b"\n]" + b"=" * level + b"]\n"
+
+
+def packed(name, text, say="Starting"):
+    """A program that is seldom needed (setup.lua), stored packed: it unpacks itself in memory each time it is started. The computer has 1 MB for everything,
+    and what the aircraft learns must still fit. bytes -> bytes; as it was if that would not make it smaller"""
+    c = zlib.compressobj(9, zlib.DEFLATED, -15)
+    data = c.compress(text) + c.flush()
+    head = LUA[LUA.index("local me = shell"):LUA.index("-- is there room?")]
+    level = 2
+    while b"]" + b"=" * level + b"]" in data:
+        level += 1
+    t = ("-- Protopilot: %s, packed. It unpacks itself when it is started\n" % name) + re.sub(r"(?m)^\s*--.*\n", "", head)
+    t += 'local go, bad = load(text, "@%s", "t", _ENV); text = nil; if not go then error(bad, 0) end\nreturn go(...)\n--[%s[PROTOPILOT DATA >>' % (name, "=" * level)
+    for k, v in (("FILE", name[:-4]), ("SIZE", str(len(data))), ("TOTAL", str(len(text))), ("SUM", str(zlib.adler32(text)))):
+        t = t.replace("@" + k + "@", v)
+    out = t.replace('write("Unpacking ")', 'write("%s ")' % say).encode("ascii") + data + b"\n]" + b"=" * level + b"]\n"
+    return out if len(out) < len(text) else text
