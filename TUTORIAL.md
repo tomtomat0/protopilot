@@ -107,6 +107,8 @@ The computer moves each group of flaps and asks whether it looks right.
 
 ![What each flap does: nose up, roll and turn](docs/guide/flaps.svg)
 
+**Pressed the wrong answer?** You can check and turn them round later: [The flaps move the wrong way](FAQ.md#the-flaps-move-the-wrong-way).
+
 ## 8. First flight
 
 ### Plane
@@ -125,6 +127,14 @@ When you have a second runway, tap its name instead, and the plane flies there:
 
 ![Animation: choose LAKE, tap FLAT, tap TAKE OFF twice; the plane flies there and lands](docs/guide/first-flight.gif)
 
+**It flew, but something was not right?**
+
+- [It stopped the takeoff](FAQ.md#why-does-it-stop-the-takeoff)
+- [It flew far out before it landed](FAQ.md#why-does-it-fly-so-far-out-before-it-lands)
+- [It flew too high](FAQ.md#why-does-it-fly-so-high)
+- [It kept going around](FAQ.md#why-does-it-keep-going-around)
+- [It touched down too far along the runway](FAQ.md#it-touches-down-too-far-along-the-runway), or [too hard](FAQ.md#it-lands-too-hard)
+
 ### Helicopter, multicopter, VTOL or airship
 
 ![Animation: TAKE OFF, test movements, hovering, then FLY & LAND at FARM](docs/guide/hover.gif)
@@ -135,13 +145,16 @@ When you have a second runway, tap its name instead, and the plane flies there:
 4. Tap **LAND HERE** twice, or **HOME** to fly back to where it started.
 5. To save a landing pad, stand on it, open **PLACES** and tap **SAVE THIS SPOT**. **FLY & LAND** takes you there from anywhere.
 
-**That's it, your aircraft flies by itself.** The [manual](MCDU-GUIDE.md) shows the rest, with pictures. Does it fly too far out before landing, too high or too slowly? See [questions and answers](FAQ.md).
+**That's it, your aircraft flies by itself.** The [manual](MCDU-GUIDE.md) shows the rest, with pictures. Which setting changes what on a plane: [questions and answers](FAQ.md).
 
 ---
 
 ## Good to know on a server
 
-- **Stay on board.** When no player is near, a server usually stops that part of the world, and the aircraft and its computer with it.
+- **Stay on board.** When no player is near, a server usually stops that part of the world, and the aircraft and its computer with it. [It stopped in mid-air?](FAQ.md#it-stopped-in-mid-air-when-i-got-off)
+- **The server is slow?** [That is not dangerous](FAQ.md#the-server-is-slow-is-that-dangerous).
+- **It flew better in your test world?** The server may have [different air](FAQ.md#it-flies-worse-on-the-server-than-in-my-test-world).
+- **Worried about other players?** [Who can take control of your plane](FAQ.md#can-other-players-take-control-of-my-plane).
 - **The aircraft cannot see mountains.** It only knows the number you gave it. If you use **[Distant Horizons](https://modrinth.com/mod/distanthorizons)**, the program can make a [map of the land](MCDU-GUIDE.md#the-better-way-a-map-of-the-land), and the aircraft flies round the high ones.
 - **Turrets or bases to avoid?** Draw a [no-fly zone](MCDU-GUIDE.md#11-no-fly-zones).
 - **Already tuned the same aircraft in single player?** [Take its settings with you](MCDU-GUIDE.md#two-aircraft-that-are-built-the-same).
@@ -158,6 +171,6 @@ When you have a second runway, tap its name instead, and the plane flies there:
 | `protopilot`: *No such program* | The file did not arrive, or has another name. Type `ls` to see it. |
 | It says that a router or CC: Sable is missing | Check steps 1 and 2: both routers touch the computer and face the same way. |
 | *The file does not fit this plane* | You changed the plane after saving it. Do steps 4 to 6 again. |
-| The plane does not get off the ground | More engines, less weight or a longer runway. The program shows in step *Will it fly?* what is weak. |
+| The plane does not get off the ground | More engines, less weight or a longer runway. The program shows in step *Will it fly?* what is weak. More: [Why does it stop the takeoff?](FAQ.md#why-does-it-stop-the-takeoff) |
 
 More help: [Questions and answers](FAQ.md) · [When something goes wrong](MCDU-GUIDE.md#13-when-something-goes-wrong) · [every message](REFERENCE.md#what-the-message-row-says)

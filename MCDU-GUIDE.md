@@ -194,6 +194,8 @@ It takes off, flies there and lands. Then a card shows how soft the landing was:
 
 **On its very first flight** a plane makes small movements for about 30 seconds. The autopilot is measuring how the plane answers. That is normal.
 
+**Did it fly far out before it landed?** You can [make that shorter](FAQ.md#why-does-it-fly-so-far-out-before-it-lands). **Did it stop the takeoff?** [What the message means](FAQ.md#why-does-it-stop-the-takeoff).
+
 > **Two taps.** Buttons that change a lot want a second tap within 10 seconds. The button turns orange and says TAP AGAIN.
 
 ## 5. The screen
@@ -250,6 +252,8 @@ Lists with more than one entry have a **SEARCH** bar at the top: airports, waypo
 
 If three landings in a row fail, it flies to another airport by itself.
 
+**Something you want to change?** [It flies far out before it lands](FAQ.md#why-does-it-fly-so-far-out-before-it-lands) · [It keeps going around](FAQ.md#why-does-it-keep-going-around) · [Too steep or too flat](FAQ.md#it-comes-in-too-steeply-or-too-flat) · [Touches down too far along](FAQ.md#it-touches-down-too-far-along-the-runway) · [Lands too hard](FAQ.md#it-lands-too-hard)
+
 ### Taxi
 
 | When | Do this |
@@ -283,6 +287,8 @@ Look where you are going: the plane does not see houses.
 **The plane must be on AUTO to land.** If you changed altitude or heading yourself, tap **AUTO** at ALT and at HDG before the landing.
 
 Steering by hand needs a linked typewriter in the plane.
+
+**To change it for every trip:** [fly faster](FAQ.md#can-it-fly-faster) · [tighter turns](FAQ.md#why-does-it-turn-so-wide) · [climb or descend faster](FAQ.md#can-it-climb-or-descend-faster)
 
 ## 8. The map
 
@@ -338,7 +344,7 @@ Choose a runway whenever you are ready: **DIVERT**.
 
 ![The question How high is the land, with FLAT, HILLS, MOUNTAINS and a number](docs/guide/how-high.png)
 
-Tell it how high the highest mountain is: **PERF → VERTICAL → Terrain line**. The plane then cruises at least 40 m above that height, everywhere.
+Tell it how high the highest mountain is: **PERF → VERTICAL → Terrain line**. The plane then cruises at least 40 m above that height, everywhere. **Too high for you?** [What to change](FAQ.md#why-does-it-fly-so-high).
 
 ### The better way: a map of the land
 
