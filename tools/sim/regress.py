@@ -191,6 +191,9 @@ J += [("fresh_" + n, "scen_fresh", dict({"MEMFS": "1"}, **e), "FRESH OK", "FRESH
 J += [("pickrw", "scen_pickrw", {"MEMFS": "1"}, "ALL PASS", "FAIL")]      # DIVERT > RWY
 J += [("override2" + n, "scen_override2", dict(e, MEMFS="1"), "ALL PASS", "FAIL") for n, e in (("", {}), ("_6km", {"SIDE": "1", "LEG": "6000"}), ("_side", {"SIDE": "1"}),
       ("_14", {"SIDE": "1", "SETUP": "src/setup.lua", "PLANE": "tools/sim/planes60/14.lua"}), ("_40", {"SETUP": "src/setup.lua", "PLANE": "tools/sim/planes60/40.lua"}))]
+J += [("shortleg" + n, "scen_shortleg", dict(e, MEMFS="1"), "ALL PASS", "FAIL") for n, e in (("", {}), ("_side", {"SIDE": "1"}), ("_back", {"SIDE": "2"}), ("_3km", {"SIDE": "1", "LEG": "3000"}), ("_srv", {"SIDE": "1", "CURVE": R + "/curves/high_air.json"}),
+      ("_srvback", {"SIDE": "2", "LEG": "2000", "GUST": "2", "CURVE": R + "/curves/high_air.json"}), *[("_" + str(i), dict({"SIDE": str(k), "SETUP": "src/setup.lua", "PLANE": "tools/sim/planes60/%d.lua" % i}, **x)) for i, k, x in ((14, 1, {}), (18, 2, {}), (32, 1, {"MIN": "1100"}))],
+      ("_light", {"SIDE": "1", "SETUP": "src/setup.lua", "PLANE": "tools/sim/planesprop/light1.lua"}))]      # finals shorter than the usual way down, without OVERRIDE
 J += [("override", "scen_override", {"MEMFS": "1"}, "ALL PASS", "FAIL")]      # MORE > EXTRAS > OVERRIDE
 J += [("slow0", "scen_slow", {"MEMFS": "1"}, "ALL PASS", "FAIL"), ("slow_g", "scen_slow", {"MEMFS": "1", "GUST": "3"}, "ALL PASS", "FAIL")] + [("slow_" + n, "scen_slow", {"MEMFS": "1", "SETUP": "src/setup.lua", "PLANE": "tools/sim/planes60/%s.lua" % n}, "ALL PASS", "FAIL") for n in ("7", "14", "22")]
 # an elevator that answers the wrong way round from the liftoff on: swapped in the air, then a normal landing (the flare was minutes long after it)

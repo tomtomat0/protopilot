@@ -1,6 +1,6 @@
 # Protopilot
 
-[![Release: v3.5.18](https://img.shields.io/badge/Release-v3.5.18-22d3ee?style=flat)](../../releases/latest)
+[![Release: v3.5.19](https://img.shields.io/badge/Release-v3.5.19-22d3ee?style=flat)](../../releases/latest)
 [![Minecraft: 1.21.1](https://img.shields.io/badge/Minecraft-1.21.1-34d399?style=flat)](#requirements)
 [![Loader: NeoForge](https://img.shields.io/badge/Loader-NeoForge-f97316?style=flat)](#requirements)
 [![Platform: Windows | Linux | Mac](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20Mac-3b82f6?style=flat)](#start)

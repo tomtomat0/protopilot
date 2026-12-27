@@ -463,7 +463,7 @@ The grey line under the glideslope says why it is what it is. To set your own:
 |---|---|
 | Aim point | Where on the runway it touches down, 150 to 400 m behind the start. AUTO: 170 m on runways under 800 m, 250 m under 1200 m, 300 m under 2400 m, 400 m on longer ones, like the aiming marks on real runways. On a runway that is too short for that it lands as early as it can. |
 | Threshold | How high it crosses the start of the runway (TCH). Higher means it lands further along. |
-| Final leg | How long it flies straight towards the runway. |
+| Final leg | How long it flies straight towards the runway. Automatic is on the long side: an agile aircraft can do with much less, down to about 1 km. |
 | Pattern | How far beside the runway the traffic pattern lies. |
 
 The last line shows how much runway the landing needs. On the final approach it is too late for changes: tap GO AROUND first. The same page opens with APPROACH SETUP from the arrival page and from RULES.
@@ -643,7 +643,7 @@ With it on, the first tap shows what can go wrong and ends with `AGAIN = GO`. Th
 | Climb and descent angle | 3 to 9, 2 to 5 degrees | 0.5 to 30 degrees |
 | Glideslope | up to 8 or 10 degrees | 1 to 20 degrees |
 | Aim point | up to 400 m | up to 2000 m |
-| Final leg | as long as the plane needs to line up, at most 25 km | down to 300 m before the descent begins, up to 60 km |
+| Final leg | about 1 km (longer if a hill, the terrain or the plane needs more height) to 25 km | up to 60 km. With a bend or a very steep approach also shorter than the plane needs |
 | Final from (height) | 40 to 250 m | 15 to 600 m, but not lower than a hill needs and not above the ceiling |
 | Threshold (crossing height) | up to 15 m | up to 60 m |
 | Pattern (width) | 1.5 to 6 km | 300 m to 20 km |
@@ -654,7 +654,7 @@ What it does not switch off: the pull-up in front of the ground or a hill, and t
 
 **Red values** are outside the normal limits: only Override allows them. Yellow ones you set yourself inside the limits, cyan ones are automatic. A tap on a red or yellow value makes it automatic again.
 
-**A short final leg:** when the plane arrives from the side, it has less room to turn onto the runway. In the simulator the airliner of the tests normally used 10.7 km. With 6 km it landed at the first try. With 4 or 2 km it missed the line, went around and landed at the second try. After a miss it makes the final longer by itself.
+**A short final leg** needs no Override. Straight in, the final is as short as you set it. From the side or from behind, the plane slows down and starts its turn as early as it needs to, so it is lined up in time: agile aircraft about 1 km before the runway, slow-rolling ones 1.5 km or more. If the final is shorter than the usual descent, the plane comes in lower than usual and says so: check for hills yourself, because it only knows the ones you told it about or that are in its terrain data. If it still misses, it goes around and tries again with the same length. With *after a miss: LONGER* (the button under *Final leg*, for all airports; or type `final longer`) the next try gets a final halfway to the automatic length, and the one after that the full automatic length. The next takeoff starts with your length again. It is off (*SAME*) by default: if the plane misses twice, it says *FINAL TOO SHORT?*, and you should set a longer final. Tested only in the simulator.
 
 Switching it off brings every value back inside the normal limits, also those of single airports.
 
@@ -1095,7 +1095,7 @@ With the mod **HUD Glasses CC**: put its HUD modem next to the computer, hold th
 A program for your PC. Its six steps: choose the aircraft, look at it, will it fly, tune, install, after flying.
 - **Windows:** double-click `Protopilot.exe`. Nothing else is needed. Windows may warn about an unknown program: *More info*, *Run anyway*.
 - **Linux:** unpack `Protopilot-linux.tar.gz`, double-click `Protopilot-linux`.
-- **Mac, or if you prefer to use your own Python:** unpack `Protopilot-3.5.18.zip` and double-click the start file.
+- **Mac, or if you prefer to use your own Python:** unpack `Protopilot-3.5.19.zip` and double-click the start file.
 - It opens in its own window. Closing the window ends the program.
 - It works for planes, helicopters, multicopters, VTOLs and airships.
 - The one-file versions bring all they need. The zip runs on Python 3.9 or newer; if Windows has none, its start file offers to install it: press Y. Its test flights borrow the Java of your Minecraft launcher and the Lua inside CC: Tweaked.

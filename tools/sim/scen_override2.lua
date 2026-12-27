@@ -27,11 +27,14 @@ local function step(F, SIM, P, el)
   if st == 0 and el > 3 then
     for i in pairs(F.AIRPORTS) do if i:find(SIDE and "^CITY/09" or "^CITY/36") then F.cmd("dest " .. i) end end; local id = PLAN.dest; local r = F.AIRPORTS[id]; local function ap() return A.APP(r) end; S.id = id
     tap("PERF"); tap("APPROACH"); tap("TOUCHDOWN"); T.shot("off"); chk("automatic: cyan", col("Final leg") == "cyan", col("Final leg"))
-    for _ = 1, 30 do tap("Final leg -") end; S.lo = ap().ifDist; say("off: the limit", "THAT IS THE LIMIT"); chk("off: not red", col("Final leg") ~= "red", col("Final leg"))
-    local e = FR.setRisk(true); chk("on", FR.set.risk, e); chk("on: not red yet", col("Final leg") ~= "red", col("Final leg"))
-    tap("Final leg -"); say("on: warns", "AGAIN = GO"); chk("on: not yet", math.abs(ap().ifDist - S.lo) < 1, ap().ifDist)
-    tap("Final leg -"); chk("second tap: shorter", ap().ifDist < S.lo - 1, ("%.0f of %.0f"):format(ap().ifDist, S.lo)); chk("red", col("Final leg") == "red", col("Final leg"))
-    for _ = 1, 40 do tap("Final leg -") end; say("the outermost end", "NOT EVEN WITH OVERRIDE"); S.min = ap().ifDist; chk("much shorter than before", S.min < S.lo - 1000, ("%.0f of %.0f"):format(S.min, S.lo)); T.shot("short")
+    S.lo = ap().ifDist; for _ = 1, 60 do tap("Final leg -") end; say("off: the limit", "THAT IS THE LIMIT"); S.min = ap().ifDist; chk("off: much shorter than by itself", S.min < S.lo - 1000, ("%.0f of %.0f"):format(S.min, S.lo)); chk("off: set by hand, not red", col("Final leg") == "yellow", col("Final leg"))
+    -- after a miss: the same final again, unless the pilot wants it longer
+    chk("after a miss: same, by itself", not FR.set.ifG and T.has("SAME")); local m, m0 = FR.missN, FR.miss0; local function miss(n) FR.missN, FR.miss0 = n, 0; local v = ap().ifDist; FR.missN, FR.miss0 = m, m0; return v end
+    chk("off: as short after two misses", math.abs(miss(2) - S.min) < 1, miss(2)); tap("AFTER A MISS"); say("switched on", "A LONGER FINAL"); chk("on: shown", T.has("LONGER"))
+    chk("on: half way, then all the way", miss(1) > S.min + 300 and miss(2) > miss(1) + 300 and math.abs(miss(0) - S.min) < 1, ("%.0f %.0f %.0f"):format(miss(0), miss(1), miss(2)))
+    F.cmd("final"); chk("command tells", tostring(M.msg):find("A LONGER FINAL"), M.msg); F.cmd("final same"); chk("command: off", not FR.set.ifG, M.msg); T.shot("miss")
+    local e = FR.setRisk(true); chk("on", FR.set.risk, e); chk("on: not red", col("Final leg") == "yellow", col("Final leg")); chk("on: as before", math.abs(ap().ifDist - S.min) < 1, ap().ifDist)
+    tap("Final leg -"); say("the outermost end", "NOT EVEN WITH OVERRIDE"); T.shot("short")
     for _ = 1, 20 do tap("Threshold +") end; chk("threshold above 15", ap().tch > 15, ap().tch); chk("threshold red", col("Threshold") == "red", col("Threshold")); tap("Threshold AUTO")
     for _ = 1, 20 do tap("Pattern -") end; chk("pattern below 1500", ap().patW < 1500, ap().patW); chk("pattern red", col("Pattern") == "red", col("Pattern")); tap("Pattern AUTO")
     for _ = 1, 25 do tap("Aim point +") end; chk("aim beyond 400", ap().aim > 400, ap().aim); chk("aim red", col("Aim point") == "red", col("Aim point")); tap("Aim point AUTO"); chk("aim: automatic again", col("Aim point") == "cyan", col("Aim point"))
@@ -42,7 +45,7 @@ local function step(F, SIM, P, el)
     chk("bank red", col("Bank limit") == "red", col("Bank limit")); chk("VMO red", col("VMO") == "red", col("VMO")); chk("climb red", col("Climb") == "red", col("Climb")); chk("cruise untouched", col("Cruise") == "cyan", col("Cruise"))
     F.cmd("bank auto"); F.cmd("vmo auto"); FR.setFly("vClb", nil); chk("bank: automatic again", col("Bank limit") == "cyan", col("Bank limit"))
     -- off: all back inside
-    FR.setRisk(false); chk("off: the old limit again", math.abs(ap().ifDist - S.lo) < 2, ("%.0f of %.0f"):format(ap().ifDist, S.lo)); chk("off: nothing red", (tap("APPROACH") or tap("TOUCHDOWN") or col("Final leg") ~= "red"), col("Final leg"))
+    FR.setRisk(false); chk("off: the final stays", math.abs(ap().ifDist - S.min) < 2, ("%.0f of %.0f"):format(ap().ifDist, S.min)); chk("off: nothing red", (tap("APPROACH") or tap("TOUCHDOWN") or col("Final leg") ~= "red"), col("Final leg"))
     FR.setRisk(true); local leg = tonumber(os.getenv("LEG")) or S.min; FR.appSet(id, "ifDist", leg); FR.appSet(id, "ifDist", leg); S.leg = ap().ifDist; print(("LEG %.0f, faf %.0f, usual %.0f"):format(S.leg, ap().fafDist, S.lo))
     F.cmd("auto"); st, t0 = 1, el
   end

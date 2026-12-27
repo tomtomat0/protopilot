@@ -667,7 +667,7 @@ function P.PERFAPPR()
     if locked then return "APPR ACTIVE: LOCKED" end
     if s == "CLR" then rw.app[k] = nil; A.saveApts(); if id == PLAN.dest then A.replan() end; return true end
     local lim = A.APPLIM[k] or { lo, hi }; local n = tonumber(s)
-    if n and A.FR.RKA[k] and A.FR.set.risk then lim = { A.FR.lim(k, id) } end
+    if n and A.FR.RKA[k] and (A.FR.set.risk or k == "ifDist") then lim = { A.FR.lim(k, id) } end
     if n and A.FR.RKA[k] and (n < lim[1] or n > lim[2]) then local e = MC.over(k, n, "ENTRY OUT OF RANGE", id); if e then return e end; lim = { n, n } end
     return numEntry(s, lim[1], lim[2], function(v)
       rw.app[k] = v
@@ -2514,14 +2514,15 @@ function EZ.scrApp2(t)
       local v = (d > 0 and floor(val(Ap) / step + 0.01) + 1 or math.ceil(val(Ap) / step - 0.01) - 1) * step; if d > 0 and v < lo then v = lo end; if v < lo or v > hi then return "THAT IS THE LIMIT FOR THIS PLANE" end
       local was, w0 = val(Ap), a[k]; local e, ok = FR.appSet(id, k, v); if not ok then return e end
       if abs(val(A.APP(r)) - was) < 0.01 then FR.appSet(id, k, w0); return "THAT IS THE LIMIT FOR THIS PLANE" end      -- (the approach itself needs more)
-      return say end end
+      return k == "ifDist" and A.APP(r).fafLow and e or say end end
     EZ.setRow(t, y, lbl, show(val(Ap)), a[k] ~= nil, go(-1), go(1), function() local e, ok = FR.appSet(id, k, nil); return ok and lbl:upper() .. ": AUTOMATIC" or e end, EZ.bad(k, a[k], id))
   end
   local function m(v) return round(v) .. "m" end
   local function km(v) return fmt("%.1fkm", v / 1000) end
   row(5, "aim", "Aim point", 20, m, "AIM POINT ON THE RUNWAY MOVED", 150, min(400, r.len and max(150, r.len - 300) or 400)); tx(t, 2, 6, "touches down this far in", colors.lightGray, colors.black)
   row(7, "tch", "Threshold", 1, m, "CROSSES THE THRESHOLD AT THIS HEIGHT", 1, 15); tx(t, 2, 8, "crossed this high (TCH)", colors.lightGray, colors.black)
-  row(9, "ifDist", "Final leg", 500, km, "LENGTH OF THE STRAIGHT FINAL CHANGED", max(L.ifDist[1], Ap.fafDist + 1500), L.ifDist[2]); tx(t, 2, 10, "lined up from here on", colors.lightGray, colors.black)
+  row(9, "ifDist", "Final leg", 500, km, "LENGTH OF THE STRAIGHT FINAL CHANGED", 0, L.ifDist[2])
+  tx(t, 2, 10, "after a miss", colors.lightGray, colors.black); btn(t, 15, 10, 25, 10, FR.set.ifG and "LONGER" or "SAME", FR.set.ifG and colors.green or colors.gray, colors.white, function() return FR.setGrow(not FR.set.ifG) end); EZ.hits[#EZ.hits][6] = "AFTER A MISS"      -- (for all airports)
   if Ap.cv then EZ.setRow(t, 11, "Turn", fmt("%d\176", Ap.cvA or 60), a.cvA ~= nil, function() return (FR.appSet(id, "cvA", (Ap.cvA or 60) - 15)) end, function() return (FR.appSet(id, "cvA", (Ap.cvA or 60) + 15)) end, function() return (FR.appSet(id, "cvA", nil)) end)
     tx(t, 2, 12, fmt("bend %.1f km wide", Ap.cvR / 1000), colors.lightGray, colors.black)
   else row(11, "patW", "Pattern", 500, km, "WIDTH OF THE TRAFFIC PATTERN CHANGED"); tx(t, 2, 12, (Ap.via == "STR" or not Ap.via) and "not used: straight-in" or "beside the runway", colors.lightGray, colors.black) end
