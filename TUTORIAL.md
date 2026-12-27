@@ -135,7 +135,7 @@ When you have a second runway, tap its name instead, and the plane flies there:
 4. Tap **LAND HERE** twice, or **HOME** to fly back to where it started.
 5. To save a landing pad, stand on it, open **PLACES** and tap **SAVE THIS SPOT**. **FLY & LAND** takes you there from anywhere.
 
-**That's it, your aircraft flies by itself.** The [manual](MCDU-GUIDE.md) shows the rest, with pictures.
+**That's it, your aircraft flies by itself.** The [manual](MCDU-GUIDE.md) shows the rest, with pictures. Does it fly too far out before landing, too high or too slowly? See [questions and answers](FAQ.md).
 
 ---
 
@@ -160,4 +160,4 @@ When you have a second runway, tap its name instead, and the plane flies there:
 | *The file does not fit this plane* | You changed the plane after saving it. Do steps 4 to 6 again. |
 | The plane does not get off the ground | More engines, less weight or a longer runway. The program shows in step *Will it fly?* what is weak. |
 
-More help: [When something goes wrong](MCDU-GUIDE.md#13-when-something-goes-wrong) · [every message](REFERENCE.md#what-the-message-row-says)
+More help: [Questions and answers](FAQ.md) · [When something goes wrong](MCDU-GUIDE.md#13-when-something-goes-wrong) · [every message](REFERENCE.md#what-the-message-row-says)

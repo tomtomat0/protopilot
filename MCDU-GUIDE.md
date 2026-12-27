@@ -4,7 +4,7 @@
 
 Protopilot is an autopilot for your own aircraft in Create Aeronautics. You tap a destination. It takes off, flies there and lands.
 
-This manual shows how to do things, one task per chapter. Every message, setting and number is in the [reference](REFERENCE.md).
+This manual shows how to do things, one task per chapter. Every message, setting and number is in the [reference](REFERENCE.md). It flies, but not the way you want? See [questions and answers](FAQ.md).
 
 **New here?** Read chapters 1 to 5 in order. It takes about ten minutes, and then you have flown.
 
@@ -543,7 +543,7 @@ If the storage gets full, older recordings are overwritten. Your settings and ru
 
 ## 16. Settings worth knowing
 
-Most planes need none of these. In **PERF**, light blue means the computer decides, and yellow means you did. **Tap a yellow number to give it back.**
+Most planes need none of these. In **PERF**, light blue means the computer decides, and yellow means you did. **Tap a yellow number to give it back.** Which setting helps with what: [questions and answers](FAQ.md).
 
 ![The PERF page VERTICAL: cruise altitude, climb and descent angles, glideslope, terrain line](docs/guide/vertical.png)
 
@@ -551,6 +551,7 @@ Most planes need none of these. In **PERF**, light blue means the computer decid
 |---|---|
 | fly faster or slower on every trip | PERF → SPEEDS |
 | set the cruise altitude | PERF → VERTICAL |
+| make it fly less far out before landing | PERF → APPROACH → TOUCHDOWN + FINAL → Final leg |
 | come in steeper at one airport | PERF → APPROACH |
 | allow very steep landings between mountains (first plane only) | PERF → VERTICAL → Limits |
 | set or forbid a landing direction | AIRPORTS → OPEN → EDIT → RULES |

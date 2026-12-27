@@ -27,6 +27,8 @@ An autopilot for your own aircraft in Minecraft with Create Aeronautics. For pla
 
 **New here? Follow the [step-by-step tutorial with pictures](TUTORIAL.md)**: from the download to the first flight, also on a server.
 
+**It flies, but not the way you want?** The [questions and answers](FAQ.md) say which setting to change: it flies too far out before landing, too high, too slowly, keeps going around ...
+
 ## Start
 | | |
 |---|---|
@@ -38,7 +40,7 @@ Nothing has to be installed. The first start unpacks the program, which takes a 
 
 ![Tap a destination, tap TAKE OFF twice, and it flies there and lands](docs/guide/first-flight.gif)
 
-How to fly: [the manual, with pictures](MCDU-GUIDE.md). Every message, setting and number: [the reference](REFERENCE.md). Both as one page for offline reading: `Manual.html`. How the program works, step by step: [suite/app/README.md](suite/app/README.md).
+How to fly: [the manual, with pictures](MCDU-GUIDE.md). What to change when you don't like something: [questions and answers](FAQ.md). Every message, setting and number: [the reference](REFERENCE.md). All three as one page for offline reading: `Manual.html`. How the program works, step by step: [suite/app/README.md](suite/app/README.md).
 
 ## What is where
 | Folder | What |

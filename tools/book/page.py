@@ -29,6 +29,8 @@ def inline(s, pre):
         u = m[2]
         if u.startswith("REFERENCE.md"): u = "#r-" + u.split("#")[1] if "#" in u else "#reference"
         elif u.startswith("MCDU-GUIDE.md"): u = "#m-" + u.split("#")[1] if "#" in u else "#manual"
+        elif u.startswith("FAQ.md"): u = "#f-" + u.split("#")[1] if "#" in u else "#faq"
+        elif u.startswith("../../"): u = "https://github.com/tomtomat0/protopilot/" + u[6:]
         elif u.startswith("#"): u = "#" + pre + u[1:]
         return hold('<a href="%s">' % html.escape(u, quote=True)) + m[1] + hold("</a>")
     s = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", link, s)
@@ -89,16 +91,18 @@ def blocks(L, pre, toc):
 
 
 def build():
-    M, R = [], []
+    M, R, Q = [], [], []
+    faq = "\n".join(blocks((next(p for p in (ROOT / "publish/FAQ.md", ROOT / "FAQ.md") if p.is_file())).read_text(encoding="utf-8").split("\n"), "f-", Q))
     man = "\n".join(blocks((ROOT / "MCDU-GUIDE.md").read_text(encoding="utf-8").split("\n"), "m-", M)); ref = "\n".join(blocks((ROOT / "REFERENCE.md").read_text(encoding="utf-8").split("\n"), "r-", R))
-    for m in re.findall(r'href="#([^"]+)"', man + ref):
-        if m not in ("manual", "reference") and m not in {k for _, k, _ in M + R}: raise SystemExit("a link leads nowhere: " + m)
+    for m in re.findall(r'href="#([^"]+)"', man + ref + faq):
+        if m not in ("manual", "reference", "faq") and m not in {k for _, k, _ in M + R + Q}: raise SystemExit("a link leads nowhere: " + m)
     nav = "".join('<a href="#%s">%s</a>' % (k, html.escape(t)) for n, k, t in M if n == 2); nr2, g = "", None
     for n, k, t in R[1:]:
         if n == 1: nr2 += ("</details>" if g else "") + "<details><summary>%s</summary>" % html.escape(t); g = 1
         else: nr2 += '<a href="#%s"%s>%s</a>' % (k, ' class="sub"' if n > 2 else "", html.escape(t.split(" (")[0]))
+    nq = "".join('<a href="#%s">%s</a>' % (k, html.escape(t)) for n, k, t in Q if n == 2)
     T = (Path(__file__).parent / "page.html").read_text(encoding="utf-8")
-    for a, b in (("{{NAV}}", nav), ("{{NAVREF}}", nr2 + "</details>"), ("{{MANUAL}}", man), ("{{REFERENCE}}", ref)): T = T.replace(a, b)
+    for a, b in (("{{NAV}}", nav), ("{{NAVREF}}", nr2 + "</details>"), ("{{NAVFAQ}}", nq), ("{{FAQ}}", faq), ("{{MANUAL}}", man), ("{{REFERENCE}}", ref)): T = T.replace(a, b)
     return T
 
 

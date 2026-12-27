@@ -1,6 +1,6 @@
 # Protopilot reference
 
-Every screen, message, setting and number. To learn how to fly, read the [manual](MCDU-GUIDE.md): it is short and has pictures.
+Every screen, message, setting and number. To learn how to fly, read the [manual](MCDU-GUIDE.md): it is short and has pictures. Which setting to change when the plane does not fly the way you want: [questions and answers](FAQ.md).
 
 **Screens and messages:** [Words used on the screen](#words-used-on-the-screen) · [The mode line](#the-mode-line) · [Easy mode](#easy-mode-no-flying-experience-needed) · [Flying without choosing a runway: circle a place, sweep an area](#flying-without-choosing-a-runway-circle-a-place-sweep-an-area) · [The big map](#the-big-map-map-tab) · [The screen on a monitor](#the-screen-on-a-monitor-touch-display) · [What the message row says](#what-the-message-row-says) · [Main screen](#main-screen-easy-mode) · [More about these screens](#more-about-these-screens) · [New buttons and pages](#new-buttons-and-pages) · [HOLD HERE](#hold-here) · [Several landings in one trip](#several-landings-in-one-trip)
 

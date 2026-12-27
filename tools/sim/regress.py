@@ -189,6 +189,7 @@ _Q = lambda n, l, **e: dict({"SETUP": "src/setup.lua", "PLANE": "tools/sim/plane
 J += [("fresh_" + n, "scen_fresh", dict({"MEMFS": "1"}, **e), "FRESH OK", "FRESH FAIL") for n, e in (("wj", dict(_W, TH="48000", CURVE2="1", RA="0.317", RP="2.39")), ("wjbad", dict(_W, TH="48000", CURVE2="1", BAD="0.36", LEGS="2")),
       ("14", _Q("14", "1200", CURVE2="1")), ("14bad", _Q("14", "2000", BAD="0.36")), ("31", _Q("31", "3000")), ("31bad", _Q("31", "3000", CURVE2="1", BAD="0.36")), ("40", _Q("40", "2500")), ("22", _Q("22", "2500", EL="63")))]      # (brand-new, circuits without any help; bad = it has learned a wrong roll damping)
 J += [("pickrw", "scen_pickrw", {"MEMFS": "1"}, "ALL PASS", "FAIL")]      # DIVERT > RWY
+J += [("faq", "scen_faq", {"MEMFS": "1"}, "ALL PASS", "FAIL")]
 J += [("vsover" + n, "scen_vsover", dict({"MEMFS": "1", "CURVE": R + "/curves/high_air.json"}, **e), "ALL PASS", "FAIL") for n, e in (("", {}), *(("_" + n, {"SETUP": "src/setup.lua", "PLANE": "tools/sim/" + p}) for n, p in (("22", "planes60/22.lua"), ("32", "planes60/32.lua"), ("light", "planesprop/light1.lua"))))]
 J += [("override2" + n, "scen_override2", dict(e, MEMFS="1"), "ALL PASS", "FAIL") for n, e in (("", {}), ("_6km", {"SIDE": "1", "LEG": "6000"}), ("_side", {"SIDE": "1"}),
       ("_14", {"SIDE": "1", "SETUP": "src/setup.lua", "PLANE": "tools/sim/planes60/14.lua"}), ("_40", {"SETUP": "src/setup.lua", "PLANE": "tools/sim/planes60/40.lua"}))]
