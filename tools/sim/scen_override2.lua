@@ -17,7 +17,7 @@ local function col(lbl)
   T.mc().render({ setCursorPos = function(x, y) cx, cy = x, y end, write = function(s) put(tostring(s)) end, blit = function(s, u) put(s, u) end, setTextColor = function(c) a = colors.toBlit(c) end, setBackgroundColor = function() end,
     clear = function() end, clearLine = function() end, getSize = function() return 51, 19 end, setCursorBlink = function() end, isColor = function() return true end, setPaletteColor = function() end, setPaletteColour = function() end, setTextScale = function() end, getCursorPos = function() return cx, cy end })
   for y = 1, 19 do local s = ""; for x = 1, 51 do s = s .. (B[y][x] and B[y][x][1] or " ") end
-    local i = s:find(lbl, 1, true); if i then for x = i + #lbl, 51 do local q = B[y][x]; if q and q[1]:find("%d") then r = q[2]; break end end end; if r then break end end
+    local i = s:find(lbl, 1, true); if i then for x = math.max(i + #lbl, 14), 51 do local q = B[y][x]; if q and q[1]:find("%d") then r = q[2]; break end end end; if r then break end end
   return ({ e = "red", ["4"] = "yellow", ["9"] = "cyan", ["3"] = "cyan" })[r or ""] or tostring(r)
 end
 local function twice(l) tap(l); local a = T.toast(); tap(l); return a end
@@ -33,8 +33,8 @@ local function step(F, SIM, P, el)
     chk("off: as short after two misses", math.abs(miss(2) - S.min) < 1, miss(2)); tap("AFTER A MISS"); say("switched on", "A LONGER FINAL"); chk("on: shown", T.has("LONGER"))
     chk("on: half way, then all the way", miss(1) > S.min + 300 and miss(2) > miss(1) + 300 and math.abs(miss(0) - S.min) < 1, ("%.0f %.0f %.0f"):format(miss(0), miss(1), miss(2)))
     F.cmd("final"); chk("command tells", tostring(M.msg):find("A LONGER FINAL"), M.msg); F.cmd("final same"); chk("command: off", not FR.set.ifG, M.msg); T.shot("miss")
-    local e = FR.setRisk(true); chk("on", FR.set.risk, e); chk("on: not red", col("Final leg") == "yellow", col("Final leg")); chk("on: as before", math.abs(ap().ifDist - S.min) < 1, ap().ifDist)
-    tap("Final leg -"); say("the outermost end", "NOT EVEN WITH OVERRIDE"); T.shot("short")
+    local e = FR.setRisk(true); chk("on", FR.set.risk, e); chk("on: not red", col("Final ") == "yellow", col("Final ")); chk("on: safe range shown", T.has("safe 0-400m") and T.has("safe 1.5-6km") and T.has("Final " .. ("%.1f"):format(S.min / 1000)), S.min); chk("on: as before", math.abs(ap().ifDist - S.min) < 1, ap().ifDist)
+    tap("Final -"); say("the outermost end", "NOT EVEN WITH OVERRIDE"); T.shot("short")
     for _ = 1, 20 do tap("Threshold +") end; chk("threshold above 15", ap().tch > 15, ap().tch); chk("threshold red", col("Threshold") == "red", col("Threshold")); tap("Threshold AUTO")
     for _ = 1, 20 do tap("Pattern -") end; chk("pattern below 1500", ap().patW < 1500, ap().patW); chk("pattern red", col("Pattern") == "red", col("Pattern")); tap("Pattern AUTO")
     for _ = 1, 25 do tap("Aim point +") end; chk("aim beyond 400", ap().aim > 400, ap().aim); chk("aim red", col("Aim point") == "red", col("Aim point")); tap("Aim point AUTO"); chk("aim: automatic again", col("Aim point") == "cyan", col("Aim point"))
@@ -42,8 +42,8 @@ local function step(F, SIM, P, el)
     for _ = 1, 12 do tap("Vapp -") end; chk("Vapp red", col("Vapp") == "red", col("Vapp")); T.shot("app"); tap("Vapp AUTO"); tap("Final from AUTO"); chk("Vapp: automatic again", col("Vapp") == "cyan", col("Vapp"))
     -- the pages for all airports
     F.cmd("bank 50"); F.cmd("bank 50"); F.cmd("vmo 300"); F.cmd("vmo 300"); for _ = 1, 2 do FR.setFly("vClb", math.floor(FR.spdLo() * 0.8)) end; tap("SPEEDS"); T.shot("speeds")
-    chk("bank red", col("Bank limit") == "red", col("Bank limit")); chk("VMO red", col("VMO") == "red", col("VMO")); chk("climb red", col("Climb") == "red", col("Climb")); chk("cruise untouched", col("Cruise") == "cyan", col("Cruise"))
-    F.cmd("bank auto"); F.cmd("vmo auto"); FR.setFly("vClb", nil); chk("bank: automatic again", col("Bank limit") == "cyan", col("Bank limit"))
+    chk("bank red", col("Bank ") == "red", col("Bank")); chk("VMO red", col("VMO") == "red", col("VMO")); chk("climb red", col("Climb") == "red", col("Climb")); chk("cruise untouched", col("Cruise") == "cyan", col("Cruise"))
+    F.cmd("bank auto"); F.cmd("vmo auto"); FR.setFly("vClb", nil); chk("bank: automatic again", col("Bank ") == "cyan", col("Bank"))
     -- off: all back inside
     FR.setRisk(false); chk("off: the final stays", math.abs(ap().ifDist - S.min) < 2, ("%.0f of %.0f"):format(ap().ifDist, S.min)); chk("off: nothing red", (tap("APPROACH") or tap("TOUCHDOWN") or col("Final leg") ~= "red"), col("Final leg"))
     FR.setRisk(true); local leg = tonumber(os.getenv("LEG")) or S.min; FR.appSet(id, "ifDist", leg); FR.appSet(id, "ifDist", leg); S.leg = ap().ifDist; print(("LEG %.0f, faf %.0f, usual %.0f"):format(S.leg, ap().fafDist, S.lo))

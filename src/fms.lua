@@ -1617,7 +1617,16 @@ function FR.APP0(rw)
   if CFG.profile and FR.M and PLAN.dest and AIRPORTS[PLAN.dest] == rw then local ph, k = FR.M.phase, ("%s/%s/%s/%s/%s/%s"):format(tostring(a.obsD), tostring(a.obsH), tostring(rw.len), tostring(rw.app and rw.app.gs), tostring(rw.app and rw.app.aim), tostring(CFG.obsClear)); local K = FR.gsK
     if (ph == "APPROACH" or ph == "FLARE") and K and K.rw == rw and K.k == k then if abs(K.gs - a.gs) > 0.3 then a.gs, a.aim, a.short, a.gsWhy, a.obsBad = K.gs, K.aim, K.short, K.why, K.bad; fit() end
     elseif ph ~= "APPROACH" and ph ~= "FLARE" then FR.gsK = { rw = rw, k = k, gs = a.gs, aim = a.aim, short = a.short, why = a.gsWhy, bad = a.obsBad } end end
-  local tf = FR.terrFloor(); if tf then local hi = min(tf, CFG.ceiling - (FR.prop and 3 or 15)) - rw.elev - CFG.gearOffset; local lo, L = FR.hmFin(rw, a, hi); if lo then a.hiAgl, a.hiL = hi, L end; a.fafMin = lo or hi; a.fafAgl = max(a.fafAgl, a.fafMin) end
+  local tf = FR.terrFloor(); if tf then local hi = min(tf, CFG.ceiling - (FR.prop and 3 or 15)) - rw.elev - CFG.gearOffset; local lo, L = FR.hmFin(rw, a, hi); if lo then a.hiAgl, a.hiL = hi, L end; a.tfU = true; if lo then a.fafMin = lo else a.tfMin = hi end; a.fafAgl = max(a.fafAgl, lo or hi) end      -- (lo: what the map knows, always kept. tfMin: only the line for the whole server, OVERRIDE may go below it)
+  -- the pilot wants a short final, but it starts down from the terrain line: steeper, as much as it takes and as the runway and the speed allow (a glideslope he set himself stays)
+  local ws = tf and rw.app and (FR.ifQ and 1 or tonumber(rw.app.ifDist)); if ws and not rw.app.gs and not a.sd and not (a.cv == "L" or a.cv == "R") and a.gsWhy ~= "HILL" and FR.short ~= rw then
+    local ph, K = FR.M and FR.M.phase, FR.gsT
+    if (ph == "APPROACH" or ph == "FLARE") and K and K.rw == rw then if K.gs > a.gs then a.gs, a.gsWhy, a.gsT = K.gs, "TERRAIN", true; fit() end
+    else
+      local g0, s1, a1 = a.gs, a.short, a.aim; local g = min(deg(math.atan((a.fafAgl - a.tch) / max(ws - 400, 300))), APPLIM.gs[2])
+      while g > g0 + 0.005 do a.gs, a.short, a.aim = min(math.ceil(g * 10) / 10, APPLIM.gs[2]), s1, a1; fit(); if not a.tooShort and a.short == s1 and not FR.hotIn(rw, a) and (not CFG.profile or FR.pushH(a) <= 0.42 * a.fafAgl) then break end; g = g - 0.5 end
+      if g > g0 + 0.005 then a.gsWhy, a.gsT = "TERRAIN", true else a.gs, a.short, a.aim = g0, s1, a1; fit() end
+      if not FR.ifQ and rw == AIRPORTS[PLAN.dest] then FR.gsT = { rw = rw, gs = a.gsT and a.gs or 0 } end end end
   -- A big aircraft with a weak elevator needs seconds to follow the change from level to down and back: from 80 m at 3.5 degrees one was still
   -- pushing over when it had to round out, and hit the ground with 5.5 m/s (random aircraft 4 and 55, 2026-12-22). It starts down from higher.
   if CFG.profile then
@@ -1708,7 +1717,7 @@ function FR.APP0(rw)
   -- the final as short as the pilot said (a.ifN: how long it would be; with a bend or a very steep way in only with OVERRIDE). Missed it: the same again, or with FR.set.ifG half way back to that, then all the way
   local own = not FR.ifQ and (FR.set.risk or not a.vr and not a.stp) and rw.app and tonumber(rw.app.ifDist)
   if own and own < a.ifDist - 1 and FR.short ~= rw then
-    a.ifN = a.ifDist; own = max(own, FR.ifLO(a)); a.ifDist = min(a.ifN, own + (a.ifN - own) * 0.5 * (FR.set.ifG and clamp((FR.missN or 0) - (FR.miss0 or 0), 0, 2) or 0))
+    a.ifN = a.ifDist; own = max(own, FR.ifLO(a, FR.set.risk)); a.ifDist = min(a.ifN, own + (a.ifN - own) * 0.5 * (FR.set.ifG and clamp((FR.missN or 0) - (FR.miss0 or 0), 0, 2) or 0))
     if not a.vr and not a.stp and a.fafDist > a.ifDist - 300 then      -- shorter than the way down from the usual height: it starts down from lower (after a miss higher again)
       a.fafDist = a.ifDist - 300; a.fafAgl = (a.fafDist + a.aim) * a.tan + a.tch; a.fafAlt = rw.elev + CFG.gearOffset + a.fafAgl; a.hiAlt, a.hiAgl, a.hiL, a.fafLow = a.fafAlt, nil, nil, true end
     if not a.vr then a.legBad = FR.hmLeg(rw, a) end end
@@ -2328,7 +2337,7 @@ end
 
 -- VNAV: target altitude as function of position
 local function vnavTarget()
-  local tfl = FR.terrFloor()
+  local tfl = FR.terrFloor(); FR.undL = nil
   if M.desCap and not PLAN.dest and not M.hold then local w = ROUTE[legIdx]; if w and w.kind == "wp" and not w.alt then M.desCap = nil end end      -- (no runway yet, and the next place "as cruise": up again)
   local crz = min(max(PLAN.crz or CFG.crzAlt, tfl or -1e9), M.desCap or 1e9)   -- descent phase never climbs back to cruise
   if M.vert == "GS" and PLAN.dest and AIRPORTS[PLAN.dest] then
@@ -2372,6 +2381,8 @@ local function vnavTarget()
     local A = APP(rw)
     local dtg = routeDistFrom(legIdx, S.x, S.z) + A.aim
     NAV.dtg = dtg
+    -- OVERRIDE: a final that begins below the terrain line. On the last stretch before it he wants to be lower: nothing holds it up at the line any more (it climbed back and came in too high)
+    if tfl and A.fafLow and A.tfMin and A.fafAlt < tfl and dtg < (FR.ifC and FR.ifC.id == PLAN.dest and FR.ifC.D or A.ifDist) + (tfl - A.fafAlt) / tanG + 1500 and not (ROUTE[legIdx] and ROUTE[legIdx].kind == "ma") then tfl, FR.undL = nil, true end
     local elevC = A.elevC
     -- walk constraints backwards: ceiling(d) = min over constraints of (alt_c + (d - d_c)*tan)
     local best = elevC + dtg * A.tan
@@ -2389,7 +2400,7 @@ local function vnavTarget()
     -- distance-based descent profile only below the FAF-equivalent: use 3 deg nominal profile
     local fd = A.fafDist + A.aim
     -- level at the FAF height from the IF on: fast and high it could not slow down before the final descent
-    local fl = max(fd, A.ifDist + A.aim)
+    local fl = max(fd, A.ifDist + A.aim) + (A.fafLow and A.gs > 4.05 and 8 * S.gs or 0)      -- (a short steep one: eight seconds level before it)
     local prof = elevC + max(0, dtg - fl) * tanG + min(dtg, fd) * A.tan
     local hu, profSlope = 0, (dtg > fl) and -tanG or (dtg > fd) and 0 or -A.tan
     if FR.hmHigh(A, rw, dtg - fd, crz) then prof = 1e9
@@ -2427,7 +2438,7 @@ local function vnavTarget()
   if tfl and FR.terr.top and S.y < tfl + (FR.lowCl and 3 or -12) then FR.lowCl = true; FR.clT = max(FR.clT or 0, S.clk + 12)      -- (12 s longer: levelling off at once it sank up to 5 m again)
   elseif S.clk >= (FR.clT or 0) or not (tfl and FR.terr.top) then FR.lowCl = nil end
   if FR.lowCl and h < tfl + 25 and w and w.kind ~= "faf" and w.kind ~= "rwy" then h = max(h, min(tfl + 25, CFG.ceiling - 10)); slope = 0 end
-  if FR.keepY and FR.terr.kind ~= "flat" and M.phase == "AIR" and w and w.kind ~= "faf" and w.kind ~= "rwy" and h < FR.keepY
+  if FR.keepY and not FR.undL and FR.terr.kind ~= "flat" and M.phase == "AIR" and w and w.kind ~= "faf" and w.kind ~= "rwy" and h < FR.keepY
      and not (w.kind == "if" and (NAV.wpDist or 0) < (FR.keepY - h) * 20 + 1500) then h = min(FR.keepY, CFG.ceiling - 10); slope = 0 end
   local mfl = FR.mapFloor()
   if mfl and h < mfl and M.vert ~= "GS" and not (w and (w.kind == "faf" or w.kind == "rwy")) then
@@ -3760,6 +3771,7 @@ function FR.ifTurn(rw, a, q, id)
   local v = 1.05 * max((CFG.Vapp + 8) * FR.airK(rw.elev), FR.vAt(FR.aLim(), pressAt(a.fafAlt + 20)) / math.cos(t))
   local R = v * v / (max(S.grav or 0, 5) * math.tan(t) * 0.9); local D, T, q8 = a.ifDist, 0, FR.rollT(b, v)      -- (one that rolls slowly swings past the line and needs longer to settle on it)
   local U = max(300 + 10 * v + 5 * v * clamp(q8 - 2, 0, 1) + 2.5 * v * max(q8 - 2, 0) + 4 * v * max(q8 - 4, 0), q8 > 2.7 and 1400 or 900)      -- (measured with twelve aircraft: agile ones are on the line after 800 m, slow rollers need 1400)
+  if a.tfU or a.gs > 4.05 then U = max(U, a.fafDist + 3 * v) end      -- (down a steep path, or from the terrain line: lined up before it starts down. Later it was too high for the steep path)
   for _ = 1, 4 do
     local lx, lz = rw.x - dx * D - q.x, rw.z - dz * D - q.z; local L = max(sqrt(lx * lx + lz * lz), 1)
     local w = (a.via == "L" or a.via == "R") and 90 or min(deg(math.acos(clamp((lx * dx + lz * dz) / L, -1, 1))), 90); if w < 10 then T = 0; break end
@@ -3767,31 +3779,40 @@ function FR.ifTurn(rw, a, q, id)
     D = max(a.ifDist, (a.stp and a.fafDist + 1500 or U) + T) end
   a.ifDist = D; FR.ifC = { id = id, D = D, T = T, v = v, R = R, q = q8, g = clamp(0.7 * U, 500, 1200) }      -- (g: not lined up this near: go round)
 end
-function FR.ifLO(a)      -- the shortest final at all: 300 m before the way down begins. That may begin lower than usual, but not below 40 m, nor below what a hill, the known terrain or a weak elevator needs, nor nearer than 600 m
+function FR.ifLO(a, risk)      -- (risk: also from below the terrain line) the shortest final at all: 300 m before the way down begins. That may begin lower than usual, but not below 40 m, nor below what a hill, the known terrain or a weak elevator needs, nor nearer than 600 m
   if a.vr then return a.cvD + 300 elseif a.stp then return a.fafDist + 300 end
-  return min(a.fafDist, max(600, (max(40, a.obsNeed or 0, a.fafMin or 0) - a.tch) / a.tan - a.aim)) + 300 end
-function FR.ifMin(r)      -- how long the final of this runway is by itself, the shortest one, the shortest from the usual height, and whether a shorter one needs OVERRIDE
+  return min(a.fafDist, max(600, (max(40, a.obsNeed or 0, a.fafMin or 0, not risk and a.tfMin or 0) - a.tch) / a.tan - a.aim)) + 300 end
+function FR.ifMin(r)      -- how long the final of this runway is by itself, the shortest one, the shortest from the usual height, whether a shorter one needs OVERRIDE, and the shortest with it
   if not r then return APPLIM.ifDist[1], APPLIM.ifDist[1] end
   local w, k, x = r.app, FR.set.risk, FR.ifX; local q = {}; for i, v in pairs(w or {}) do q[i] = v end; q.ifDist = 1
   r.app, FR.set.risk, FR.ifX, FR.ifQ = q, nil, nil, true; local ok, a = pcall(FR.APP0, r); r.app, FR.set.risk, FR.ifX, FR.ifQ = w, k, x, nil
   if not ok then return APPLIM.ifDist[1], APPLIM.ifDist[1] end
-  return max(APPLIM.ifDist[1], round(a.ifDist)), math.ceil(FR.ifLO(a)), round((a.vr and a.cvD or a.fafDist) + 300), (a.vr or a.stp) and true or false
+  return max(APPLIM.ifDist[1], round(a.ifDist)), math.ceil(FR.ifLO(a)), round((a.vr and a.cvD or a.fafDist) + 300), (a.vr or a.stp) and true or false, math.ceil(FR.ifLO(a, true))
 end
+function FR.vsTop(up)      -- the steepest climb, or descent, that is safe for this plane: the angle, m/s at this speed, the speed
+  local g = up and min(CFG.climbFpa, FR.ANG.climbFpa[3]) or min(CFG.descFpa, FR.ANG.descFpa[3]) + 3; local V = S.onGround and CFG.Vcrz or max(S.V, 15)
+  return g, max(floor(V * sin(rad(g)) * 10) / 10, 1), V end
 function FR.lim(k, id)
   local n = FR.nrm
   if FR.TOS[k] then local q = FR.TOS[k]; return round(n[k] * q[2]), round(n[k] * q[3]), round(n[k] * 0.5), round(n[k] * 2), "TOO SLOW TO LIFT OFF, OR A STALL", "NEEDS MUCH MORE RUNWAY"
   elseif FR.ANG[k] then local q = FR.ANG[k]; return q[2], q[3], 0.5, 30, "VERY FLAT: HILLS MAY BE TOO HIGH", k == "climbFpa" and "SO STEEP IT MAY STALL" or "SO STEEP IT MAY GET TOO FAST"
   elseif k == "gs" then return APPLIM.gs[1], APPLIM.gs[2], 1, 20, "SO FLAT IT MAY HIT THE GROUND", "SO STEEP IT MAY HIT THE GROUND HARD"
   elseif k == "aim" then return APPLIM.aim[1], APPLIM.aim[2], 0, 2000, "", "MAY RUN OFF THE END"
-  elseif k == "ifDist" then local lo, LO, _, hard = FR.ifMin(id and AIRPORTS[id]); if not hard then lo = min(lo, LO) end; return lo, max(lo, APPLIM.ifDist[2]), LO, 60000, "TOO SHORT TO LINE UP: MAY MISS IT", "A VERY LONG WAY ROUND"
+  elseif k == "ifDist" then local lo, l1, _, hard, LO = FR.ifMin(id and AIRPORTS[id]); if not hard then lo = min(lo, l1) end; return lo, max(lo, APPLIM.ifDist[2]), LO or l1, 60000, hard and "TOO SHORT TO LINE UP: MAY MISS IT" or "UNDER THE TERRAIN LINE: MIND HILLS", "A VERY LONG WAY ROUND"
   elseif k == "fafAgl" then return APPLIM.fafAgl[1], APPLIM.fafAgl[2], 15, 600, "VERY LOW BEFORE THE RUNWAY", "THE AIR MAY BE TOO THIN THERE"
   elseif k == "tch" then return APPLIM.tch[1], APPLIM.tch[2], 0, 60, "", "LANDS MUCH FURTHER DOWN THE RUNWAY"
   elseif k == "patW" then return APPLIM.patW[1], APPLIM.patW[2], 300, 20000, "TOO NARROW TO TURN: MAY MISS IT", "A VERY LONG WAY ROUND"
   elseif k == "dVapp" or k == "dV" then local lo, hi = FR.vapLim(id and AIRPORTS[id] and APP(AIRPORTS[id]).gs); return lo, hi, -round(0.4 * n.Vapp), round(0.6 * n.Vapp), "SO SLOW IT MAY STALL ON FINAL", "IT MAY LAND ON THE NOSE WHEEL"
   elseif k == "maxBank" then return min(15, n.bank), FR.bankTop(), 3, 60, "WIDE TURNS: MAY MISS THE FINAL", "MAY LOSE HEIGHT IN TURNS"
   elseif k == "vmo" then return FR.spdLo(), 250, 5, 400, "SLOWER THAN IT FLIES: MAY STALL", "THE CONTROLS MAY GET TOO SHARP"
-  elseif k == "vT" then return round(CFG.Vapp + 8), CFG.Vmo, 3, 400, "SLOWER THAN IT FLIES: MAY STALL", "FASTER THAN ITS LIMIT (VMO)"
-  elseif FR.SPD[k] or k == "spd" then return FR.spdLo(), CFG.Vmo or 130, 3, 400, "SLOWER THAN IT FLIES: MAY STALL", "FASTER THAN ITS LIMIT (VMO)" end
+  elseif k == "vT" then return round(CFG.Vapp + 8), min(CFG.Vmo, 250), 3, 400, "SLOWER THAN IT FLIES: MAY STALL", "FASTER THAN ITS LIMIT (VMO)"
+  elseif k == "rate" or k == "rfpa" then      -- how fast to the selected altitude: m/s, or the angle
+    local up = (FR.M.altSel or 0) >= S.y; local g, v, V = FR.vsTop(up); local s = up and "SO STEEP IT MAY STALL" or "SO STEEP IT MAY GET TOO FAST"
+    if k == "rfpa" then return 0.5, g, 0.5, 30, "", s end; return 0.5, v, 0.5, floor(V / 2), "", s
+  elseif k == "vs" or k == "fpa" then      -- the same with a sign: - sinks
+    local g, v, V = FR.vsTop(true); local g1, v1 = FR.vsTop(false); local a, b = "SO STEEP IT MAY GET TOO FAST", "SO STEEP IT MAY STALL"
+    if k == "fpa" then return -g1, g, -30, 30, a, b end; return -v1, v, -floor(V / 2), floor(V / 2), a, b
+  elseif FR.SPD[k] or k == "spd" then return FR.spdLo(), min(CFG.Vmo or 130, 250), 3, 400, "SLOWER THAN IT FLIES: MAY STALL", "FASTER THAN ITS LIMIT (VMO)" end
 end
 function FR.ask(k, s)      -- nil: go on (OVERRIDE is on, and this was ordered twice), else what to say
   if not FR.set.risk then return s end
@@ -3814,6 +3835,8 @@ function FR.setRisk(on)
   if FR.late() then return "TOO LATE: ON FINAL APPROACH" end
   local q = FR.set; q.risk = on or nil; FR.rkQ = nil
   if not on then      -- back inside the normal limits, all of it
+    do local M = FR.M; local function v(k, x) if not x then return x end; local lo, hi = FR.lim(k); return clamp(x, lo, hi) end
+      M.rate, M.rateA = v("rate", M.rate), v("rfpa", M.rateA); if M.vert == "VS" then M.vsSel = v("vs", M.vsSel) elseif M.vert == "FPA" and not M.liftT then M.fpaSel = v("fpa", M.fpaSel) end end
     q.rk = nil; local function c(k, s, id) if s then local lo, hi = FR.lim(k, id); return clamp(s, lo, hi) end end
     if q.Vmo then q.Vmo = c("vmo", q.Vmo); CFG.Vmo = q.Vmo end
     if q.maxBank then q.maxBank = c("maxBank", q.maxBank); CFG.maxBank = q.maxBank; if CFG.profile then CFG.maxBank0 = max(FR.nrm.bank, CFG.maxBank) end end
@@ -3908,6 +3931,7 @@ function FR.appSet(id, k, v)
     if v and a.gs > v + 0.05 then return ("GLIDESLOPE %.1f: THE %s NEEDS IT"):format(a.gs, a.gsWhy or "RUNWAY"), true end
     return ("%s GLIDESLOPE: %s%.1f deg"):format(id, v and "" or "AUTO, ", a.gs), true
   elseif k == "dV" then return ("%s VAPP: %s%d m/s"):format(id, v and "" or "AUTO, ", round(a.vapp)), true
+  elseif k == "ifDist" and a.gsT and not a.fafLow then return ("STEEPER, %.1f\176: STAYS ABOVE THE TERRAIN LINE"):format(a.gs), true
   elseif k == "ifDist" and a.fafLow then return "COMES IN LOWER THAN USUAL: MIND HILLS", true
   elseif k == "vT" then return ("%s ARRIVAL: %s"):format(id, v and ("MAX " .. v .. " m/s") or "NO SPEED LIMIT"), true end
   return id .. " APPROACH SAVED", true
@@ -6516,15 +6540,17 @@ local function control()
         -- level-off started: hand TOGA over to speed control at climb speed
         if M.athr == "TOGA" and not H and S.V > max(CFG.Vclb, FR.vMin()) - 2 and S.ra > 15 then M.athr = "SPD"; M.spdSel = round(max(CFG.Vclb, FR.vMin() + 3)); I.v.i = thrCmd - 0.1 * CFG.thrK end
       end
-    elseif M.vert == "VS" then fpaT = deg(asin(clamp(M.vsSel / max(S.V, 15), -0.4, 0.4)))
+    elseif M.vert == "VS" then local vm = FR.set.risk and 0.5 or 0.4; fpaT = deg(asin(clamp(M.vsSel / max(S.V, 15), -vm, vm)))
       -- a height was selected with it: level off there (lead = 2 s of the present climb or sink)
-      if M.altArm and ((M.vsSel >= 0 and S.y + S.vs * 2 >= M.altArm) or (M.vsSel < 0 and S.y + S.vs * 2 <= M.altArm)) then
-        M.vert = "ALT"; M.altSel = M.altArm; M.altArm = nil; msg("HEIGHT CAPTURED") end
+      local sv = FR.set.risk and abs(M.vsSel) > select(2, FR.vsTop(M.vsSel >= 0)) + 0.1; local ld = S.vs * (sv and 3 + abs(S.vs) / 1.4 or 2)      -- (OVERRIDE, steeper than is safe: much earlier, and along the same round-out as with a selected altitude)
+      if M.altArm and ((M.vsSel >= 0 and S.y + ld >= M.altArm) or (M.vsSel < 0 and S.y + ld <= M.altArm)) then
+        M.vert = "ALT"; M.altSel = M.altArm; M.altArm = nil; M.rate, M.rateA = sv and abs(M.vsSel) or nil, nil; msg("HEIGHT CAPTURED") end
     elseif M.vert == "ALT" then fpaT = fpaToAlt(M.altSel, 0)
       local rt = M.rateA and max(S.V, 15) * sin(rad(M.rateA)) or M.rate
       if rt then      -- the player asked for this rate: keep it until the last metres, then level off with 0.3 m/s2 (within the usual steepest climb and descent)
-        local d = M.altSel - S.y; local v = min(rt, max(G.Kh * abs(d), sqrt(0.6 * max(abs(d) - 5, 0))))
-        fpaT = clamp(deg(asin(clamp(v / max(S.V, 15), 0, 0.4))) * ((d < 0) and -1 or 1), -CFG.descFpa - 3, CFG.climbFpa)
+        local d = M.altSel - S.y; local g = FR.set.risk and deg(asin(clamp(rt / max(S.V, 15), 0, 0.5))) or 0; local st = g > FR.vsTop(d >= 0) + 0.1      -- (OVERRIDE: steeper than is safe. It levels off with 0.7 m/s2 and begins early: the nose needs its time)
+        local v = min(rt, st and max(min(G.Kh * abs(d), 2), sqrt(1.4 * max(abs(d) - 5 - 2.5 * abs(S.vs), 0))) or max(G.Kh * abs(d), sqrt(0.6 * max(abs(d) - 5, 0))))
+        fpaT = clamp(deg(asin(clamp(v / max(S.V, 15), 0, 0.5))) * ((d < 0) and -1 or 1), -max(CFG.descFpa + 3, st and g or 0), max(CFG.climbFpa, st and g or 0))
       end
     elseif M.vert == "VNAV" or M.vert == "GS" then
       local h, slope = vnavTarget()
@@ -6861,7 +6887,7 @@ local function control()
       local sink = -min(S.vs, table.unpack(q)) + ((rw.len and rw.elev2) and S.gs * (rw.elev2 - rw.elev) / rw.len or 0)
       msg("TOUCHDOWN " .. string.format("%.1f m/s", sink)); FR.roX = nil; FR.tripTouch(sink); FR.vsQ = nil
       M.td = { x = S.x, z = S.z, past = -NAV.distThr - A.aim, err = -NAV.distThr - A.aim - FR.flX(A), short = A.short, gs = A.gs, st = A.stp ~= nil, boot = FR.bootLow == rw }; FR.bootLow = nil
-      if not rw.tmp and FR.terr.kind and FR.terr.kind ~= "flat" and rw.clr ~= true and rw.clr ~= A.gs and AIRPORTS[PLAN.dest] == rw then rw.clr = A.gs; FR.saveApts() end      -- nothing stood in the way at that angle
+      if not rw.tmp and FR.terr.kind and FR.terr.kind ~= "flat" and rw.clr ~= true and rw.clr ~= A.gs and not (A.gsT and rw.clr) and AIRPORTS[PLAN.dest] == rw then rw.clr = A.gs; FR.saveApts() end      -- nothing stood in the way at that angle
     end
     return
   end
@@ -7679,8 +7705,8 @@ local function cmd(line)
   elseif c == "leg" then local e = FR.leg(a[2], a[3]); if e then msg(e) end      -- leg add APT | del N | clr | next | go | wait | stop
   elseif c == "drive" then FR.drive(a[2])      -- drive go | -1 | 0 | 1 | stop
   elseif c == "rate" then      -- rate 3 : climb and sink at 3 m/s at most to the height set by hand; rate auto
-    M.rate = n2 and M.vert == "ALT" and clamp(n2, 0.5, 20) or nil; M.rateA = nil
-    if a[2] == "fpa" and M.vert == "ALT" then M.rateA = n3 and clamp(n3, 0.5, 10) end      -- the same as an angle: rate fpa 3
+    M.rate = n2 and M.vert == "ALT" and clamp(n2, 0.5, FR.set.risk and max(20, S.V / 2) or 20) or nil; M.rateA = nil
+    if a[2] == "fpa" and M.vert == "ALT" then M.rateA = n3 and clamp(n3, 0.5, FR.set.risk and 30 or 10) end      -- the same as an angle: rate fpa 3
     msg("CLIMB RATE " .. (M.rate or M.rateA and M.rateA .. " DEG" or "AUTO"))
   elseif c == "ap" then
     local m = (a[2] or ""):lower(); local v = n3
@@ -7694,8 +7720,8 @@ local function cmd(line)
     end
     if m == "hdg" then M.lat = "HDG"; M.hdgSel = (v or round(S.hdg)) % 360
     elseif m == "alt" then M.vert = "ALT"; M.altSel = v or round(S.y); M.altArm = nil
-    elseif m == "vs" then M.vert = "VS"; M.vsSel = clamp(v or 0, -15, 20); M.altArm = arm
-    elseif m == "fpa" then M.vert = "FPA"; M.fpaSel = clamp(v or 0, -8, 12); M.altArm = arm
+    elseif m == "vs" then M.vert = "VS"; M.vsSel = clamp(v or 0, FR.set.risk and -max(15, S.V / 2) or -15, FR.set.risk and max(20, S.V / 2) or 20); M.altArm = arm
+    elseif m == "fpa" then M.vert = "FPA"; M.fpaSel = clamp(v or 0, FR.set.risk and -30 or -8, FR.set.risk and 30 or 12); M.altArm = arm
     elseif m == "on" then
       if S.onGround then M.ap = false; msg("AUTOPILOT: NOT ON THE GROUND")
       else M.lat = "HDG"; M.hdgSel = round(S.hdg) % 360; M.vert = "ALT"; M.altSel = round(S.y); M.altArm = nil; msg("AUTOPILOT ON: HOLDING HEADING AND HEIGHT") end
