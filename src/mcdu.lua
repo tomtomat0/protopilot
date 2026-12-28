@@ -1265,6 +1265,7 @@ local function aptBad(apt)
   return why or "no runway"
 end
 local function ezGo(apt, near, rw)      -- near: LAND NEAREST keeps the further landings, but asks before it flies on
+  if not near and apt == hereApt() then local e = EZ.goHere(apt, rw); if e then ezToast(e) end; return end
   local id = rw or bestRwy(apt)      -- rw: this runway and no other
   if not id then return end
   local r = APTS[id]
@@ -1293,10 +1294,23 @@ local function ezGo(apt, near, rw)      -- near: LAND NEAREST keeps the further 
   EZ.scr = nil; EZ.tripLen = nil
 end
 function EZ.goRound(id)
-  local r = APTS[id]; A.FR.lg = nil
-  easyEdit(function(P2) P2.dest = id; P2.wps = {}; P2.legs = nil; P2.crz = round(max(autoCrz(0, r), (r.elev or CFG.groundY or 63) + 95)) end)
+  local r = APTS[id]; A.FR.lg = nil; local kw = EZ.keepW and #PLAN.wps > 0; EZ.keepW = nil
+  easyEdit(function(P2) P2.dest = id; if not kw then P2.wps = {} end; P2.legs = nil; P2.crz = round(max(autoCrz(0, r), (r.elev or CFG.groundY or 63) + 95, kw and PLAN.crz or 0)) end)
   EZ.round = id; EZ.scr = nil; EZ.tripLen = nil
   if r.len and A.APP(r).tooShort then return fmt("RUNWAY %d m, PLANNED NEED %d m", r.len, A.APP(r).needS) end
+end
+-- the airport it stands at as the destination: off, round and back. On the runway its nose points along, or the best one if it is not lined up yet (the page before the takeoff says that)
+function EZ.hereRw(apt)
+  local own, bd = A.rwyUnder(40, 40), 40; if own and aptOf(own) ~= apt then own = nil end      -- (of several: the one it stands on)
+  if not own then for k, r in pairs(APTS) do local d = abs((r.crs - S.hdg + 180) % 360 - 180); if aptOf(k) == apt and d < bd then own, bd = k, d end end end
+  local b = bestRwy(apt); if own and b and A.FR.noUse(own) and not A.FR.noUse(b) then return b, own end
+  return own or b, own
+end
+function EZ.goHere(apt, rw)
+  if M.phase == "TAKEOFF" or M.phase == "ROLLOUT" then return "NOT WHILE IT IS ROLLING. TRY AGAIN IN A MOMENT" end
+  local id = rw or EZ.hereRw(apt); if not id then return "NO RUNWAY AT " .. apt end
+  local w = A.FR.noUse(id); if w and not A.APP(APTS[id]).tooShort then local e = A.FR.ask("land" .. id, w); if e then return e end; A.FR.rkAdd(id) end
+  return EZ.goRound(id)
 end
 local function ezNearest()      -- the runway the plane can be on soonest and safely; a second tap, because it ends the trip
   local id, w = A.FR.pick()
@@ -2265,10 +2279,9 @@ function EZ.scrApt(t)
       local arm = ezArmed("rw" .. q[1]); local dst = PLAN.dest and (PLAN.dest == q[1] or PLAN.dest == q[2])
       local bg, fg = arm and colors.orange or dst and colors.green or colors.gray, arm and colors.black or colors.white
       btn(t, 2, y, 19, y + 1, "", bg, fg, function()
-        if apt == here then return "YOU ARE AT " .. apt end
         if b1 and b2 then return b1 end
         if not S.onGround and not ezArm("rw" .. q[1]) then return ((M.phase == "APPROACH" or M.phase == "FLARE") and "GO AROUND, LAND ON " or "FLY TO RUNWAY ") .. rwyNm(q[1]) .. " NOW? TAP AGAIN" end
-        local id = A.FR.bestRwy(apt, q); ezGo(apt, nil, id); if PLAN.dest == id then EZ.tab = "fly" end end)
+        local id = at and on or A.FR.bestRwy(apt, q); ezGo(apt, nil, id); if PLAN.dest == id then EZ.tab = "fly" end end)
       EZ.hits[#EZ.hits][6] = "RUNWAY " .. rwyNm(q[1])
       tx(t, 3, y, rwyNm(q[1]) .. (q[2] and "/" .. rwyNm(q[2]) or ""), fg, bg)
       local info = r.len and r.len .. "m" or r.pad and "PAD" or "?m"; tx(t, 19 - #info, y, info, fg, bg)
@@ -2301,13 +2314,12 @@ local function scrPlaces(t)
       local r = APTS[bestRwy(a.apt)]; local Ap = A.APP(r)
       local arm = ezArmed("go" .. a.apt); local bg, fg = arm and colors.orange or colors.gray, arm and colors.black
       btn(t, 2, y, 19, y + 1, "", bg, colors.white, function()
-        if a.apt == here then return "YOU ARE AT " .. a.apt end
         if not S.onGround and not aptBad(a.apt) and not ezArm("go" .. a.apt) then
           return ((M.phase == "APPROACH" or M.phase == "FLARE") and "GO AROUND, FLY TO " or "FLY TO ") .. a.apt .. " NOW? TAP AGAIN" end
         ezGo(a.apt); if PLAN.dest and aptOf(PLAN.dest) == a.apt then EZ.tab = "fly" end end)
       tx(t, 3, y, a.apt, fg or colors.white, bg)
       local bad = aptBad(a.apt)
-      tx(t, 3, y + 1, arm and "TAP AGAIN" or (a.apt == here) and "you are here" or kmTxt(a.d) .. (bad and "" or "  " .. EZ.way(a.apt, a.d)), fg or colors.lightGray)
+      tx(t, 3, y + 1, arm and "TAP AGAIN" or (a.apt == here) and "here: round trip" or kmTxt(a.d) .. (bad and "" or "  " .. EZ.way(a.apt, a.d)), fg or colors.lightGray)
       if bad and a.apt ~= here then tx(t, 19 - #bad, y + 1, bad, colors.red) end
       local info = r.len and (r.len .. "m") or r.pad and "PAD" or "?m"
       tx(t, 19 - #info, y, info, fg or bad and colors.red or (Ap.short and colors.yellow or colors.lime))
@@ -2827,33 +2839,29 @@ local function scrPick(t, title, back, hello)
   local here = hereApt()
   local list = {}
   for _, a in ipairs(l) do if a.apt ~= here then list[#list + 1] = a end end
-  local per, all = 4, #list; hello = all <= per and hello or nil
-  tx(t, 2, 3, hello or all > per and title:gsub("?", "") or title, hello and colors.lime or colors.cyan, colors.black)
+  local per, all = 4, #list; if here and all > 0 then table.insert(list, 1, l[1]) end      -- (where it stands comes first: a round trip)
+  hello = #list <= per and hello or nil
+  tx(t, 2, 3, hello or #list > per and title:gsub("?", "") or title, hello and colors.lime or colors.cyan, colors.black)
   list = EZ.find(t, "pick", list, function(a) return a.apt end); pager(t, #list, per)
   for i = 1, per do
     local a = list[EZ.pg * per + i]
     local y = 3 + i * 3 - 1
     if a then
-      local sel = aptOf(PLAN.dest) == a.apt
+      local at = a.apt == here; local sel = aptOf(PLAN.dest) == a.apt and (not at or EZ.round == PLAN.dest)
       btn(t, 2, y, 19, y + 1, "", sel and colors.green or colors.gray, colors.white, function() ezGo(a.apt) end); EZ.hits[#EZ.hits][6] = "FLY TO " .. a.apt
       tx(t, 3, y, a.apt, colors.white, sel and colors.green or colors.gray)
-      local bad = aptBad(a.apt); local km = kmTxt(a.d); tx(t, 19 - #km, y, km, sel and colors.white or colors.lightGray)
-      tx(t, 3, y + 1, bad or EZ.way(a.apt, a.d), bad and (sel and colors.orange or colors.red) or sel and colors.white or colors.lightGray)
+      local bad = aptBad(a.apt); local km = at and "here" or kmTxt(a.d); tx(t, 19 - #km, y, km, sel and colors.white or colors.lightGray)
+      tx(t, 3, y + 1, bad or at and "round trip" or EZ.way(a.apt, a.d), bad and (sel and colors.orange or colors.red) or sel and colors.white or colors.lightGray)
       btn(t, 21, y, 25, y + 1, "RWY", colors.blue, colors.white, function() EZ.rwA = a.apt; EZ.rwP = EZ.pg; EZ.pg = 0; EZ.scr = "pickrw" end); EZ.hits[#EZ.hits][6] = "RWY " .. a.apt
     end
   end
   -- a circuit: take off, fly round and land on the same runway (the first flight of a new aircraft, or for practice)
-  local own
-  if S.onGround and here then
-    local bd = 40; own = A.rwyUnder(40, 40); if own and aptOf(own) ~= here then own = nil end      -- (of several: the one it stands on)
-    if not own then for k, r in pairs(APTS) do local d = abs((r.crs - S.hdg + 180) % 360 - 180); if aptOf(k) == here and d < bd then own, bd = k, d end end end
-  end
   if all == 0 then
     if here then
       tx(t, 2, 6, FR.first and "FIRST FLIGHT" or "Only this airport saved.", FR.first and colors.lime or colors.lightGray, colors.black)
       tx(t, 2, 7, "Take off, fly round and", colors.lightGray); tx(t, 2, 8, "land here again:", colors.lightGray)
-      if own then btn(t, 2, 10, 25, 11, "ROUND TRIP FROM HERE", colors.green, colors.white, function() return EZ.goRound(own) end)
-      else tx(t, 2, 10, "Turn the plane along the", colors.orange); tx(t, 2, 11, "runway first.", colors.orange) end
+      btn(t, 2, 10, 25, 11, "ROUND TRIP FROM HERE", colors.green, colors.white, function() ezGo(here) end)
+      if not select(2, EZ.hereRw(here)) then tx(t, 2, 13, "Then turn it along the", colors.orange, colors.black); tx(t, 2, 14, "runway.", colors.orange) end
     else
       tx(t, 2, 6, "No airports yet.", colors.lightGray, colors.black); tx(t, 2, 7, "Save the runway you", colors.lightGray); tx(t, 2, 8, "are standing on:", colors.lightGray)
       btn(t, 2, 10, 25, 11, "SAVE RUNWAY", colors.green, colors.white, function() openRwyForm(nil) end)
@@ -2866,7 +2874,6 @@ local function scrPick(t, title, back, hello)
   local L = A.FR.legs()
   if S.onGround and M.phase == "PARKED" and L[1] and here == aptOf(PLAN.dest) then b[#b + 1] = { "GO ON TO " .. L[1], colors.green, nil, function() EZ.scr = nil; A.FR.last = nil; return A.FR.legNext() end } end
   if all > 0 and M.phase == "PARKED" and not A.rwyUnder(40, 400) and not here then b[#b + 1] = A.FR.vt and { "+ PAD HERE", colors.blue, nil, function() EZ.vp = {}; EZ.scr = "vpad" end } or { "+ RUNWAY HERE", colors.blue, nil, function() openRwyForm(nil) end } end
-  if own and all > 0 then b[#b + 1] = { "ROUND TRIP", colors.blue, nil, function() return EZ.goRound(own) end } end
   if S.onGround and M.phase == "PARKED" and #b < 4 and not back then b[#b + 1] = EZ.mnBtn() end
   if M.phase == "PARKED" or M.phase == "AIR" then b[#b + 1] = { "ANY PLACE", colors.blue, nil, EZ.goFree }; EZ.anyP = nil end
   if not S.onGround then b[#b + 1] = { ezArmed("near") and "TAP AGAIN" or "LAND NEAREST", ezArmed("near") and colors.orange or colors.blue, nil, ezNearest } end
@@ -3933,8 +3940,8 @@ function EZ.scrMap(t)
     fill(t, 1, Y1, 51, Y1, colors.black); tx(t, 2, Y1, (("%s  %s %s  %s"):format(s.name, kmTxt(d), EZ.dirTo(s.x, s.z), bad and ("cannot land: " .. bad) or s.kind == "apt" and EZ.way(s.name, d) or fmt("X %d Z %d", s.x, s.z) .. (A.FR.hGr and A.FR.hGr(s.x, s.z) and "  GND " .. A.FR.hGr(s.x, s.z) or ""))):sub(1, 49), bad and colors.red or colors.orange, colors.black)
     local b = {}
     if s.kind == "apt" then
-      if s.name == here then b[1] = { "LANDING", colors.blue, nil, function() EZ.ms = nil; EZ.tab = "route"; EZ.scr = "land"; EZ.pg = 0 end }
-      elseif s.name ~= hereApt() then b[1] = { ezArmed("mgo") and "TAP AGAIN" or "FLY HERE", ezArmed("mgo") and colors.orange or colors.green, nil, function()
+      local at = s.name == hereApt(); if s.name == here and not (at and EZ.round ~= PLAN.dest) then b[1] = { "LANDING", colors.blue, nil, function() EZ.ms = nil; EZ.tab = "route"; EZ.scr = "land"; EZ.pg = 0 end }
+      else b[1] = { ezArmed("mgo") and "TAP AGAIN" or at and "ROUND TRIP" or "FLY HERE", ezArmed("mgo") and colors.orange or colors.green, nil, function()
         if not S.onGround and not ezArm("mgo") then return "CHANGES THE F-PLN. TAP AGAIN TO FLY TO " .. s.name end
         ezGo(s.name); if PLAN.dest and aptOf(PLAN.dest) == s.name then EZ.ms = nil; if S.onGround then return "F-PLN TO " .. s.name .. ": TAKE OFF IS ON FLY" end end end } end
       b[#b + 1] = { "OVERFLY IT", colors.blue, nil, function() return EZ.mapAdd(s.x, s.z, genName(s.name:sub(1, 5))) end }

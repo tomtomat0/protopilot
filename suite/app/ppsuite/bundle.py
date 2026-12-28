@@ -3,6 +3,8 @@ them on the computer, forgets what an earlier aircraft left behind, and starts t
 import re
 import zlib
 
+from ppimport import slim
+
 LUA = r'''-- Protopilot for @NAME@. Drag this file onto the computer in the game, then type:  @FILE@
 local LIST = { @LIST@ }
 local FORGET = { @FORGET@ }
@@ -147,5 +149,7 @@ def packed(name, text, say="Starting"):
             if a not in t:
                 raise ValueError("the unpacker has changed: " + a)
             t = t.replace(a, b)
-    out = t.replace('write("Unpacking ")', 'write("%s ")' % say).encode("ascii") + data + b"\n]" + b"=" * level + b"]\n"
+    t = t.replace('write("Unpacking ")', 'write("%s ")' % say).encode("ascii")
+    k = t.rindex(b"--[")      # the unpacker without its indents (the same code); the comment that holds the data stays as it is
+    out = slim.slim(t[:k]) + t[k:] + data + b"\n]" + b"=" * level + b"]\n"
     return out if len(out) < len(text) - 1000 else text

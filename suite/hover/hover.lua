@@ -1168,9 +1168,36 @@ function H.feel(T)      -- flown down by hand onto ground nobody knows the heigh
   if X.fgN > 0.1 then T.vx, T.vz = 0, 0 end      -- (legs on the ground: no leaning any more)
   if X.fgN > 0.6 and not HM.try(HM.above, 3) then X.fgN = 0; H.touchdown(); return true end
 end
+-- MANUAL for an airship: the same keys, but it answers late. So the speed and the direction that are set stay close to what it really does, and letting go sets them to where it can stop.
+-- Without engines that push sideways it keeps its nose while it hovers and holds its place only ahead and back: a nose that turns by itself is no help next to a dock
+function H.manShip(T, vmax, amax)
+  local s, dt, r = M.man, S.dt, X.caps; local fx, fz = S.F[1], S.F[3]; local h0 = max(sqrt(fx * fx + fz * fz), 0.1); fx, fz = fx / h0, fz / h0
+  local top, vf = max(X.vc or 0, X.lim.speed), S.vx * fx + S.vz * fz; local lead = clamp(1.3 * r.fwd / (X.G.kvd or 0.3), 1, 5)
+  if s.v ~= 0 then local up = s.v > 0; if up == (s.sp < vf) then s.sp = vf end      -- (at once, not only when the set speed has come down to the real one)
+    s.vt = (s.vt or 0) + dt; s.sp = s.sp + s.v * (s.vt < 1.2 and 0.5 or max(0.6 * (up and r.fwd or r.back), 0.8)) * dt; s.sp = clamp(s.sp, vf - lead, vf + lead)      -- (a short touch: a little; held: all it has)
+  else s.vt = nil; if abs(s.sp) < 0.3 then s.sp = 0 end end
+  s.sp = clamp(s.sp, r.back > 0.01 and -3 or 0, top)
+  s.yr = (s.yr or 0) + (rad(angDiff(S.hdg, s.h0 or S.hdg)) / dt - (s.yr or 0)) * (1 - exp(-dt / 0.3)); s.h0 = S.hdg      -- how fast it turns
+  if X.noYaw then T.hdg = nil; s.hd = S.hdg
+  elseif s.r ~= 0 then local w = X.lim.yaw; if abs(vf) < 2 and abs(r.piv or 0) > 5 then w = min(w, 2 / abs(r.piv)) end      -- (engines at the tail alone push it sideways while it turns)
+    s.hd = (S.hdg + clamp(angDiff(s.hd + s.r * deg(w) * dt, S.hdg), -30, 30)) % 360; s.rt = s.r; T.hdg = s.hd
+  else if s.rt then s.rt = nil; local q = s.yr; s.hd = (S.hdg + deg(q * abs(q) / (1.8 * max(r.yaw, 0.01)) + q * 0.4)) % 360 end; T.hdg = s.hd end
+  local a = rad(s.hd)
+  if s.sp ~= 0 then M.hx, M.hz = nil, nil; T.vx, T.vz = s.sp * sin(a), -s.sp * cos(a)
+  elseif abs(vf) > 0.5 and not M.hx then T.vx, T.vz = 0, 0
+  else if not M.hx then M.hx, M.hz = S.x + S.vx * 1.2, S.z + S.vz * 1.2 end
+    if r.left < 0.05 then local e = (M.hx - S.x) * fx + (M.hz - S.z) * fz; M.hx, M.hz = S.x + e * fx, S.z + e * fz end; T.vx, T.vz = toward(M.hx, M.hz, min(vmax, 5), amax) end
+  if s.u ~= 0 then M.hy = nil; T.vy = s.u * (s.u > 0 and X.lim.climb or X.lim.sink) else M.hy = M.hy or S.y + S.vy * 1.9; T.vy = climbTo(M.hy) end
+  local g = H.ground(); local h = g and S.y - g
+  if h and h < 6 then T.vy = max(T.vy, -0.4 - 0.25 * max(h, 0)); if h < 3 and abs(vf) < 6 then local k = clamp((h - 0.5) / 2.5, 0, 1); T.vx, T.vz = T.vx * k, T.vz * k; if s.u >= 0 and k < 1 and abs(s.sp) > 0.4 then T.vy = max(T.vy, 0.8); M.hy = nil end end end
+  if (h and h < 8 or not h and M.y0 and S.y < M.y0 + 10) and T.vy < 0 then T.vy = max(T.vy, S.tilt > 3 and -0.3 or -0.8) end      -- (a long ship swings after a fast descent: not down onto its nose)
+  if h and h < 0.15 and s.u < 0 and abs(S.vy) < 0.18 and S.gs < 2.5 then X.tdN = (X.tdN or 0) + dt; if X.tdN > 0.4 then H.touchdown(); return end else X.tdN = 0 end
+  if not h and S.tilt < 4 then H.feel(T) end
+end
 -- MANUAL: the pilot asks for climb, turn and speed, from hovering to flying on the wings, and the computer moves engines, nozzles and surfaces (as in an F-35B). Let go and it keeps
 -- height, direction and speed. M.man: u (climb +), r (turn right +), v (faster +), each -1..1; sp = the speed that is set, hd = the direction
 function H.manual(T, vmax, amax)
+  if X.ship then return H.manShip(T, vmax, amax) end
   local s, dt = M.man, S.dt; local fx, fz = S.F[1], S.F[3]; local h0 = max(sqrt(fx * fx + fz * fz), 0.1); fx, fz = fx / h0, fz / h0
   local top = max(X.vc or 0, X.lim.speed); if X.winged then top = X.vc end; local vf = S.vx * fx + S.vz * fz
   if s.v ~= 0 then s.sp = s.sp + s.v * max(0.6 * amax, 0.8) * dt * (abs(s.sp) < 3 and 0.7 or 1); s.sp = clamp(s.sp, vf - 4, vf + 5) elseif abs(s.sp) < 0.4 then s.sp = 0 end
@@ -1194,8 +1221,8 @@ H.held = {}; H.MKEY = { s = true, w = true, a = true, d = true, r = true, f = tr
 function H.keyIn()
   local k = H.held; local t = H.tw or k; local function on(n) return k[n] or t[n] end; local function two(a, b) return (on(a) and 1 or 0) - (on(b) and 1 or 0) end
   local u, r, v = two("s", "w"), two("d", "a"), two("r", "f"); local any = u ~= 0 or r ~= 0 or v ~= 0 or on("space")
-  if M.phase == "AIR" and M.mode == "MAN" then local s = M.man; if any or s.key then s.key = any; s.u, s.r, s.v = u, r, on("space") and (s.sp > 0.3 and -1 or s.sp < -0.3 and 1 or 0) or v end; X.tkT = 0; return end
-  local tk = H.tw and (H.tw.s or H.tw.w or H.tw.a or H.tw.d) and not (H.tw.s and H.tw.w) and not X.ship and not X.anyDead and not X.weak      -- from the seat: a key held for half a second takes it from the autopilot
+  if M.phase == "AIR" and M.mode == "MAN" then local s = M.man; if any or s.key then s.key = any; s.u, s.r, s.v = u, r, on("space") and X.ship and 0 or on("space") and (s.sp > 0.3 and -1 or s.sp < -0.3 and 1 or 0) or v; if X.ship and on("space") then s.sp = 0 end end; X.tkT = 0; return end
+  local tk = H.tw and (H.tw.s or H.tw.w or H.tw.a or H.tw.d) and not (H.tw.s and H.tw.w) and not X.anyDead and not X.weak      -- from the seat: a key held for half a second takes it from the autopilot
   if tk and M.phase == "AIR" and M.mode ~= "STICK" then X.tkT = (X.tkT or 0) + S.dt; if X.tkT > 0.5 then X.tkT = 0; M.manG = true; H.manOn() end else X.tkT = 0 end
 end
 function H.keyLoop()      -- the Linked Typewriter on board, through the peripheral router (craft.txt: typewriter = its place seen from there)
@@ -2077,7 +2104,7 @@ function H.runUp(T)      -- more and more lift until it lets go of the ground
 end
 function H.settle(T)      -- power off softly
   local x = (S.t - M.setT) / (M.refused and 2.5 or X.anyDead and 0.3 or 1.2); T.ramp = max(X.fz0 * (1 - x), 0); T.lvl = true; X.gp, X.gr = rad(S.pitch), rad(S.roll)
-  if x < 0.1 then X.setY = S.y elseif S.y < (X.setY or S.y) - 1.2 and S.vy < -1 and not M.refused then M.phase = "AIR"; H.holdHere(S.y); M.route.on = nil; X.d = { 0, 0, 0 }; X.ad = { 0, 0, 0 }; msg("NOT ON THE GROUND: HOVER"); return end
+  if x < 0.1 then X.setY = S.y elseif S.y < (X.setY or S.y) - 1.2 and S.vy < -1 and not M.refused then local mn = M.mode == "MAN"; M.phase = "AIR"; H.holdHere(S.y); M.route.on = nil; X.d = { 0, 0, 0 }; X.ad = { 0, 0, 0 }; msg("NOT ON THE GROUND: HOVER"); if mn then H.manOn() end; return end
   if #SLOW > 0 then T.slow = max(1 - 0.3 * x, 0) end
   X.offA = x >= 1      -- on the ground nothing may push any more: with a dead engine the levelling pushed it 74 m over the grass (in the real game)
   if (x >= 1 and S.V < 0.5 and (#SLOW == 0 or x > 3)) or x > 8 then
@@ -2223,8 +2250,8 @@ function CMD.alt(w) local y = tonumber(w[2]); if not y then C.cruise = nil; H.sa
 function CMD.man(w)      -- man on | man off | man u r v (climb, turn right, faster: -1..1)
   if w[2] == "off" then M.manG = nil; H.manOff(); return end
   if (w[2] == "spd" or w[2] == "turn" or w[2] == "up") and tonumber(w[3]) and M.mode == "MAN" then local s, n = M.man, tonumber(w[3])      -- by taps: a bit faster, a few degrees round, a few metres up
-    if w[2] == "spd" then s.sp = s.sp + n; if n > 0 and s.sp < 1.5 or n < 0 and s.sp < 1.5 and s.sp > -1 then s.sp = n > 0 and 2 or 0 end elseif w[2] == "turn" then s.hd = (s.hd + n) % 360 else M.hy = H.low((M.hy or S.y) + n, 2.5) end; return end
-  if w[2] == "on" then if X.ship then return "MANUAL: NOT FOR AIRSHIPS, USE STICK" end; if X.anyDead or X.weak then return "NOT WITH A FAILED ENGINE" end
+    if w[2] == "spd" then if X.ship and n < 0 and s.sp > 0 then s.sp = min(s.sp, max(S.gs, 1.2)) end; s.sp = s.sp + n; if n > 0 and s.sp < 1.5 or n < 0 and s.sp < 1.5 and s.sp > -1 then s.sp = n > 0 and 2 or 0 end elseif w[2] == "turn" then s.hd = (s.hd + n) % 360 else M.hy = H.low((M.hy or S.y) + n, 2.5) end; return end
+  if w[2] == "on" then if X.anyDead or X.weak then return "NOT WITH A FAILED ENGINE" end
     M.manG = true; if air() then H.manOn() elseif M.phase == "PARKED" then msg("MANUAL ON: HOLD S TO TAKE OFF") end; return end
   local u, r, v = tonumber(w[2]), tonumber(w[3]), tonumber(w[4]); if not u then return "MAN ON OR OFF" end
   if M.phase == "PARKED" and M.manG and u > 0 then if not K.tuned then return "FIRST FLIGHT: TAP TAKE OFF" end; return H.takeoff(5, "man on") end

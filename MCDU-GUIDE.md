@@ -184,7 +184,7 @@ If you add or delete one, the others may get a new letter. Your destination and 
 ![Animation: choose LAKE, tap FLAT, tap TAKE OFF twice; the plane flies there and lands](docs/guide/first-flight.gif)
 
 1. Engines on, flap bearings with power.
-2. Tap a **destination**. With only one runway, tap **ROUND TRIP**: it flies round and lands here again.
+2. Tap a **destination**. The airport you are at is the first one in the list: tap it for a **round trip**, and the plane flies round and lands here again.
 3. The first time it asks **How high is the land?** Tap FLAT, HILLS or MOUNTAINS. Not sure? Tap HILLS.
 4. Tap **TAKE OFF**, then **tap it again**. Now keep your hands off the keys.
 
@@ -498,7 +498,7 @@ Install it as in chapter 2. These aircraft have their own screen. **Built someth
    ![Animation: on its first flight a helicopter climbs 3 blocks and makes small test movements](docs/guide/hover.svg)
 
 3. To save a landing pad, open **PLACES** and tap **SAVE SPOT**. With many places, **SEARCH** finds one by its name.
-4. **FLY & LAND** (two taps) goes there and lands.
+4. **FLY & LAND** (two taps) goes there and lands. The place you stand on says **HERE**: it takes off and lands there again.
 
 ![The FLY page of a hovering craft with numbers](docs/guide/hover-fly.png)
 
@@ -517,7 +517,7 @@ Install it as in chapter 2. These aircraft have their own screen. **Built someth
 
 ### Fly a hovering craft yourself
 
-For helicopters, multicopters and VTOLs, after the first automatic flight. Not for airships.
+For helicopters, multicopters, VTOLs and airships, after the first automatic flight. Good for getting somewhere quickly without typing anything, or for hovering up to a dock.
 
 1. Tap **MANUAL** on the FLY page. Parked, hold **S** to lift off. In the air, holding W, A, S or D for half a second takes over too.
 2. Let go of all keys and it keeps its height, speed and direction.
@@ -529,6 +529,10 @@ For helicopters, multicopters and VTOLs, after the first automatic flight. Not f
 | **A** / **D** | turn left / right |
 | **R** / **F** | faster / slower |
 | **SPACE** | stop and hover |
+
+**Going slowly, for example to a dock:** tap **R** or **F** briefly for a little speed, **SPACE** stops. To move sideways, use **STICK** on the FLY page.
+
+**Airships** answer late. They need a while to stop, and they turn a bit further after you let go: let go early. While an airship hovers, its nose stays where you put it. Without engines that push sideways it can drift a little to the side.
 
 It warns you about hills on the terrain map, but it doesn't steer away from them.
 

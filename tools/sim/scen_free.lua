@@ -11,7 +11,7 @@ S.events[1] = { t = 0.5, fn = function(F) F.FUEL.hydOk = true
   tap("AREA"); shot("area"); chk("area", F.PLAN.wps[1].hold.area ~= nil, F.PLAN.wps[1].hold.area and F.PLAN.wps[1].hold.area.w); tap("MAP"); shot("map area"); tap("FLY"); shot("ready area")
   tap("PATTERN"); tap("OVER IT"); shot("over it"); tap("ROUND IT"); tap("BACK"); shot("stop"); tap("BACK"); tap("MAP"); shot("map circle"); tap("MORE"); tap("EXTRAS"); shot("extras"); chk("icon arrow", has("ARROW")); tap("MAP ICON"); chk("icon big", has("BIG ARROW")); tap("MAP"); shot("map big arrow")
   tap("MORE"); tap("EXTRAS"); tap("MAP ICON"); tap("MAP"); shot("map plane"); tap("MORE"); tap("EXTRAS"); tap("MAP ICON"); tap("MAP"); shot("map dot"); tap("MORE"); tap("EXTRAS"); tap("MAP ICON"); chk("arrow again", has("ARROW") and not has("BIG ARROW"))
-  tap("FPLN"); shot("route"); tap("FLY"); shot("ready"); tap("PICK RUNWAY"); shot("pick later"); click(5, 5); chk("runway added, place kept", F.PLAN.dest == "FAR/36" and #F.PLAN.wps == 1 and F.PLAN.wps[1].hold ~= nil, tostring(F.PLAN.dest) .. " " .. #F.PLAN.wps); shot("both"); F.PLAN.dest = nil; F.api.savePlan(); tap("FLY") end }
+  tap("FPLN"); shot("route"); tap("FLY"); shot("ready"); tap("PICK RUNWAY"); shot("pick later"); tap("FLY TO FAR"); chk("runway added, place kept", F.PLAN.dest == "FAR/36" and #F.PLAN.wps == 1 and F.PLAN.wps[1].hold ~= nil, tostring(F.PLAN.dest) .. " " .. #F.PLAN.wps); shot("both"); F.PLAN.dest = nil; F.api.savePlan(); tap("FLY") end }
 local st = 0; local a, b = 1e9, 0
 function S.every(F, SIM, P, el)
   local M = F.M; F.FUEL.hydOk = true; local d = math.sqrt((SIM.x - X) ^ 2 + (SIM.z - Z) ^ 2)

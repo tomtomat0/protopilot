@@ -8,7 +8,7 @@ What to change when the plane flies, but not the way you want it to.
 
 **Landing:** [It flies far out before it lands](#why-does-it-fly-so-far-out-before-it-lands) · [The final leg won't get shorter](#the-final-leg-wont-get-any-shorter) · [It keeps going around](#why-does-it-keep-going-around) · [Too steep or too flat](#it-comes-in-too-steeply-or-too-flat) · [Touches down too far along](#it-touches-down-too-far-along-the-runway) · [Lands too hard](#it-lands-too-hard) · [Lands from the wrong side](#it-lands-from-the-wrong-side) · [The airport is red](#why-is-an-airport-red)
 
-**On the way:** [It flies too high](#why-does-it-fly-so-high) · [Too slow](#can-it-fly-faster) · [Wide turns](#why-does-it-turn-so-wide) · [Fly it myself](#can-i-fly-it-myself) · [Landing without a runway](#can-i-land-where-there-is-no-runway) · [Close to mountains](#can-i-fly-close-to-mountains) · [It won't lean further](#it-wont-lean-further-or-dive-when-i-fly) · [Slow climb or descent](#can-it-climb-or-descend-faster) · [Mountains](#does-it-see-mountains) · [Slow server](#the-server-is-slow-is-that-dangerous)
+**On the way:** [Round trip](#how-do-i-fly-a-round-trip) · [It flies too high](#why-does-it-fly-so-high) · [Too slow](#can-it-fly-faster) · [Wide turns](#why-does-it-turn-so-wide) · [Fly it myself](#can-i-fly-it-myself) · [Landing without a runway](#can-i-land-where-there-is-no-runway) · [Close to mountains](#can-i-fly-close-to-mountains) · [It won't lean further](#it-wont-lean-further-or-dive-when-i-fly) · [Slow climb or descent](#can-it-climb-or-descend-faster) · [Mountains](#does-it-see-mountains) · [Slow server](#the-server-is-slow-is-that-dangerous)
 
 **Takeoff:** [The takeoff is stopped](#why-does-it-stop-the-takeoff)
 
@@ -88,6 +88,12 @@ For *too short*, the plane works out from its own landings how much runway it ne
 
 ## On the way
 
+### How do I fly a round trip?
+
+Tap the airport you are at. It is the first one in the list and says **here**. The plane takes off, flies round and lands there again. Not on the runway yet? The next page tells you, and you line up before TAKE OFF.
+
+Helicopters, multicopters, VTOLs and airships: **PLACES**, then **FLY & LAND** at the place that says **HERE**.
+
 ### Why does it fly so high?
 
 It stays at least 40 m above the **terrain line**, the highest ground you told it about. If your mountains are lower than that, change the line: **PERF → VERTICAL → Terrain line**. The desktop program can [read the right number from your world](MCDU-GUIDE.md#the-better-way-a-map-of-the-land).
@@ -106,7 +112,7 @@ Without mountains, choose FLAT and set **Cruise alt** on the same page.
 
 Yes. Hold **W**, **S**, **A** or **D** for half a second and you have it. Tap **MANUAL ON** to give it back. To taxi and take off yourself, tap **MANUAL** while parked, then give full thrust and pull with **S**. You need a typewriter or a joystick in the plane. How it works: [Fly it yourself](MCDU-GUIDE.md#fly-it-yourself).
 
-Helicopters, multicopters and VTOLs have a **MANUAL** button too: [Fly a hovering craft yourself](MCDU-GUIDE.md#fly-a-hovering-craft-yourself).
+Helicopters, multicopters, VTOLs and airships have a **MANUAL** button too: [Fly a hovering craft yourself](MCDU-GUIDE.md#fly-a-hovering-craft-yourself).
 
 ### Can helicopters have several landing pads at one airport?
 

@@ -270,6 +270,7 @@ _V = {"MEMFS": "1", "PLANE": D + "/planes_vtol/harrier.lua"}
 J += [("vtol_" + n, "scen_vtol", dict(_V, DUR="700", **e), "PASS VTOL", "FAIL VTOL") for n, e in (("base", {}), ("gust", {"GUST": "3"}), ("side", {"WX": "8"}), ("rwy", {"RWY": "1"}), ("ga", {"AT": "ga:215"}),
       ("hover", {"AT": "hover:80,auto:130", "OFF": "100", "ANY": "1"}), ("land", {"AT": "hover:80,land:110", "ANY": "1"}), ("off_up", {"OFF": "8", "ANY": "1"}), ("off_down", {"OFF": "212", "ANY": "1"}),
       ("dead10", {"DEAD": "fl:10", "ANY": "1"}), ("dead20", {"DEAD": "br:20", "ANY": "1"}), ("dead33", {"DEAD": "fl:33", "ANY": "1"}), ("dead212", {"DEAD": "fl:212", "ANY": "1"}), ("high", {"PADAT": "0 -9000 103"}))]
+J += [("here" + k, "scen_here", dict(_V if k == "pad" else {"MEMFS": "1"}, KIND=k), "ALL PASS", "FAIL") for k in ("along", "across", "pad")]
 J += [("vtolui", "scen_vtolui", _V, "ALL PASS", "FAIL"), ("vtollegs", "scen_vtollegs", _V, "PASS VTOLLEGS", "FAIL VTOLLEGS"), ("vtollegsmix", "scen_vtollegs", dict(_V, KIND="mix"), "PASS VTOLLEGS", "FAIL VTOLLEGS")]
 js = [j for j in J if not only or j[0] in only]
 with ThreadPoolExecutor(int(os.environ.get("J") or max(4, (os.cpu_count() or 8) // 2))) as ex: res = list(ex.map(run, js))
