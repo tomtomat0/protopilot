@@ -87,7 +87,7 @@ end
 m.log = nil      -- (tests put a function here)
 local function ready() return spk and P and set.on and FR.set.sound ~= false end
 local function say(k, test)
-  local q = PH[k]; if not q or not (spk and P) or not test and not (ready() and set[q[3]]) or k == "speed" and not test and FR.syOn then return false end      -- (a steep approach is flown slowly on purpose)
+  local q = PH[k]; if not q or FR.noSay and FR.noSay[k] and not test or not (spk and P) or not test and not (ready() and set[q[3]]) or k == "speed" and not test and FR.syOn then return false end      -- (a steep approach is flown slowly on purpose)
   local t = now(); if not test and t - (last[k] or -99) < q[5] then return true end
   last[k] = t; if test then wait = {} end
   wait[#wait + 1] = { k = k, q = q, t = t, pri = test and 3 or q[2], test = test }; return true
@@ -135,12 +135,12 @@ local function look(t)
   else W.v, W.v1, W.rot, W.a = nil, nil, nil, 0 end
   if FR.mlR then W.up = true; if FR.mlR.said and not W.rot then W.rot = true; say("rotate") end; return end      -- taking off by hand
   if not fly then W = { up = W.up and ph == "TAKEOFF", v = W.v, vT = W.vT, a = W.a, v1 = W.v1, rot = W.rot, ret = ph == "ROLLOUT" and W.ret or nil }; return end
-  if W.up and S.ra > 4 and S.vs > 1.5 then W.up = nil; say("positive") end
+  if W.up and S.ra > 4 and S.vs > (FR.vsPos or 1.5) then W.up = nil; say("positive") end
   if S.vs < -0.3 then height(t) else W.ra = nil; if S.ra > 30 then W.ret = nil end end
   if S.onGround then return end
   if M.pullUp or FR.mtn and S.clk - FR.mtn < 1 then say("pull"); return end
   -- sinks too fast for this height; on the way in: much faster than it means to
-  local sink, plan = -S.vs, v * math.sin(math.rad(max(-(F.T.fpa or 0), 0))); local bad
+  local sink, plan = -S.vs, FR.vsPlan or v * math.sin(math.rad(max(-(F.T.fpa or 0), 0))); local bad
   if ph == "AIR" then bad = sink > 6 and S.ra < 150 and S.ra < sink * 9 and M.vert ~= "GS" else bad = S.ra < 100 and S.ra > 2 and sink > plan + 3 + S.ra * 0.05 and sink > 4 and not FR.syOn and not FR.syW end
   W.sk = bad and (W.sk or t) or nil; if W.sk and t - W.sk > 0.3 then say("sink") end
   if abs(S.roll) > max(36, abs(F.T.bank or 0) + 8, (CFG.maxBank or 25) + 8) then say("bank") end

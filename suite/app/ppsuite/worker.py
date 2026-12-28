@@ -128,7 +128,7 @@ def tune(task, emit, stop):
     show = lambda pts: emit("track", points=pts)
     if R.get("thing"):
         raise ValueError("I see no aircraft here (%s). If it is one, say in step 2 what kind." % R["thing"]["name"].rstrip("?").lower())
-    if R["kind"] in ("plane", "unknown"):
+    def plane():
         from ppimport import tune as tuner
         T = tuner.tune(A, progress=progress, stop=stop, flights=task.get("flights", True), wish={"fly": st.plane_fly(S), "files": st.world_files(S), "line": S["line"]}, show=show, clock=clock, pace=pace(lua))
         if stop():
@@ -147,8 +147,13 @@ def tune(task, emit, stop):
         files = app_view.usable_files(A, T["files"])
         files.update(st.world_files(S))
         return {"program": "plane", "view": view, "files": files, "ok": T.get("ok"), "raw": T.get("numbers") or {}, "limits": st.compare(S, view["numbers"], A)}
+    if R["kind"] in ("plane", "unknown"):
+        return plane()
     C, wire = hoversim.prepare(R, A, model)
     st.craft_limits(C, S, R, A)
+    whole = craft.both(R, A) is True and hoversim.core() is not None
+    if whole and (A.get("profile") or {}).get("gearOffset"):
+        C["gear"] = A["profile"]["gearOffset"]      # both parts must agree on how high it stands (the tyres count)
     air = (A.get("air") or {}).get("points")
     H = hoversim.run(C, S, progress, show, stop, flights=task.get("flights", True), air=air)
     if stop():
@@ -176,7 +181,27 @@ def tune(task, emit, stop):
         H["verdict"] = {"level": "careful", "title": "It flies, once it is connected", "text": H["verdict"]["text"] + " First connect the parts below to the computer."}
     view = {"name": C["name"], "kind": R["kind"], "source": model.get("source"), "verdict": H["verdict"], "numbers": hoversim.plain_numbers(n), "flights": H["flights"], "findings": H["findings"], "todo": [{k: c[k] for k in ("key", "light", "title", "text", "fix")} for c in todo], "todoSure": not weak, "computer": understand_id(model, A), "files": sorted(files),
             "ready": H["program"] is not None and H["verdict"]["level"] != "bad", "log": H.get("log", ""), "wiring": wire}
-    return {"program": "hover", "view": view, "files": files, "ok": H["ok"], "raw": n, "limits": []}
+    out = {"program": "hover", "view": view, "files": files, "ok": H["ok"], "raw": n, "limits": []}
+    if view["ready"] and whole:
+        return together(out, plane(), view)
+    return out
+
+
+def together(H, P, W):
+    """A VTOL that is a whole plane too: the plane program with the hover core in it. H, P: the results as a hovering craft and as a plane"""
+    V, name = P["view"], lambda t, L: [dict(f, name="%s: %s" % (t, f["name"])) for f in L]
+    if "/aircraft.txt" not in P["files"] or V["verdict"]["level"] == "bad":      # then only what hovers
+        why = next((f["text"] for f in V.get("findings") or [] if f.get("level") == "error"), V["verdict"]["text"])
+        W["findings"].append({"level": "warn", "text": "It has wings, wheels and engines that push it, but as a plane it does not fly well enough yet: %s So it gets the program for hovering craft only." % (why.rstrip(". ") + "."), "fix": None})
+        return H
+    worst = max((W["verdict"], V["verdict"]), key=lambda v: ("good", "careful", "bad").index(v["level"]))
+    have = {n["label"] for n in V["numbers"]}
+    skip = re.compile(r"do not push ahead \(up\)")
+    view = dict(V, kind=W["kind"], verdict=dict(worst, text="Straight up and down: %s On its wings: %s" % (W["verdict"]["text"], V["verdict"]["text"])),
+                numbers=V["numbers"] + [n for n in W["numbers"] if n["label"] not in have], flights=name("Straight up and down", W["flights"]) + name("On its wings", V["flights"]),
+                findings=W["findings"] + [f for f in V["findings"] if not skip.search(f["text"])], todo=W["todo"], todoSure=W["todoSure"], wiring=W["wiring"], ready=V["ready"], both=True,
+                log="\n".join(t for t in (W["log"], V.get("log")) if t))
+    return {"program": "both", "view": view, "files": dict(H["files"], **P["files"]), "ok": P["ok"] and H["ok"], "raw": dict(H["raw"], **P["raw"]), "limits": P["limits"]}
 
 
 def pace(lua, new=None):

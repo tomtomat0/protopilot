@@ -275,5 +275,6 @@ def everything(src, fix=None, line=None, air=None):
     view["verdict"] = check.verdict(view["cards"]) if R["kind"] != "unknown" else {"light": "gray", "title": "This is not an aircraft" if (R.get("thing") or {}).get("name", "?")[-1] != "?" else "I do not see an aircraft", "text": "So there is nothing to fly or to install here."}
     comp = A.get("computer") or {}
     view["computer"] = comp.get("id") if (model.get("source") or {}).get("kind") == "sublevel" else None
+    view["both"] = craft.both(R, A) is True      # it gets the plane program with the hover core in it
     view["notes"] = (R["notes"] if R["kind"] != "plane" else []) + (A.get("notes") or [])
     return view, model, A, R

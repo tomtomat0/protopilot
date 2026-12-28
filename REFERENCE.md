@@ -16,7 +16,7 @@ Every screen, message, setting and number. To learn how to fly, read the [manual
 
 **The desktop program:** [Set up another aircraft with the desktop program](#set-up-another-aircraft-with-the-desktop-program) · [Every flight again: the replay](#every-flight-again-the-replay-desktop-program-step-6)
 
-**Hovering craft:** [Helicopters, multicopters, VTOLs, airships](#helicopters-multicopters-vtols-airships) · [Terrain map for helicopters, quadcopters, VTOLs and airships](#terrain-map-for-helicopters-quadcopters-vtols-and-airships) · [No-fly zones for hovering craft](#no-fly-zones-for-hovering-craft) · [Radio for helicopters, multicopters, VTOLs and airships](#radio-for-helicopters-multicopters-vtols-and-airships)
+**Hovering craft:** [Helicopters, multicopters, VTOLs, airships](#helicopters-multicopters-vtols-airships) · [VTOLs that are also planes](#vtols-that-are-also-planes) · [Terrain map for helicopters, quadcopters, VTOLs and airships](#terrain-map-for-helicopters-quadcopters-vtols-and-airships) · [No-fly zones for hovering craft](#no-fly-zones-for-hovering-craft) · [Radio for helicopters, multicopters, VTOLs and airships](#radio-for-helicopters-multicopters-vtols-and-airships)
 
 **PRO mode:** [What PRO mode is for](#what-pro-mode-is-for) · [Using the MCDU](#using-the-mcdu) · [Entering waypoints](#entering-waypoints) · [Pages](#pages) · [Holding patterns](#holding-patterns) · [A typical flight](#a-typical-flight) · [Manual flying](#manual-flying-at-the-typewriter)
 
@@ -1120,7 +1120,7 @@ With the mod **HUD Glasses CC**: put its HUD modem next to the computer, hold th
 A program for your PC. Its six steps: choose the aircraft, look at it, will it fly, tune, install, after flying.
 - **Windows:** double-click `Protopilot.exe`. Nothing else is needed. Windows may warn about an unknown program: *More info*, *Run anyway*.
 - **Linux:** unpack `Protopilot-linux.tar.gz`, double-click `Protopilot-linux`.
-- **Mac, or if you prefer to use your own Python:** unpack `Protopilot-3.5.21.zip` and double-click the start file.
+- **Mac, or if you prefer to use your own Python:** unpack `Protopilot-3.5.22.zip` and double-click the start file.
 - It opens in its own window. Closing the window ends the program.
 - It works for planes, helicopters, multicopters, VTOLs and airships.
 - The one-file versions bring all they need. The zip runs on Python 3.9 or newer; if Windows has none, its start file offers to install it: press Y. Its test flights borrow the Java of your Minecraft launcher and the Lua inside CC: Tweaked.
@@ -1151,15 +1151,39 @@ When recording is on, the computer in the plane writes everything near the groun
 # Hovering craft
 
 ## Helicopters, multicopters, VTOLs, airships
-They get their own flight core with its own touch screen, not this MCDU.
+They get their own flight core with its own touch screen, not this MCDU. The exception is a VTOL that is also a complete plane, see the next section.
 - **First flight:** it climbs 3 blocks and makes small test movements for about 30 seconds. Leave 15 blocks free on every side.
 - **HOME** is where it first took off. `land HOME` brings it back.
 - **The screen** needs a golden monitor of 3x2 blocks or more that touches the computer or is joined to it by wired modem, or the computer's own window. A monitor that only the peripheral router reaches shows the page but cannot be touched. It has five pages:
   - **FLY:** TAKE OFF and LAND HERE (two taps each), HOVER, HOME, and - and + for ALT, SPD and HDG. FLY HEADING flies that way until you stop it, CIRCLE goes round, STICK lets you steer with buttons or the keys W A S D, SPACE, SHIFT, Q and E. While it comes down, GO AROUND takes it up again. STOP TAKEOFF works until it lifts off.
   - **MAP:** tap a spot, then FLY THERE (two taps, it hovers there), + WAYPOINT, SAVE PLACE or MOVE MAP.
-  - **PLACES:** your landing pads. SEARCH finds a part of a name (also in the list of no-fly zones); on the computer itself just type. FLY & LAND (two taps) goes there. SAVE THIS SPOT and TYPE X Z add one. Tap a name for HOVER ABOVE IT and ADD TO ROUTE; ROUTE > FLY ROUTE flies all its points in turn.
+  - **PLACES:** your landing pads. SEARCH finds a part of a name (also in the list of no-fly zones); on the computer itself just type. FLY & LAND (two taps) goes there. SAVE SPOT and TYPE X Z add one, + AIRPORT makes an airport (see below). Tap a name for HOVER ABOVE IT and ADD TO ROUTE; ROUTE > FLY ROUTE flies all its points in turn.
   - **TUNE:** the limits for speed, climb, sink and tilt, the terrain line, the cruise altitude, the engine check, and REPEAT TEST FLIGHT.
   - **PLANE:** the engines and what the check before takeoff found, MESSAGES and RADIO LINK. At the bottom of MESSAGES: *RECORD OFF* switches the recording of flights on (it is off by default) and off again, *DELETE* (two taps) removes the recordings (up to about 96 KB). Also as commands: `flightlog on`, `flightlog off`, `flightlog delete`.
+- **MANUAL** (FLY page, not on airships, after the first flight): you fly with S/W up and down, A/D turn, R/F faster and slower, SPACE stop. Let go and it keeps height, speed and heading. The keys work on the computer itself and on a Linked Typewriter that the peripheral router reaches (the desktop program enters its place). In the air, half a second on W, A, S or D takes over; on the ground S takes off when MANUAL is on. The limits on the TUNE page stay the protections. Hills only give a warning. Commands: `man on`, `man off`, `man spd N`, `man turn N`, `man up N`.
+  - *STICK* is the older way: it moves the craft directly ahead, back and sideways, and stops when you let go. Good for the last few metres.
+- **Airports:** several pads and runways under one name. PLACES > + AIRPORT, then + PAD or + RUNWAY where it stands. Pads are called `CITY/P1`, `CITY/P2`; runways get their name from their direction, parallel ones with L, C and R (`CITY/09L`). FLY & LAND at the airport takes the nearest pad that is free. If another aircraft with the radio link takes it on the way, it goes to another one. Commands: `pad add CITY`, `rwy CITY add 600`, `land CITY`, `pad all CITY` deletes the airport.
+- **Several landings:** every place in a route is landed at. It waits there (30 s, set on the ROUTE page or with `stay 60`) and flies on. DON'T GO and GO NOW are on the FLY page (`stay off`, `stay go`). Commands: `wp land CITY`, `wp roll CITY` (on the runway), `route`.
+- **Runways for VTOLs:** `rwy NAME save LENGTH` at the beginning of the runway with the nose along it, then `rwy NAME takeoff` and `rwy NAME land`, or the buttons in PLACES. For an airport it picks the runway and direction: long enough, no hill in the way, nobody on it, then the shortest way. `rwy CITY land 27` chooses.
+  - *Glideslope:* 2 degrees up to what it can follow, 15 at most, 6 at first. Each runway has its own. The steepest depends on its landing speed and the sink limit on TUNE: a light, slow VTOL reaches 15, a bigger one about 7. `rwy CITY/09 slope 8`.
+  - *One way:* `rwy CITY/09 way 27`, `way both`.
+  - *Taxiing:* `taxi CITY/P1`, `taxi X Z`, `taxi CITY takeoff`. The lift engines carry most of the weight and it turns on the spot. Up to 2000 m, straight ahead: it sees no buildings and no holes. It stops when it no longer gets closer or the ground gets steep. It needs the first test flight and the same three things as a runway.
+  - *Who can:* Only for craft with at least 3 wheels, enough wing and engines that push forward and don't swivel; the desktop program counts the wheels. It refuses when the runway is too short, when it stands beside it or crooked, and when the terrain map shows a hill on the way in. On the final it goes around twice at most, then it hovers. `NO THRUST: STOPPING` means it stopped getting faster during the takeoff roll. A lift engine that stops while it rolls or flies on its wings is noticed only when that engine is needed again, usually within 20 seconds. Then it lands as after any engine failure. In the simulator (24 tries each) the bigger VTOL never crashed, but 3 times it kept hovering near the pad and did not land. A small light one crashed 4 times.
+- **PLANE > MORE:**
+  - *VOICE*: heights, "rotate", "positive rate", "autopilot off", traffic, engine failure, sink rate, terrain. It says heights only where it knows the ground: near the start, at a place or runway, or on the terrain map. Speaker as on a plane.
+  - *HEAD-UP DISPLAY*: HUD glasses, or a second monitor. The first monitor stays for touching.
+  - *LOGBOOK*: the last 30 flights with distance, time, top speed and touchdown (`/hover_logbook.txt`).
+  - *OVERRIDE*: as on a plane, off by default. Two taps on the switch, then every topic marked *FREE* may be overridden; *SAFE* ones stay as they are. The first order says what can go wrong and ends with `AGAIN = GO`, the same order again within 20 seconds does it. Orders by radio never override. Switching it off brings all values back into the safe range. Commands: `override on|off|all|none`, or one topic: `override tilt off`.
+
+    | Topic | Normally | With override |
+    |---|---|---|
+    | `takeoff` | refused: out of balance, would spin, jets too close to the ground, hardly any spare thrust | tries it. It still switches off when it tips over |
+    | `runway` | refused: too short, a hill or a no-fly zone in the way | goes, and takes the runway with the least against it |
+    | `speed` | 1 to 60 m/s | up to 200 |
+    | `climb` | climb 0.5 to 15, sink 0.5 to 8 m/s | up to 40 and 20 |
+    | `tilt` | 5 to 35 degrees | up to 60 |
+    | `height` | above the terrain line and 4 m above the ground; no takeoff if the line is higher than it can hover | down to 1 m above the ground while it hovers, circles or flies a heading; flies below the line, as high as it can |
+    | `glide` | up to what it can follow | up to 45 degrees. Too steep, and it comes in too high and goes around |
 - **Airships:** put the engines a little above the centre of mass, towards the middle of the balloon, and heavy blocks in the keel. Engines far below make it lean and crawl.
 - **Quadcopters:** propellers have no turning force in this mod, so it needs two small side propellers to turn its nose.
 - **Rotors with sails** (propeller bearings): make the aircraft one piece *while the rotors stand still*. A bearing that already turns has taken its sails with it, and they stay behind in the world. Afterwards the rotors put themselves together as soon as the flight computer turns them.
@@ -1252,6 +1276,16 @@ Tried in the real game with a craft on four thrusters: COME HERE (it landed 13 m
 # PRO mode
 
 Right-click the cockpit computer to open the MCDU. The left half of the screen works like an Airbus MCDU. The right half shows the flight mode annunciator (FMA), flight data and a heading-up map.
+
+## VTOLs that are also planes
+Like a Harrier: `fms.lua` flies it as a plane, and `hover.lua` flies only while the lift engines carry it. `pp_vert.lua` joins the two in one program on one computer. Everything in this reference about planes holds, plus:
+- **Which aircraft:** a VTOL with wings, elevator, ailerons, at least 3 wheels, and engines that push apart from those that lift. No lift engine may swivel. The desktop program decides, does test flights for both halves, and writes `aircraft.txt` and `craft.txt`. If the plane half is not good enough, it says so and installs the hovering program alone.
+- **Pads:** `pad NAME` saves one where it stands, `pad NAME X Z Y` anywhere, `pad NAME/P1 del` deletes one. They are entries in the airport list like runways: `dest CITY/P1`, `leg add CITY`. Other planes refuse them.
+- **Takeoff:** `vto auto` (on a runway it rolls, anywhere else straight up), `vto up`, `vto roll`. It climbs 12 to 40 blocks, depending on its size, turns to the way and speeds up. The plane autopilot takes over when it is fast enough and the engines carry less than a quarter of the weight. On the first flight it measures what the wings carry on the way. If it is not fast enough 45 s after it stopped getting faster, it lands.
+- **Landing:** the normal approach, aimed at a point above the pad. The lift engines take over in time to stop there. `ga` goes around until shortly before touchdown.
+- **Hover:** `hover` stops it in the air, `auto` flies on, `land` comes down where it is.
+- **If an engine fails:** a lift engine while hovering is treated as on any hovering craft. If it gets too slow on its wings at full power, the lift engines take over and it lands.
+- **Space on the computer:** such a VTOL needs about 870 of 1000 KB. `mcdu.lua`, `hover.lua` and `pp_vert.lua` are packed and unpack at every start.
 
 ## What PRO mode is for
 
@@ -1404,7 +1438,7 @@ The page also shows which entry the plane will fly: DIRECT, TEARDROP or PARALLEL
 
 How to do it, step by step: [Fly it yourself](MCDU-GUIDE.md#fly-it-yourself). This is how it works.
 
-Your keys ask for a movement and the computer moves the controls, as in an Airbus (*normal law*). It is the same in Easy and PRO. For planes only; helicopters have their own STICK.
+Your keys ask for a movement and the computer moves the controls, as in an Airbus (*normal law*). It is the same in Easy and PRO. This chapter is about planes. Helicopters, multicopters and VTOLs have a MANUAL of their own, see [Helicopters, multicopters, VTOLs, airships](#helicopters-multicopters-vtols-airships).
 
 - **S** and **W** pull and push gently, **A** and **D** roll. How fast depends on what the plane can do. Let go and it keeps its flight path and its bank.
 - **Bank:** let go, and it keeps up to 33°. Hold the key and it goes on to what the wings can carry at this speed and height, 67° at most. Slow or heavy planes have less. The flight page shows both numbers.

@@ -40,16 +40,17 @@ function L.status()
 
 -- ---------------------------------------------------------------- what the others are told ---
 local function target()      -- name, x, z, height of the ground: where it is going
+  if M.phase == "AIR" and M.mode == "RWY" and M.rw and M.leg ~= "OUT" then return M.rw.name, M.rw.x, M.rw.z end
   if M.phase == "AIR" and M.mode == "GOTO" and M.tx then return M.tname ~= "HERE" and M.tname or nil, M.tx, M.tz end
-  if M.phase == "TAKEOFF" or M.phase == "TUNE" then local c, a = tostring(M.next or ""):match("^(%S+)%s+(%S+)"); local p = c == "land" and H.pads[a:upper()]
-    if p then return a:upper(), p.x, p.z end; if c == "landat" then local x, z, n = M.next:match("^%S+ (%S+) (%S+) %S+ ?(%S*)"); return n ~= "" and n or nil, tonumber(x), tonumber(z) end end
+  if M.phase == "TAKEOFF" or M.phase == "TUNE" then local c, a = tostring(M.next or ""):match("^(%S+)%s+(%S+)"); local p, m; if c == "land" then p, m = H.place(a:upper()) elseif c == "route" then local w = M.route[tonumber(a) or 1]; if w then return w.name, w.x, w.z end end
+    if p then return m, p.x, p.z end; if c == "landat" then local x, z, n = M.next:match("^%S+ (%S+) (%S+) %S+ ?(%S*)"); return n ~= "" and n or nil, tonumber(x), tonumber(z) end end
 end
 local function phase()
-  if M.phase == "AIR" then if M.mode == "GOTO" and M.land and M.leg == "DESCEND" then return "APPROACH" elseif Q.trip and M.mode == "HOLD" then return "HOLD" end end
+  if M.phase == "AIR" then if M.mode == "GOTO" and M.land and M.leg == "DESCEND" or M.mode == "RWY" and M.leg == "FINAL" then return "APPROACH" elseif Q.trip and M.mode == "HOLD" then return "HOLD" end end
   return M.phase end
 local function movable() return C.rules and M.phase == "AIR" and M.mode == "GOTO" and M.leg ~= "DESCEND" and not X.anyDead and not Q.stuck end      -- the rule below may give it another height
 function L.mine()
-  local gnd = M.phase == "PARKED" or M.phase == "SETTLE" or M.phase == "TAKEOFF" and not X.lift; local s = H.craft and H.craft.size or {}; local function r1(v) return round(v * 10) / 10 end
+  local gnd = M.phase == "PARKED" or M.phase == "TAXI" or M.phase == "SETTLE" or M.phase == "TAKEOFF" and not X.lift; local s = H.craft and H.craft.size or {}; local function r1(v) return round(v * 10) / 10 end
   local p = { x = r1(S.x), y = r1(S.y - X.gear), z = r1(S.z), vx = r1(S.vx), vy = r1(S.vy), vz = r1(S.vz), hdg = round(S.hdg) % 360, ph = phase(), gnd = gnd or nil, rem = C.rem, ap = movable() or nil,
     sp = round((s.span or 8) / 2), ln = round(s.length or 8), ht = round(s.height or 6), un = L.said(), msg = tostring(M.msg or ""):sub(1, 40) }
   local hp = H.pads.HOME; if hp then p.hx, p.hz = round(hp.x), round(hp.z) end      -- "send it home"
@@ -98,6 +99,9 @@ local function busy(x, z, g, land)
   return w, wq, wk
 end
 L.busy = busy
+function L.onRwy(q)      -- is somebody on this runway (or about to roll onto it)? -> who
+  if not L.ready() then return end; local a = rad(q.hdg); local w = 12 + size() / 2
+  for _, o in pairs(T) do local p = o.p; if p.gnd and counts(o) and abs(p.y - (q.y or p.y)) < 20 then local dx, dz = p.x - q.x, p.z - q.z; local u, e = dx * sin(a) - dz * cos(a), dx * cos(a) + dz * sin(a); if u > -20 and u < q.len + 20 and abs(e) < w then return o.name end end end end
 function L.gate()      -- before a takeoff -> why not. Who sits at the controls may tap once more and go; the radio may not
   if not L.ready() or not C.rules then return end
   local w = busy(S.x, S.z, S.y - X.gear); if not w then Q.gt = nil; return end
@@ -186,11 +190,11 @@ function L.avoid(T1, vmax, amax)      -- every frame, after the way was worked o
 end
 
 -- ---------------------------------------------------------------- orders by radio ---
-local function hands() return M.mode == "STICK" and M.phase == "AIR" or now() - (H.touchT or -99) < 10 end
+local function hands() return (M.mode == "STICK" or M.mode == "MAN") and M.phase == "AIR" or now() - (H.touchT or -99) < 10 end
 local function unfit()      -- what forbids sending it on a way, whoever asks
   if M.phase == "EMERG" or X.anyDead then return "AN ENGINE FAILED: IT COMES DOWN" end
   if X.lowDone then return X.fadeOn and "ITS POWER IS FADING: IT LANDS" or "LOW FUEL: IT LANDS" end
-  if M.phase == "TUNE" then return "IT MAKES ITS TEST MOVEMENTS" elseif M.phase == "SETTLE" then return "IT IS JUST LANDING" end
+  if M.phase == "TAXI" then return "IT IS TAXIING" elseif M.phase == "TUNE" then return "IT MAKES ITS TEST MOVEMENTS" elseif M.phase == "SETTLE" then return "IT IS JUST LANDING" end
   if M.phase == "PARKED" and not K.tuned then return "FIRST FLIGHT: SOMEBODY HAS TO BE ON BOARD" end
 end
 local NOTERR = "SAY FIRST ON BOARD HOW HIGH THE LAND IS (TUNE)"
@@ -211,7 +215,7 @@ end
 local DO = {}
 DO["goto"] = function(a, who)      -- to one of its pads, to a player (y = where that player stands: it lands beside), or to any spot
   local x, z, y = num(a.x), num(a.z), num(a.y, 2000); local e = unfit(); if e then return false, e end
-  local n, p; if type(a.apt) == "string" then n = word(a.apt, 12):match("^[^/]+"); p = n and H.pads[n]; if not p and not x then return false, "NO PAD " .. tostring(n) end; if p then x, z = p.x, p.z end end
+  local n, p; if type(a.apt) == "string" then n = word(a.apt, 12); if n ~= "" then local ap = n:match("^[^/]+"); p, n = H.place(H.pads[n] and n or ap); n = n or ap end; if not p and not x then return false, "NO PAD " .. tostring(n) end; if p then x, z = p.x, p.z end end
   if not x or not z then return false, "WHERE TO?" end
   local known, why = sure(x, z); if not known then return false, why end      -- nobody looks out of the window
   if low() then return false, "TOO LATE: IT LANDS" end
@@ -239,14 +243,14 @@ function DO.takeoff()
 function DO.hold(a)
   if a.off then local q = Q.trip; if not q or M.phase ~= "AIR" then return false, "NOTHING TO FLY ON TO" end; local e = unfit(); if e then return false, e end
     H.goTo(q.x, q.z, q.land, q.ty, q.name); M.cy, M.route.on, M.idx = q.cy, q.on, q.idx; Q.trip = nil; H.saveState(); return true, "FLIES ON" .. (q.name and " TO " .. q.name or "") end
-  if M.phase == "PARKED" or M.phase == "SETTLE" then return false, "IT IS ON THE GROUND" end; if M.phase == "EMERG" or X.anyDead or X.lowDone then return false, (unfit()) end; if low() then return false, "TOO LATE: IT LANDS" end
+  if M.phase == "TAXI" then return run("abort", "STOPS") end; if M.phase == "PARKED" and M.stay then return run("stay off", "STAYS THERE") end; if M.phase == "PARKED" or M.phase == "SETTLE" then return false, "IT IS ON THE GROUND" end; if M.phase == "EMERG" or X.anyDead or X.lowDone then return false, (unfit()) end; if low() then return false, "TOO LATE: IT LANDS" end
   if M.phase == "TAKEOFF" then M.next = nil; return true, "IT HOVERS AFTER THE TAKEOFF" end
   local q = M.mode == "GOTO" and M.tname ~= "HERE" and { x = M.tx, z = M.tz, land = M.land, ty = M.ty, name = M.tname, cy = M.cy, on = M.route.on, idx = M.idx } or Q.trip
   local ok, w = run("hover", "HOVERS"); Q.trip = ok and q or nil; return ok, w
 end
 DO.stop = DO.hold
 function DO.abort()
-  if M.phase == "PARKED" or M.phase == "SETTLE" then return false, "NOTHING TO CALL OFF" end
+  if M.phase == "TAXI" or M.phase == "PARKED" and M.stay then return DO.hold({}) end; if M.phase == "PARKED" or M.phase == "SETTLE" then return false, "NOTHING TO CALL OFF" end
   if M.phase == "TAKEOFF" and not X.lift then return run("abort", "TAKEOFF CALLED OFF") end
   if M.phase == "AIR" and M.mode == "GOTO" and M.leg == "DESCEND" and not (X.anyDead or X.lowDone or low()) then return run("abort", "GOES UP AGAIN AND HOVERS") end
   return DO.hold({})
@@ -307,6 +311,7 @@ function L.init(h, rd)
   local c = H.load(L.FILE, {}); for k, v in pairs(C) do if type(c[k]) == type(v) then C[k] = c[k] end end
   R = radio.new({ code = C.on and C.code or "", name = "HOVER", kind = "hover" }); L.R = R; if not C.on then R:close() end
   H.gate, H.avoid = L.gate, L.avoid
+  H.far = function() return Q.order and true or false end      -- (OVERRIDE is for whoever sits in it)
   local cmd = H.cmd; H.cmd = function(s) if not Q.order then L.localCmd(s) end; return cmd(s) end
   return L
 end

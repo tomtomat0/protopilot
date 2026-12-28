@@ -494,6 +494,9 @@ if SPEC then
       v.up = X and F2[2] or -F2[1]      -- plus = anticlockwise about +X or +Z; the rear edge lies away from the nose
     end
   end
+  if SPEC.keys then put(SPEC.keys, "linked_typewriter", typewriter) end
+  for _, l in ipairs(SPEC.lifts or {}) do      -- lift engines the router reaches: the desktop program writes them down that way
+    put(l, l.ty, setmetatable({}, { __index = function(_, k) if type(k) == "string" and not k:find("^_") then return function(...) return SPEC.named[l.name][k](...) end end end })) end
   RR.clearAll = function() sig = {} end
   -- how far the rear edge is up (rudder: to the right), -1..1
   function SPEC.te(v) local k = v[1] .. "," .. v[2] .. "," .. v[3]; local j = SPEC.fwd      -- (sides of the aircraft -> sides in the plan of the made-up plane)
@@ -507,7 +510,9 @@ if SPEC then
     return c
   end
 end
+local NAMED = {}; if SPEC then SPEC.named = NAMED end      -- parts of a VTOL that have a name of their own (SPEC.vt)
 peripheral = { wrap = function(n)
+  if NAMED[n] then return NAMED[n] end
   if SPEC and n == "front" then return nil end
   if SPEC and os.getenv("LEFT") == "router" and n == "left" then return RR end
   if SPEC and os.getenv("LEFT") == "none" and (n == "left" or n == "right") then return nil end
@@ -617,6 +622,9 @@ if MEM then
     return { write = function(s) b[#b + 1] = tostring(s) end, writeLine = function(s) b[#b + 1] = tostring(s) .. "\n" end, flush = function() MEM[n] = table.concat(b) end, close = function() MEM[n] = table.concat(b) end }
   end
   fs.delete = function(p) MEM[N_(p)] = nil end
+  if SPEC and SPEC.vt and not os.getenv("NOVT") then      -- a VTOL: its hover part lies on the disk too
+    local d = (os.getenv("SIMDIR") or "tools/sim") .. "/../../"; for n, f in pairs({ ["/hover.lua"] = "suite/hover/hover.lua", ["/pp_vert.lua"] = "src/pp_vert.lua" }) do local h = io0.open(os.getenv("OLD_" .. n:match("%w+")) or d .. f, "rb"); MEM[n] = h:read("a"); h:close() end
+    SIM.putCraft = function() MEM["/craft.txt"] = SPEC.craftText or textutils.serialize(SPEC.vt) end end
   fs.move = function(a, b) MEM[N_(b)], MEM[N_(a)] = MEM[N_(a)], nil end
   fs.getSize = function(p) return #(MEM[N_(p)] or "") end
   if os.getenv("DISK") then      -- DISK=bytes: what is free when the flight program starts (DISKSET()); the recording is kept, and a full disk refuses to write
@@ -777,6 +785,7 @@ if SCEN.screens then
     for _, e in ipairs(q) do local ok, err = coroutine.resume(U.co, table.unpack(e, 1, e.n)); if not ok or coroutine.status(U.co) == "dead" then print("UI RESTART: task ended " .. tostring(err)); U.co = nil; return end end
   end
 end
+if SPEC and SPEC.vt then physics = loadfile((os.getenv("SIMDIR") or "tools/sim") .. "/vt_phys.lua")({ SPEC = SPEC, SIM = SIM, P = P, named = NAMED }); SIM.vt = SPEC.vt end
 local DT, tick = 0.05, 0
 local out = {}
 local function tickHook()
@@ -1070,6 +1079,7 @@ if os.getenv("PP") then
   do local fo = fs.open; fs.open = function(p, m) local q = pp(p); if q and tostring(m):sub(1, 1) == "r" then local h = assert(io.open(q, "rb")); return { readAll = function() return h:read("a") end, close = function() h:close() end } end; return fo(p, m) end end      -- (a packed one reads itself)
   do local lf = loadfile; loadfile = function(p, m, e) return lf(pp(p) or p, m, e) end end
 end
+if SIM.putCraft then SIM.putCraft(); local lf = loadfile; loadfile = function(p, m, e) if p == "/hover.lua" or p == "/pp_vert.lua" then return load(MEM[p], "@" .. p, "t", e or _G) end; return lf(p, m, e) end end
 while true do
   local run = function() dofile(FMS_FILE) end
   if os.getenv("LEVFAR") then local f = io0.open(FMS_FILE); local t, n = f:read("a"):gsub('throttleLever = "front"', "throttleLever = { " .. os.getenv("LEVAT") .. " }"); f:close(); assert(n == 1); run = assert(load(t, "@fms.lua")) end      -- the lever away from the computer

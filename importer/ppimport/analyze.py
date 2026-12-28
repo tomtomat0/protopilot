@@ -111,6 +111,7 @@ def _analyze(model, configs, A):
     face = {p: body.cells[p][1].get("facing", "north") for p in room["lists"]["pr"] + room["lists"]["rr"]}
     A["routers"] = [{"pos": list(p), "kind": k, "facing": face[p], "used": p in (PR, RR)} for k, l in (("peripheral", "pr"), ("redstone", "rr")) for p in room["lists"][l]]
     A["monitors"] = parts.screens(body, room["lists"]["mon"])
+    A["typewriters"] = [list(p) for p in room["lists"]["keys"]]
     for m in A["monitors"]:
         m["touchesComputer"] = any(tuple(q) in {tuple(b) for b in room.get("touching", [])} for q in [m["pos"]]) or bool(room.get("touching")) and m["blocks"] > 1 and \
             any(body.cells[q][1].get("facing") == m["facing"] and math.dist(q, m["pos"]) < 8 for q in room["touching"])

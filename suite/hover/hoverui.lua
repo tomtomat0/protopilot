@@ -29,7 +29,8 @@ local function btn(t, x1, y1, x2, y2, label, bg, fg, fn)
   U.hits[#U.hits + 1] = { x1, y1, x2, y2, fn, label }
 end
 local function bar(t, x, y, w, f, on) local n = round(w * clamp(f or 0, 0, 1)); t.setCursorPos(x, y); t.setBackgroundColor(on); t.write((" "):rep(n)); t.setBackgroundColor(colors.gray); t.write((" "):rep(w - n)) end
-local function bottom(t, L)
+local function bottom(t, L0)
+  local L = {}; for i = 1, 5 do if L0[i] then L[#L + 1] = L0[i] end end
   local n = #L; local w = floor((W - (n - 1)) / n); local x = 1
   for i, b in ipairs(L) do local x2 = i == n and W or x + w - 1; btn(t, x, 17, x2, 19, b[1], b[2] or colors.blue, colors.white, b[3]); x = x2 + 2 end
 end
@@ -47,12 +48,15 @@ local function flying() return M.phase ~= "PARKED" end
 function U.status()
   local ph = M.phase
   if not M.booted then return "STARTING", colors.lightGray end
-  if ph == "PARKED" then if M.refused then return "NOT READY", colors.red end; return "PARKED", colors.lightGray end
+  if ph == "PARKED" then if M.stay then return "STOP: FLIES ON SOON", colors.cyan end; if M.refused then return "NOT READY", colors.red end; return "PARKED", colors.lightGray end
   if ph == "EMERG" then return "FORCED LANDING", colors.red end
   if ph == "TAKEOFF" then return X.lift and "LIFT-OFF" or "RUN-UP", colors.cyan end
   if ph == "TUNE" then return "FIRST FLIGHT: TEST MOVEMENTS", colors.purple end
-  if ph == "SETTLE" then return "TOUCHDOWN", colors.lime end
+  if ph == "TAXI" then return "TAXIING", colors.cyan end
+  if ph == "SETTLE" then return M.done and "STOPPING" or "TOUCHDOWN", colors.lime end
   if M.mode == "STICK" then return "STICK: YOU FLY", colors.orange end
+  if M.mode == "MAN" and M.phase == "AIR" then return "MANUAL: YOU FLY", colors.orange end
+  if M.mode == "RWY" and M.phase == "AIR" then return ({ OUT = "CLIMBING OUT", JOIN = "TO THE FINAL", ROLL = "ROLLING OUT" })[M.leg] or "LANDING ON THE RUNWAY", colors.cyan end
   local q = H.link and H.link.Q; if q and (q.why or q.stop) and M.mode == "GOTO" then return "WAITING FOR TRAFFIC", colors.orange end
   if M.mode == "CIRCLE" then return "CIRCLING", colors.purple end
   if M.mode == "VEL" then return "HEADING MODE", colors.cyan end
@@ -128,21 +132,54 @@ function U.gauges(t)
   if S.tilt > 12 then g(12, "TILT", fmt("%d deg", round(S.tilt)), S.tilt > 30 and colors.red or colors.orange) end
   local l, bad = mapLine(); if l then tx(t, 2, 13, l:sub(1, 24), bad and colors.orange or colors.lime) end
 end
+function U.kit()      -- the pages of the voice and of the head-up display are made for the plane's screen
+  local function b(t, x1, y1, x2, y2, l, bg, fg, fn) btn(t, x1, y1, x2, y2, l, bg, fg, function() local s = fn(); if type(s) == "string" then toast(s) end end) end
+  return { tx = tx, btn = b, EZ = {}, bottom = function(t, L) local o = {}; for i, q in ipairs(L) do o[i] = q[1] == "BACK" and { "BACK", colors.gray, function() U.scr = "more" end } or { q[1], q[2], function() local s = q[4](); if type(s) == "string" then toast(s) end end } end; bottom(t, o) end }
+end
+function SC.voice(t) local v = H.parts and H.parts.parts.voice; if not v then U.scr = "more"; return SC.more(t) end; v.page(t, U.kit()) end
+function SC.hud(t) local v = H.parts and H.parts.parts.hud; if not v then U.scr = "more"; return SC.more(t) end; v.page(t, U.kit()) end
+function SC.more(t)
+  local p = H.parts and H.parts.parts or {}; tx(t, 2, 3, "MORE", colors.cyan)
+  local function row(y, l, s, to, on) btn(t, 2, y, 22, y + 1, l, on and colors.blue or colors.gray, nil, function() if on then U.scr = to; U.pg = 0 else toast(l .. " IS NOT INSTALLED", true) end end); tx(t, 25, y, s, colors.lightGray) end
+  row(5, "VOICE", p.voice and p.voice.status() or "NOT INSTALLED", "voice", p.voice); row(8, "HEAD-UP DISPLAY", p.hud and p.hud.status() or "NOT INSTALLED", "hud", p.hud)
+  row(11, "LOGBOOK", H.parts and fmt(#H.parts.log() == 1 and "%d FLIGHT" or "%d FLIGHTS", #H.parts.log()) or "NOT INSTALLED", "book", H.parts); local n = 0; for _, q in ipairs(H.OV) do if H.ov(q[1]) then n = n + 1 end end; row(14, "OVERRIDE", C.ov and C.ov.on and fmt("ON: %d OF %d FREE", n, #H.OV) or "OFF", "over", true)
+  bottom(t, { back() })
+end
+function SC.book(t)      -- the last flights, newest first
+  local L = H.parts.log(); tx(t, 2, 3, "LOGBOOK", colors.cyan); pager(t, #L, 5, 3); if #L == 0 then tx(t, 2, 5, "No flights yet.", colors.lightGray) end
+  for i = 1, 5 do local e = L[#L - U.pg * 5 - i + 1]; if e then local y = 3 + i * 2; tx(t, 2, y, fmt("%s > %s", tostring(e.from), tostring(e.to)):sub(1, 32), colors.white); tx(t, 35, y, e.bad and "FAULT" or e.v and fmt("DOWN %.1f m/s", e.v) or "", (e.bad or e.v and e.v > 2.5) and colors.orange or colors.lime)
+    tx(t, 4, y + 1, fmt("%s in %s, up to %d m/s", km(e.d or 0), clock(C.gt and e.t or e.r), e.top or 0), colors.lightGray) end end
+  bottom(t, { back("more") })
+end
+function SC.over(t)      -- the switch, and what it may change: red = free, green = stays safe
+  local on = C.ov and C.ov.on; tx(t, 2, 3, "OVERRIDE", colors.cyan)
+  btn(t, 14, 3, 50, 4, on and "ON: YOU ARE RESPONSIBLE" or armed("ov") and "IT CAN CRASH. TAP AGAIN" or "OFF", on and colors.red or armed("ov") and colors.orange or colors.gray, nil, function() if on then cmd("override off") elseif arm("ov") then cmd("override on") end end); U.hits[#U.hits][6] = "OVERRIDE SWITCH"
+  for i, q in ipairs(H.OV) do local x, y = i > 4 and 27 or 2, 4 + ((i - 1) % 4 + 1) * 2; local safe = C.ov and C.ov.safe and C.ov.safe[q[1]]
+    btn(t, x, y, x + 23, y, q[2] .. (safe and ": SAFE" or ": FREE"), safe and colors.green or on and colors.red or colors.gray, nil, function() cmd("override " .. q[1] .. (safe and " on" or " off")) end); U.hits[#U.hits][6] = q[2] end
+  btn(t, 27, 12, 37, 12, "ALL FREE", colors.blue, nil, function() cmd("override all") end); btn(t, 39, 12, 50, 12, "ALL SAFE", colors.blue, nil, function() cmd("override none") end)
+  for i, l in ipairs(wrap("On and FREE: a refusal becomes a warning, the same order again does it. Values may leave the safe range. SAFE: stays as it is.", 48)) do tx(t, 2, 13 + i, l, colors.lightGray) end
+  bottom(t, { back("more") })
+end
 function SC.fly(t)
   U.gauges(t)
+  if M.phase == "TAXI" then local g = M.tx1 or {}; tx(t, 27, 5, "TAXIING", colors.cyan); tx(t, 27, 6, g.name and ("TO " .. g.name):sub(1, 24) or "", colors.white); if g.x then tx(t, 27, 7, km(dist(g.x, g.z)) .. " TO GO") end
+    for i, s in ipairs(wrap("Look ahead: it rolls in a straight line and sees no houses.", 24)) do tx(t, 27, 8 + i, s, colors.orange) end; bottom(t, { { "STOP", colors.red, function() cmd("abort") end } }); return end
+  if M.stay then local w = M.route[M.stay.i] or {}; tx(t, 27, 5, "NEXT: " .. tostring(w.name or "WAYPOINT"):sub(1, 18), colors.cyan); tx(t, 27, 6, "TAKES OFF IN " .. clock(H.rt(max(0, M.stay.t - S.t))), colors.white)
+    for i, s in ipairs(wrap("Keep away from the engines.", 24)) do tx(t, 27, 7 + i, s, colors.orange) end; bottom(t, { { "DON'T GO", colors.red, function() cmd("stay off") end }, important("sgo", "GO NOW", colors.green, function() cmd("stay go") end) }); return end
   if not flying() then
     local r = preflight(); tx(t, 27, 4, "PREFLIGHT CHECK", colors.lightGray)
     local L = wrap(M.refused or r.why or r.warn[1] or "ALL GOOD. READY FOR TAKEOFF.", 24, 8); local c = (M.refused or r.why) and colors.red or r.warn[1] and colors.orange or colors.lime
     for i, s in ipairs(L) do tx(t, 27, 4 + i, s, c) end
     if r.TW then tx(t, 27, 13, fmt("LIFT %d%% OF ITS WEIGHT", round(r.TW * 100)), r.TW < 1.15 and colors.orange or colors.lightGray) end
     if (not K.tuned or H.old()) and r.ok then tx(t, 2, 14, K.tuned and "NEW VERSION: SMALL TEST" or "FIRST FLIGHT: SMALL TEST", colors.purple); tx(t, 2, 15, "MOVEMENTS AFTER LIFT-OFF", colors.purple) end
-    bottom(t, { important("to", "TAKE OFF", r.ok and colors.green or colors.gray, function() cmd("takeoff"); U.chkT = nil end), { "GO TO..", colors.blue, function() U.tab = "places"; U.scr = nil end } }); return
+    bottom(t, { important("to", "TAKE OFF", r.ok and colors.green or colors.gray, function() M.manG = nil; cmd("takeoff"); U.chkT = nil end), not X.ship and K.tuned and { M.manG and "MANUAL ON" or "MANUAL", M.manG and colors.green or colors.gray, function() cmd(M.manG and "man off" or "man on"); toast(M.manG and "HOLD S TO TAKE OFF" or "MANUAL OFF") end } or nil, { "GO TO..", colors.blue, function() U.tab = "places"; U.scr = nil end } }); return
   end
   U.row(t, 5, "ALT", fmt("Y%d", round((M.mode == "GOTO" and M.cy or M.hy or S.y) - X.gear)), 1, 10, "alt"); U.row(t, 7, "SPD", M.vsel and fmt("%g", M.vsel) or "AUTO", 1, 4, "spd")
   if X.noYaw then tx(t, 27, 9, "HDG  CANNOT TURN", colors.lightGray) else U.row(t, 9, "HDG", fmt("%03d", round(M.mode == "VEL" and M.vh or M.hh or S.hdg) % 360), 5, 45, "hdg") end
   local air = M.phase == "AIR"
   if air then btn(t, 27, 11, 38, 11, "FLY HEADING", M.mode == "VEL" and colors.cyan or colors.blue, nil, function() cmd(fmt("spd %g go", M.vsel or max(2, floor(X.lim.speed / 2)))) end)
     btn(t, 40, 11, 50, 11, "CIRCLE", M.mode == "CIRCLE" and colors.cyan or colors.blue, nil, function() cmd("circle 30") end)
+    if not X.ship then btn(t, 27, 15, 38, 15, "MANUAL", colors.blue, nil, function() if not cmd("man on") then U.scr = "man" end end) end
     btn(t, 27, 13, 38, 13, "STICK", M.mode == "STICK" and colors.cyan or colors.blue, nil, function() if not cmd("stick on") then U.scr = "stick" end end)
     btn(t, 40, 13, 50, 13, "GO TO..", colors.blue, nil, function() U.tab = "places" end) end
   if M.phase == "TUNE" then tx(t, 27, 12, "ABOUT 30 SECONDS.", colors.purple); tx(t, 27, 13, "HOVER STOPS THEM.", colors.purple) end
@@ -162,6 +199,19 @@ function SC.stick(t)
   tx(t, 41, 3, fmt("Y %d", round(S.y - X.gear))); tx(t, 41, 4, fmt("%.1f m/s", S.gs)); tx(t, 41, 5, fmt("%03d %s", round(S.hdg) % 360, compass(S.hdg)))
   tx(t, 2, 15, "KEYS: W A S D, SPACE, SHIFT, Q E", colors.lightGray)
   bottom(t, { { "STOP", colors.red, function() U.stk = {}; U.sendStick() end }, important("land", "LAND HERE", colors.blue, function() cmd("stick off"); cmd("land"); U.scr = nil end), { "STICK OFF", colors.green, function() cmd("stick off"); U.scr = nil end } })
+end
+
+-- MANUAL: the keys do the flying; the buttons change what is set by a step
+function SC.man(t)
+  if M.mode ~= "MAN" then U.scr = nil; return SC.fly(t) end; local s = M.man
+  tx(t, 2, 4, "SPEED", colors.lightGray); tx(t, 9, 4, fmt("%.0f m/s", S.gs), colors.white); tx(t, 18, 4, fmt("set %.0f", s.sp), colors.cyan)
+  tx(t, 2, 6, "HEIGHT", colors.lightGray); tx(t, 9, 6, fmt("Y %d", round(S.y - X.gear)), colors.white); tx(t, 18, 6, M.hy and "holds" or fmt("%+.1f m/s", S.vy), colors.cyan)
+  tx(t, 2, 8, "NOSE", colors.lightGray); tx(t, 9, 8, fmt("%03d %s", round(S.hdg) % 360, compass(S.hdg)), colors.white); tx(t, 18, 8, fmt("set %03d", round(s.hd) % 360), colors.cyan)
+  if X.wing then local w = S.wb or 0; tx(t, 2, 10, w > 0.9 and "THE WINGS CARRY IT" or w > 0.05 and fmt("WINGS CARRY %d%%", round(w * 100)) or "HOVERS ON ITS ENGINES", w > 0.9 and colors.lime or colors.yellow) end
+  for i, q in ipairs({ { "S / W", "up / down" }, { "A / D", "turn left / right" }, { "R / F", "faster / slower" }, { "SPACE", "stop" } }) do tx(t, 2, 11 + i, q[1], colors.orange); tx(t, 9, 11 + i, q[2], colors.white) end
+  local function b(x, y, l, c) btn(t, x, y, x + 10, y + 2, l, colors.blue, nil, function() cmd(c) end) end
+  b(28, 3, "FASTER", "man spd 2"); b(40, 3, "SLOWER", "man spd -2"); if not X.noYaw then b(28, 7, "LEFT 10", "man turn -10"); b(40, 7, "RIGHT 10", "man turn 10") end; b(28, 11, "UP 5", "man up 5"); b(40, 11, "DOWN 5", "man up -5")
+  bottom(t, { { "MANUAL ON", colors.green, function() cmd("man off"); U.scr = nil end }, { "HOVER", colors.blue, function() M.man.sp = 0; M.mtrip = nil end }, important("land", "LAND HERE", colors.blue, function() M.mtrip = nil; cmd("land"); U.scr = nil end) })
 end
 
 -- ---------------------------------------------------------------- MAP ---
@@ -245,34 +295,66 @@ function U.findKey(c)      -- a key while a list with a search bar is on the scr
   if c == "DEL" then q = q:sub(1, -2) elseif c:match("^[%w_]$") then q = q .. c else return end
   U.setFind(U.fS, q)
 end
+local function rwLab(n) local r = tostring(n):match("/(.+)$") or n; local o = H.pads[n] and H.pads[n].len and H.opp(r); return o and r .. "/" .. o or r end      -- 09/27
 function SC.places(t)
-  local L = {}; for n, p in pairs(H.pads) do L[#L + 1] = { n = n, p = p, d = dist(p.x, p.z) } end; table.sort(L, function(a, b) if a.d ~= b.d then return a.d < b.d end return a.n < b.n end)
-  tx(t, 2, 3, #L == 0 and "NO PLACES YET" or "LANDING PADS AND PLACES", colors.lightGray); local all = #L; L = U.find(t, "places", L); pager(t, #L, 5, 3)
-  if all == 0 then for i, s in ipairs(wrap("Stand on the pad and tap SAVE THIS SPOT, or type coordinates. HOME is saved by itself at the first takeoff.", 48)) do tx(t, 2, 5 + i, s, colors.lightGray) end end
-  for i = 1, 5 do local q = L[U.pg * 5 + i]; if q then local y = 3 + i * 2; local on = M.tname == q.n and M.mode == "GOTO" and flying()
-    btn(t, 2, y, 34, y, "", on and colors.blue or colors.gray, nil, function() U.place = q.n; U.scr = "place" end); U.hits[#U.hits][6] = q.n
-    tx(t, 3, y, "\4 " .. q.n, colors.lime, on and colors.blue or colors.gray); tx(t, 17, y, km(q.d) .. " " .. compass(dirTo(q.p.x, q.p.z)), colors.white, on and colors.blue or colors.gray)
+  local G, L = {}, {}; for n, p in pairs(H.pads) do local a = H.apt(n); if a then G[a] = true end end; for a in pairs(G) do G[a] = { n = a, d = 1e12, c = 0 }; L[#L + 1] = G[a] end      -- an airport is one line
+  for n, p in pairs(H.pads) do local d = dist(p.x, p.z); local g = G[H.apt(n) or n]; if g then g.c = g.c + 1; if d < g.d then g.d, g.p = d, p end else L[#L + 1] = { n = n, p = p, d = d } end end
+  table.sort(L, function(a, b) if a.d ~= b.d then return a.d < b.d end return a.n < b.n end)
+  tx(t, 2, 3, #L == 0 and "NO PLACES YET" or "PLACES AND AIRPORTS", colors.lightGray); local all = #L; L = U.find(t, "places", L); pager(t, #L, 5, 3)
+  if all == 0 then for i, s in ipairs(wrap("Stand on the pad and tap SAVE SPOT, or type coordinates. HOME is saved by itself at the first takeoff.", 48)) do tx(t, 2, 5 + i, s, colors.lightGray) end end
+  for i = 1, 5 do local q = L[U.pg * 5 + i]; if q then local y = 3 + i * 2; local on = (M.tname == q.n or M.apt == q.n) and M.mode == "GOTO" and flying(); local bg = on and colors.blue or colors.gray
+    btn(t, 2, y, 34, y, "", bg, nil, function() if q.c then U.apt = q.n; U.pg = 0; U.scr = "apt" else U.place = q.n; U.plB = nil; U.scr = "place" end end); U.hits[#U.hits][6] = q.n
+    tx(t, 3, y, (q.c and "\15 " or "\4 ") .. q.n, q.c and colors.cyan or colors.lime, bg); tx(t, 17, y, km(q.d) .. " " .. compass(dirTo(q.p.x, q.p.z)), colors.white, bg); if q.c then tx(t, 29, y, fmt("%d \16", q.c), colors.lightGray, bg) end
     if armed("p" .. q.n) then btn(t, 36, y, 50, y, "TAP AGAIN", colors.orange, nil, function() if arm("p" .. q.n) then U.landAt(q.n) end end) else btn(t, 36, y, 50, y, "FLY & LAND", colors.green, nil, function() arm("p" .. q.n) end) end end end
-  bottom(t, { { "SAVE THIS SPOT", colors.blue, function() U.ask("SAVE WHERE IT STANDS NOW", { { label = "NAME", kind = "name" } }, function(v) cmd("pad save " .. v[1]) end) end },
+  bottom(t, { { "SAVE SPOT", colors.blue, function() local L = { { label = "NAME", kind = "name" } }; if H.rolls() and not flying() then L[2] = { label = "RUNWAY: LENGTH", kind = "num", opt = true } end      -- (at its beginning, nose along it)
+      U.ask("SAVE WHERE IT STANDS NOW", L, function(v) cmd(v[2] and fmt("rwy %s save %g", v[1], v[2]) or "pad save " .. v[1]) end) end },
     { "TYPE X Z", colors.blue, function() U.ask("A NEW PLACE", { { label = "NAME", kind = "name" }, { label = "X", kind = "num" }, { label = "Z", kind = "num" }, { label = "GROUND Y", kind = "num", opt = true } }, function(v) cmd(fmt("pad save %s %g %g %s", v[1], v[2], v[3], v[4] and tostring(v[4]) or "")) end) end },
+    { "+ AIRPORT", colors.blue, function() U.ask("A NEW AIRPORT", { { label = "NAME", kind = "name", max = 8 } }, function(v) U.apt = v[1]; U.pg = 0; U.scr = "apt" end) end },
     { #M.route > 0 and fmt("ROUTE (%d)", #M.route) or "ROUTE", colors.blue, function() U.scr = "route"; U.pg = 0 end } })
 end
 function U.landAt(n) if not cmd("land " .. n) then toast((flying() and "GOING TO " or "TAKEOFF, THEN ") .. n) end; U.tab = "fly"; U.scr = nil end
+-- one airport: its runways and pads
+function SC.apt(t)
+  local a = U.apt; if not a then U.scr = nil; return end; local L = H.aptL(a); local rolls = H.rolls()
+  tx(t, 2, 3, a, colors.cyan); tx(t, 12, 3, #L == 0 and "EMPTY" or fmt(#L == 1 and "%d PLACE" or "%d PLACES", #L), colors.lightGray); pager(t, #L, 5, 3)
+  if #L == 0 then for i, s in ipairs(wrap("Stand on a pad and tap + PAD. For a runway: stand at its beginning, nose along it, and tap + RUNWAY. The names come by themselves.", 48)) do tx(t, 2, 4 + i, s, colors.lightGray) end end
+  for i = 1, 5 do local n = L[U.pg * 5 + i]; local p = n and H.pads[n]; if p then local y = 3 + i * 2
+    btn(t, 2, y, 50, y, "", colors.gray, nil, function() U.place = n; U.plB = "apt"; U.scr = "place" end); U.hits[#U.hits][6] = rwLab(n)
+    tx(t, 3, y, (p.len and "= " or "\4 ") .. rwLab(n), p.len and colors.cyan or colors.lime, colors.gray); tx(t, 15, y, p.len and fmt("RUNWAY %d M", round(p.len)) or "PAD", colors.lightGray, colors.gray); tx(t, 30, y, km(dist(p.x, p.z)) .. " " .. compass(dirTo(p.x, p.z)), colors.white, colors.gray)
+    local w = H.taken(p); if w and not p.len then tx(t, 42, y, "TAKEN", colors.orange, colors.gray) end end end
+  if #L > 0 then btn(t, 2, 15, 17, 15, "+ ROUTE: LAND", colors.blue, nil, function() cmd("wp land " .. a); toast(a .. " IS STOP " .. #M.route .. " OF THE ROUTE") end)
+    if rolls and #H.aptL(a, true) > 0 then btn(t, 19, 15, 34, 15, "+ ROUTE: ROLL", colors.blue, nil, function() cmd("wp roll " .. a); toast(a .. " IS STOP " .. #M.route .. " OF THE ROUTE") end) end
+    btn(t, 36, 15, 50, 15, armed("dall") and "TAP AGAIN" or "DELETE ALL", armed("dall") and colors.red or colors.brown, nil, function() if arm("dall") then cmd("pad all " .. a); U.scr = nil end end) end
+  local go; if flying() and M.phase == "AIR" and rolls and #H.aptL(a, true) > 0 then go = important("arl", "LAND ON WHEELS", colors.green, function() if not cmd("rwy " .. a .. " land") then U.tab = "fly"; U.scr = nil end end) end
+  bottom(t, { back(), not flying() and { "+ PAD", colors.blue, function() cmd("pad add " .. a); toast(M.msg) end } or nil,
+    not flying() and rolls and { "+ RUNWAY", colors.blue, function() U.ask("RUNWAY FROM HERE, ALONG THE NOSE", { { label = "LENGTH (M)", kind = "num" } }, function(v) if not cmd(fmt("rwy %s add %g", a, v[1])) then toast(M.msg) end end) end } or nil,
+    go, #L > 0 and important("alnd", "FLY & LAND", colors.green, function() U.landAt(a) end) or nil })
+end
 function SC.place(t)
-  local n = U.place; local p = H.pads[n]; if not p then U.scr = nil; return end
-  tx(t, 2, 3, n, colors.lime); tx(t, 2, 5, fmt("X %d   Z %d", round(p.x), round(p.z))); tx(t, 2, 6, p.y and fmt("GROUND Y %d", round(p.y)) or "GROUND HEIGHT NOT KNOWN: IT FEELS ITS WAY DOWN", p.y and colors.white or colors.orange)
+  local n = U.place; local p = H.pads[n]; if not p then U.scr = U.plB; return end; local rw = p.len and H.rolls(); local up = flying()
+  tx(t, 2, 3, p.len and H.apt(n) and H.apt(n) .. " " .. rwLab(n) or n, colors.lime); tx(t, 2, 5, fmt("X %d   Z %d", round(p.x), round(p.z))); tx(t, 2, 6, p.y and fmt("GROUND Y %d", round(p.y)) or "GROUND HEIGHT NOT KNOWN: IT FEELS ITS WAY DOWN", p.y and colors.white or colors.orange)
   tx(t, 2, 7, km(dist(p.x, p.z)) .. " " .. compass(dirTo(p.x, p.z)), colors.lightGray)
-  btn(t, 2, 9, 24, 11, "HOVER ABOVE IT", colors.blue, nil, function() goFree(p.x, p.z, n) end)
-  btn(t, 27, 9, 50, 11, "ADD TO ROUTE", colors.blue, nil, function() cmd("wp land " .. n); toast(n .. " IS STOP " .. #M.route .. " OF THE ROUTE") end)
-  btn(t, 2, 13, 24, 15, "TYPE GROUND Y", colors.blue, nil, function() U.ask("GROUND HEIGHT OF " .. n, { { label = "GROUND Y", kind = "num" } }, function(v) p.y = v[1]; H.saveCfg(); toast("SAVED") end) end)
-  btn(t, 27, 13, 50, 15, armed("del") and "TAP AGAIN: DELETE" or "DELETE", armed("del") and colors.red or colors.brown, nil, function() if arm("del") then cmd("pad del " .. n); U.scr = nil end end)
-  bottom(t, { back(), important("lnd", "FLY & LAND", colors.green, function() U.landAt(n) end) })
+  if p.len then tx(t, 24, 3, fmt("RUNWAY %d M, %03d", round(p.len), round(p.hdg) % 360), colors.cyan) end
+  btn(t, 2, 9, 24, 10, "HOVER ABOVE IT", colors.blue, nil, function() goFree(p.x, p.z, n) end)
+  btn(t, 27, 9, 50, 10, "ADD TO ROUTE", colors.blue, nil, function() cmd((rw and "wp roll " or "wp land ") .. n); toast(n .. " IS STOP " .. #M.route .. " OF THE ROUTE") end)
+  btn(t, 2, 12, 24, 13, "TYPE GROUND Y", colors.blue, nil, function() U.ask("GROUND HEIGHT OF " .. n, { { label = "GROUND Y", kind = "num" } }, function(v) p.y = v[1]; H.saveCfg(); toast("SAVED") end) end)
+  btn(t, 27, 12, 50, 13, armed("del") and "TAP AGAIN: DELETE" or "DELETE", armed("del") and colors.red or colors.brown, nil, function() if arm("del") then cmd("pad del " .. n); U.scr = U.plB end end)
+  if rw then local g, top = p.gs or 6, H.rwGmax(); local function put(d) return function() cmd(fmt("rwy %s slope %g", n, g + d)) end end
+    tx(t, 2, 15, "GLIDESLOPE", colors.lightGray); btn(t, 13, 15, 15, 15, "-", colors.blue, nil, put(-1)); tx(t, 17, 15, fmt("%g deg", g), g > top and colors.red or colors.white); if H.ov("glide") then tx(t, 13, 14, fmt("safe 2-%d", top), colors.lime) end; btn(t, 24, 15, 26, 15, "+", colors.blue, nil, put(1))
+    local e1, e2 = H.rwEnd(n, 1), H.rwEnd(n, 2); local function lb(q) return q.name:match("/(.+)$") or fmt("%02d", H.num(q.hdg)) end
+    btn(t, 28, 15, 50, 15, p.one and "ONLY WAY " .. lb(p.one == 1 and e1 or e2) or "BOTH WAYS", p.one and colors.purple or colors.blue, nil, function() cmd(fmt("rwy %s way %s", n, p.one == 1 and lb(e2) or p.one == 2 and "both" or lb(e1))) end) end
+  local roll, tax; if rw then      -- on the wheels
+    if not up and dist(p.x, p.z) < 2000 then roll = important("rto", "ROLL + TAKE OFF", colors.green, function() if not cmd("taxi " .. n .. " takeoff") then U.tab = "fly"; U.scr = nil end end)
+    elseif M.phase == "AIR" then roll = important("rld", "LAND ON WHEELS", colors.green, function() if not cmd("rwy " .. n .. " land") then U.tab = "fly"; U.scr = nil end end) end end
+  if not up and H.rolls() and dist(p.x, p.z) < 2000 and dist(p.x, p.z) > 3 then tax = important("txi", "TAXI THERE", colors.blue, function() if not cmd("taxi " .. n) then U.tab = "fly"; U.scr = nil end end) end
+  bottom(t, { back(U.plB), tax, roll, important("lnd", "FLY & LAND", colors.green, function() U.landAt(n) end) })
 end
 function SC.route(t)
   local R = M.route; tx(t, 2, 3, "ROUTE", colors.cyan); pager(t, #R, 6, 3)
-  if #R == 0 then for i, s in ipairs(wrap("Empty. Add spots with + WAYPOINT on the MAP, or places with ADD TO ROUTE. End it with a place to land there.", 48)) do tx(t, 2, 5 + i, s, colors.lightGray) end end
+  if #R == 0 then for i, s in ipairs(wrap("Empty. Add spots with + WAYPOINT on the MAP, or places with ADD TO ROUTE. It lands at every place on it, waits, and flies on to the next.", 48)) do tx(t, 2, 5 + i, s, colors.lightGray) end end
   for i = 1, 6 do local k = U.pg * 6 + i; local w = R[k]; if w then local y = 3 + i * 2 - (i > 1 and i - 1 or 0) + 1; local on = R.on and M.idx == k
-    tx(t, 2, y, fmt("%2d %s", k, w.name or fmt("X %d Z %d", round(w.x), round(w.z))) .. (w.land and "  LAND" or ""), on and colors.cyan or colors.white); if not R.on then btn(t, 47, y, 49, y, "X", colors.red, nil, function() table.remove(R, k) end) end end end
+    tx(t, 2, y, fmt("%2d %s", k, w.name or fmt("X %d Z %d", round(w.x), round(w.z))) .. (w.land and "  LAND" or w.roll and "  LAND ON WHEELS" or ""), on and colors.cyan or colors.white); if not R.on then btn(t, 47, y, 49, y, "X", colors.red, nil, function() table.remove(R, k) end) end end end
+  if #R > 1 then local v = C.wait or 30; tx(t, 2, 14, "WAIT AT EACH STOP", colors.lightGray); btn(t, 21, 14, 23, 14, "-", colors.blue, nil, function() cmd("stay " .. (v > 60 and v - 30 or v - 10)) end); tx(t, 25, 14, fmt("%d s", v), colors.white); btn(t, 32, 14, 34, 14, "+", colors.blue, nil, function() cmd("stay " .. (v >= 60 and v + 30 or v + 10)) end) end
   bottom(t, { back(), { armed("clr") and "TAP AGAIN" or "CLEAR", armed("clr") and colors.orange or colors.brown, function() if arm("clr") then if R.on then cmd("hover") end; cmd("wp clear") end end }, important("rt", R.on and "START AGAIN" or "FLY ROUTE", #R > 0 and colors.green or colors.gray, function() if not cmd("route") then U.tab = "fly"; U.scr = nil end end) })
 end
 
@@ -280,9 +362,9 @@ end
 function SC.tune(t)
   tx(t, 2, 3, "LIMITS", colors.lightGray); tx(t, 30, 3, "LEARNED IN FLIGHT", colors.lightGray)
   local L = X.lim
-  local function r(y, l, k, v, u, a, lo, hi) tx(t, 2, y, l, colors.lightGray); btn(t, 12, y, 14, y, "-", colors.blue, nil, function() cmd(fmt("limit %s %g", k, clamp(v - a, lo, hi))) end); tx(t, 16, y, fmt("%g %s", v, u)); btn(t, 24, y, 26, y, "+", colors.blue, nil, function() cmd(fmt("limit %s %g", k, clamp(v + a, lo, hi))) end) end
-  r(5, "SPEED", "speed", L.speed, "m/s", 1, 1, 60); r(7, "CLIMB", "climb", L.climb, "m/s", 0.5, 0.5, 15); r(9, "SINK", "sink", L.sink, "m/s", 0.5, 0.5, 8)
-  if not X.ship then r(11, "MAX TILT", "tilt", round(math.deg(L.tilt)), "deg", 1, 5, 35) end
+  local function r(y, l, k, v, u, a) local o = H.ov(H.ovOf(k)); local lo, hi = (o and H.LIM or H.SAFE)[k][1], (o and H.LIM or H.SAFE)[k][2]; tx(t, 2, y, l, colors.lightGray); if o then tx(t, 16, y + 1, fmt("safe %g-%g", H.SAFE[k][1], H.SAFE[k][2]), colors.lime) end; btn(t, 12, y, 14, y, "-", colors.blue, nil, function() cmd(fmt("limit %s %g", k, clamp(v - a, lo, hi))) end); local q = H.SAFE[k]; tx(t, 16, y, fmt("%g %s", v, u), (v < q[1] or v > q[2]) and colors.red or colors.white); btn(t, 24, y, 26, y, "+", colors.blue, nil, function() cmd(fmt("limit %s %g", k, clamp(v + a, lo, hi))) end) end
+  r(5, "SPEED", "speed", L.speed, "m/s", 1); r(7, "CLIMB", "climb", L.climb, "m/s", 0.5); r(9, "SINK", "sink", L.sink, "m/s", 0.5)
+  if not X.ship then r(11, "MAX TILT", "tilt", round(math.deg(L.tilt)), "deg", 1) end
   if K.tuned then local function g(y, l, v) tx(t, 30, y, l, colors.lightGray); tx(t, 43, y, v) end
     g(5, "LIFT", fmt("%d %%", round(K.kF * 100))); g(6, "TURNING", fmt("%d %%", round((K.eta[1] + K.eta[2]) / 2 * 100))); g(7, "RESPONSE", fmt("%.2f s", (C.delay or 0) + 0.05)); tx(t, 30, 8, "OF WHAT THE FILE SAYS", colors.lightGray)
   else for i, s in ipairs(wrap("Not flown yet. After the first lift-off it makes small movements at 3 m and learns the real numbers.", 21)) do tx(t, 30, 4 + i, s, colors.purple) end end
@@ -311,7 +393,7 @@ function SC.plane(t)
     tx(t, 2, y, tostring(o.id):sub(1, 12), dead and not spare and colors.red or colors.white); bar(t, 15, y, 14, abs(o.f or 0), abs(o.f or 0) > 0.9 and colors.orange or colors.lime); tx(t, 30, y, spare and "SPARE, OFF" or dead and "FAILED" or fmt("%d%%%s", round(abs(o.f or 0) * 100), (o.f or 0) < -0.01 and " REV" or ""), dead and not spare and colors.red or colors.lightGray) end end
   local s = M.refused or r.why or r.warn[1] or "PREFLIGHT CHECK: ALL GOOD"; for i, l in ipairs(wrap(s, 49, 3)) do tx(t, 2, 12 + i, l, (M.refused or r.why) and colors.red or r.warn[1] and colors.orange or colors.lime) end
   bottom(t, { { "CHECK AGAIN", colors.blue, function() U.chkT = nil; if not flying() then M.refused = nil end; cmd("check") end }, { "MESSAGES", colors.blue, function() U.scr = "log"; U.pg = 0 end }, H.link and { "RADIO LINK", H.link.ready() and colors.green or colors.blue, function() U.scr = "link"; U.pg = 0 end } or nil })
-  btn(t, 28, 13, W, 13, "FUEL + MONITORS", colors.blue, nil, function() U.scr = "extra" end)
+  btn(t, 28, 13, 44, 13, "FUEL + MONITORS", colors.blue, nil, function() U.scr = "extra" end); btn(t, 46, 13, W, 13, "MORE", colors.blue, nil, function() U.scr = "more" end)
 end
 -- who tells the fuel (nobody: it assumes enough), and how much of a monitor is covered by blocks
 function SC.extra(t)
@@ -383,7 +465,7 @@ function U.draw(t)
   if not M.booted then tx(t, 2, 3, "PROTOPILOT HOVER", colors.cyan); tx(t, 2, 5, "STARTING"); for i, s in ipairs(wrap(M.msg or "", 48, 6)) do tx(t, 2, 6 + i, s, colors.orange) end; return end
   for i, b in ipairs(TABS) do local x = 1 + (i - 1) * 10; local on = U.tab == b[1]; btn(t, x, 1, i == 5 and W or x + 8, 1, b[2], on and colors.cyan or colors.gray, nil, function() U.tab = b[1]; U.scr = nil; U.pg = 0; U.ent = nil; U.zd = nil end) end
   local s, c = U.status(); local a = U.alert(); tx(t, 2, 2, s, c); if a then local x = max(#s + 4, W - #a); tx(t, x, 2, a, colors.red) end
-  if M.mode == "STICK" and U.tab == "fly" and not U.scr then U.scr = "stick" end
+  if M.mode == "STICK" and U.tab == "fly" and not U.scr then U.scr = "stick" elseif M.mode == "MAN" and M.phase == "AIR" and U.tab == "fly" and not U.scr then U.scr = "man" end
   U.fS = nil; SC[U.scr or U.tab](t); if not U.fS and U.scr ~= "entry" and U.scr ~= "place" then U.fq = nil end
   if U.toast and now() - U.toastT < 6 then tx(t, 1, 16, (" " .. U.toast .. (" "):rep(W)):sub(1, W), U.toastBad and colors.white or colors.black, U.toastBad and colors.red or colors.lime)
   elseif not (U.tab == "map" and (U.sel or U.zd)) and not U.scr and M.msg ~= "" and S.t - (M.msgT or -1e9) < 25 then tx(t, 2, 16, M.msg, colors.lightBlue) end
@@ -407,13 +489,15 @@ function U.screens()      -- own screen and every monitor big enough (3 x 2 bloc
     L[#L + 1] = { name = name, W = BW, H = BH, ox = ox, oy = oy, win = window.create(dev, ox + 1, oy + 1, W, HGT, true) }; return true end
   add(term.current(), "term")
   local function fit(m, name) m.setTextScale(0.5); local w, h = m.getSize(); local BW, BH = floor(w * 0.046875 + 0.8125), floor(h * 0.0703125 + 0.8125); local s = U.scale(BW, BH, U.edge(name, BW, BH)); if not s then return false end; m.setTextScale(s); return add(m, name, BW, BH, s) end
-  for _, n in ipairs(peripheral.getNames()) do if peripheral.getType(n) == "monitor" then local m = peripheral.wrap(n); local ok = fit(m, n)
+  local fr = H.parts and H.parts.F and H.parts.F.api.FR; local hm = fr and fr.monHud and fr.monHud.nm      -- (that one shows the flight display)
+  for _, n in ipairs(peripheral.getNames()) do if peripheral.getType(n) == "monitor" and n ~= hm then local m = peripheral.wrap(n); local ok = fit(m, n)
     if not ok then small = n; m.setBackgroundColor(colors.black); m.clear(); m.setCursorPos(1, 1); m.write("3x2 monitor needed") end end end
   -- none that can be touched: one that only the peripheral router reaches shows the page too (the router passes no touches on)
   if #L == 1 and H.PR and H.craft and type(H.craft.monitors) == "table" then for i, p in ipairs(H.craft.monitors) do pcall(function()
     local m = H.PR.getType(p[1], p[2], p[3]) == "monitor" and H.PR.wrap(p[1], p[2], p[3]); if not m then return end
     fit(m, "router " .. i) end) if i > 3 then break end end end
-  U.L = L; if small then toast("MONITOR TOO SMALL: 3 X 2 BLOCKS NEEDED", true) end
+  U.L = L; if fr then fr.mons = {}; for i = 2, 2 do if L[i] then fr.mons[1] = { nm = L[i].name, touch = true } end end end      -- (the first one stays for touching)
+  if small then toast("MONITOR TOO SMALL: 3 X 2 BLOCKS NEEDED", true) end
 end
 function U.redraw() for _, s in ipairs(U.L) do s.win.setVisible(false); local ok, e = pcall(U.draw, s.win); if not ok then U.err = e; tx(s.win, 1, 16, "SCREEN: " .. tostring(e), colors.white, colors.red) end; s.win.setVisible(true) end end
 local KEYS = { w = { "f", 1 }, s = { "f", -1 }, a = { "r", -1 }, d = { "r", 1 }, space = { "u", 1 }, leftShift = { "u", -1 }, q = { "y", 1 }, e = { "y", -1 } }
@@ -429,6 +513,9 @@ function U.event(ev, a, b, c)
   elseif ev == "key" or ev == "key_up" then local n = keys.getName(a)
     if U.fS and ev == "key" and n == "backspace" then U.findKey("DEL")
     elseif U.scr == "entry" then if ev == "key" then if n == "backspace" then U.key("DEL") elseif n == "enter" or n == "numPadEnter" then U.enter() end end
+    elseif (M.mode == "MAN" and M.phase == "AIR" or M.phase == "PARKED" and M.manG) and H.MKEY[n] and not (ev == "key" and b) then H.held[n] = ev == "key" or nil
+      if ev == "key" and n == "s" and M.phase == "PARKED" then local e = cmd("man 1 0 0"); if e then toast(e, true) end end
+    elseif H.held[n] and ev == "key_up" then H.held[n] = nil
     elseif M.mode == "STICK" and KEYS[n] and not (ev == "key" and b) then local k = KEYS[n]; U.stk = U.stk or {}; U.held = U.held or {}; U.held[n] = ev == "key" or nil
       if ev == "key" then U.stk[k[1]] = k[2] elseif (U.stk[k[1]] or 0) * k[2] > 0 then U.stk[k[1]] = 0 end; U.stkT = now(); U.sendStick() end
   else return false end
@@ -442,6 +529,7 @@ function U.init(h) H = h; S, M, C, K, X = H.S, H.M, H.C, H.K, H._X end
 function U.run(h)
   U.init(h); U.screens(); local tm = os.startTimer(0.05)
   while true do local ev = { os.pullEvent() }
+    local fr = H.parts and H.parts.F and H.parts.F.api.FR; if fr and fr.monNew then fr.monNew = nil; U.screens() end
     if ev[1] == "timer" and ev[2] == tm then U.tick(); U.redraw(); tm = os.startTimer(0.25)
     elseif U.event(ev[1], ev[2], ev[3], ev[4]) then if U.again then U.again = nil; U.screens() end; U.redraw() end end
 end

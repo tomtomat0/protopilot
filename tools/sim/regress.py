@@ -265,6 +265,12 @@ J += [("switch_" + n, "scen_switch", dict(_P(f), **e), "PASS SWITCH", "FAIL SWIT
   ("31", "planes60/31", {"KNOWN": "1"}), ("light", "planesprop/light1", {"KNOWN": "1"}), ("light_lever", "planesprop/light1", {"KNOWN": "1", "LEVER": "1"}), ("med", "planesprop/med1", {"KNOWN": "1"}))]
 J += [("takesnd", "scen_takesnd", {}, "TAKESND short ap=true tones=0 | held ap=false tones=3 | given back ap=true tones=0 | switch ap=false tones=3", None),
   ("takesndv", "scen_voice", {"PP": "voice", "MEMFS": "1", "BASE": "tools/sim/scen_takesnd.lua"}, ("said: v1 rotate positive apoff apoff", "held ap=false tones=0"), "rror:")]
+# a Harrier-like VTOL: the plane program with the hover core in it (whole trips, an order on the way, the computer off, an engine dead, wind; the same by taps; several landings in a row)
+_V = {"MEMFS": "1", "PLANE": D + "/planes_vtol/harrier.lua"}
+J += [("vtol_" + n, "scen_vtol", dict(_V, DUR="700", **e), "PASS VTOL", "FAIL VTOL") for n, e in (("base", {}), ("gust", {"GUST": "3"}), ("side", {"WX": "8"}), ("rwy", {"RWY": "1"}), ("ga", {"AT": "ga:215"}),
+      ("hover", {"AT": "hover:80,auto:130", "OFF": "100", "ANY": "1"}), ("land", {"AT": "hover:80,land:110", "ANY": "1"}), ("off_up", {"OFF": "8", "ANY": "1"}), ("off_down", {"OFF": "212", "ANY": "1"}),
+      ("dead10", {"DEAD": "fl:10", "ANY": "1"}), ("dead20", {"DEAD": "br:20", "ANY": "1"}), ("dead33", {"DEAD": "fl:33", "ANY": "1"}), ("dead212", {"DEAD": "fl:212", "ANY": "1"}), ("high", {"PADAT": "0 -9000 103"}))]
+J += [("vtolui", "scen_vtolui", _V, "ALL PASS", "FAIL"), ("vtollegs", "scen_vtollegs", _V, "PASS VTOLLEGS", "FAIL VTOLLEGS"), ("vtollegsmix", "scen_vtollegs", dict(_V, KIND="mix"), "PASS VTOLLEGS", "FAIL VTOLLEGS")]
 js = [j for j in J if not only or j[0] in only]
 with ThreadPoolExecutor(int(os.environ.get("J") or max(4, (os.cpu_count() or 8) // 2))) as ex: res = list(ex.map(run, js))
 V = "-v" in sys.argv

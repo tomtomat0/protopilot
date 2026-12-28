@@ -106,6 +106,24 @@ Without mountains, choose FLAT and set **Cruise alt** on the same page.
 
 Yes. Hold **W**, **S**, **A** or **D** for half a second and you have it. Tap **MANUAL ON** to give it back. To taxi and take off yourself, tap **MANUAL** while parked, then give full thrust and pull with **S**. You need a typewriter or a joystick in the plane. How it works: [Fly it yourself](MCDU-GUIDE.md#fly-it-yourself).
 
+Helicopters, multicopters and VTOLs have a **MANUAL** button too: [Fly a hovering craft yourself](MCDU-GUIDE.md#fly-a-hovering-craft-yourself).
+
+### Can helicopters have several landing pads at one airport?
+
+Yes. **PLACES → + AIRPORT**, then stand on each pad and tap **+ PAD**. **FLY & LAND** takes the nearest free one. See [Airports with several pads and runways](MCDU-GUIDE.md#airports-with-several-pads-and-runways).
+
+### My helicopter or VTOL refuses something. Can I do it anyway?
+
+**PLANE → MORE → OVERRIDE**, two taps on the switch. Then give the same order twice. **It can crash.** See [When it says no](MCDU-GUIDE.md#when-it-says-no).
+
+### My VTOL is built like a Harrier. Does it get everything a plane has?
+
+Yes, if it has wings, an elevator, ailerons, at least 3 wheels, and separate engines for lifting and for pushing. Then the desktop program gives it the plane autopilot, and it still takes off and lands straight up and down. See [VTOLs that are also planes](MCDU-GUIDE.md#vtols-that-are-also-planes).
+
+### Can my VTOL take off and land like a plane?
+
+One built like a Harrier can, see the question above. For others: yes, if it has at least 3 wheels, enough wing and engines that push forward. Make an airport in **PLACES**, add the runway with its length, then use **ROLL + TAKE OFF** and **LAND ON WHEELS**. See [Use a VTOL like a plane](MCDU-GUIDE.md#use-a-vtol-like-a-plane).
+
 ### Can I land where there is no runway?
 
 Yes, by hand. Fly to a flat, open place, tap **LAND HERE** and set the height of the ground there. Taking off works from open ground too. See [Fly it yourself](MCDU-GUIDE.md#fly-it-yourself).

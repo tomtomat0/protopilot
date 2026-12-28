@@ -124,6 +124,7 @@ def make(name, files, forget, program="protopilot"):
 
 
 PARTS = ("pp_link.lua", "pp_airline.lua", "pp_hud.lua", "pp_voice.lua", "pp_radio.lua")      # loaded by the flight program
+BOTH = ("mcdu.lua", "hover.lua", "pp_vert.lua")      # packed as well on aircraft that need the plane program and the hover core
 
 
 def packed(name, text, say="Starting"):
@@ -140,7 +141,7 @@ def packed(name, text, say="Starting"):
     t += 'local go, bad = load(text, "@%s", "t", _ENV); text = nil; if not go then error(bad, 0) end\nreturn go(...)\n--[%s[PROTOPILOT DATA >>' % (name, "=" * level)
     for k, v in (("FILE", name[:-4]), ("SIZE", str(len(data))), ("TOTAL", str(len(text))), ("SUM", str(zlib.adler32(text)))):
         t = t.replace("@" + k + "@", v)
-    if name in PARTS:
+    if name in PARTS + BOTH:
         for a, b in (('local me = shell and shell.getRunningProgram() or "%s.lua"' % name[:-4], 'local me = "/%s"' % name), ('write("Unpacking ")', ""), ('print("")', ""),
                      ('os.queueEvent("pp"); os.pullEvent("pp"); ', ""), ('if i % 60000 == 0 then os.queueEvent("pp"); os.pullEvent("pp") end ', ""), ('if steps % 40000 == 0 then write(".") end ', "")):
             if a not in t:

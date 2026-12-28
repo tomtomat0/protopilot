@@ -182,6 +182,27 @@ class TestOneFile(unittest.TestCase):
         F = app_output.computer_files({"/aircraft.txt": "{}"})
         self.assertLess(len(bundle.make("X", F, install.OLD)), app_output.UPLOAD_MAX)
 
+    def test_plane_and_hover_in_one_fit(self):      # a VTOL that is also a complete plane carries both
+        from ppimport import app_output
+        from ppsuite import server
+        task = type("J", (), {"result": {"program": "both", "files": {"/aircraft.txt": "{}", "/craft.txt": "{}"}}})()
+        F = server.App.files(None, task)
+        for n in ("fms.lua", "mcdu.lua", "hover.lua", "pp_vert.lua", "setup.lua", "aircraft.txt", "craft.txt"):
+            self.assertIn(n, F)
+        self.assertLess(sum(map(len, F.values())), 900_000)      # of 1 000 000: it still has to learn and to write logs
+        self.assertLess(len(bundle.make("X", F, install.OLD)), app_output.UPLOAD_MAX)
+
+    def test_only_what_it_needs(self):
+        from ppimport import app_output
+        plane = app_output.computer_files({"/aircraft.txt": "{}"})
+        self.assertNotIn("hover.lua", plane)
+        self.assertNotIn("pp_vert.lua", plane)
+        gone = install.others(plane)
+        self.assertIn("hover.lua", gone)
+        self.assertIn("pp_vert.lua", gone)
+        self.assertNotIn("fms.lua", gone)
+        self.assertNotIn("pp_fuel.lua", gone)      # the player's own
+
     def test_a_packed_program_is_the_same(self):      # setup.lua: kept small on the computer, unpacks itself
         import random
         from ppimport import app_output
@@ -208,12 +229,14 @@ class TestOneFile(unittest.TestCase):
             load = function(t, n) assert(n == "@" .. arg[1]:sub(2)); return function() local h = io.open("out", "wb"); h:write(t); h:close(); return "module" end end
             assert(loadfile("." .. arg[1]))()"""
             (d / "a.lua").write_text(A)
-            for n in bundle.PARTS:
+            F.update({n: q.read_bytes() for n, q in hoversim.core().items()})
+            for n in bundle.PARTS + bundle.BOTH:
                 (d / n).write_bytes(bundle.packed(n, F[n]))
                 if (d / n).read_bytes() != F[n]:
                     subprocess.run([LUA, "a.lua", "/" + n], cwd=d, check=True, timeout=60)
                     self.assertEqual((d / "out").read_bytes(), F[n], n)
         self.assertEqual(bundle.packed("x.lua", b"print(1)"), b"print(1)")
+        F = app_output.computer_files({"/aircraft.txt": "{}"})
         room = 1000000 - sum(max(len(v), 500) for v in dict(F, **{n: bundle.packed(n, F[n]) for n in ("setup.lua", "clone.lua") + bundle.PARTS}).values())
         self.assertGreater(room, 60000, "the aircraft must have room for what it learns")
 
@@ -376,6 +399,23 @@ class TestReal(unittest.TestCase):
     def own_controllers(self, n, only=lambda a: True):
         R = self.load(n)[3]
         return {"parts": {",".join(map(str, a["at"])): {"ctl": {"per": "Create_RotationSpeedController_%d" % i, "call": "setTargetSpeed", "lo": 0, "hi": 256, "unit": "rpm"}} for i, a in enumerate(R["acts"]) if only(a)}}
+
+    def test_wheels_and_typewriter_reach_the_craft_file(self):
+        """MANUAL reads the typewriter through the router, runways need the number of wheels"""
+        v, m, A, R = self.load("quad_copta")
+        C, _ = hoversim.prepare(R, A, m)
+        self.assertNotIn("wheels", C)
+        self.assertNotIn("typewriter", C)
+        m2 = dict(m, palette=list(m["palette"]) + [{"name": "offroad:wheel_mount", "props": {}}])
+        m2["blocks"] = list(m["blocks"]) + [[90 + i, 0, 0, len(m["palette"])] for i in range(4)]
+        A2 = dict(A, typewriters=[[30, 5, 5], [12, 6, 7]], frame={"real": True, "router": [10, 5, 5], "facing": "north"})
+        C, _ = hoversim.prepare(R, A2, m2)
+        self.assertEqual(C["wheels"], 4)
+        self.assertEqual(sorted(map(abs, C["typewriter"])), [1, 2, 2])      # the nearer one, seen from the router
+
+    def test_the_hover_program_brings_voice_and_display(self):
+        self.assertLessEqual({"hoverparts.lua", "pp_voice.lua", "pp_voice.dat", "pp_hud.lua"}, set(hoversim.program()))
+        self.assertLess(sum(p.stat().st_size for p in hoversim.program().values()), 640000)      # the computer has 1 MB
 
     def test_without_lua(self):
         was, hoversim.lua_exe = hoversim.lua_exe, lambda: None

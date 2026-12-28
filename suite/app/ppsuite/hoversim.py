@@ -10,7 +10,7 @@ from pathlib import Path
 from ppimport import tune_sim as ts
 from ppimport.analyze_geo import to_rel
 
-from ppimport import analyze_parts as parts
+from ppimport import analyze_parts as parts, app_output
 
 from . import HERE, craft, suite_dir, words
 
@@ -26,6 +26,12 @@ def settings_files(S):
     return {"/hover_cfg.txt": ts.lua({"terr": S["line"]}) + "\n"} if S.get("line") is not None else {}
 
 
+def core():
+    """{name on the computer: path}: what the plane program needs beside itself in a VTOL that is a whole plane too (craft.both), or None"""
+    d, q = folder(), app_output.program_dir() / "pp_vert.lua"
+    return {"hover.lua": d / "hover.lua", "pp_vert.lua": q} if d and q.is_file() else None
+
+
 def folder():
     d = suite_dir("hover")
     return d if d and (d / "hover.lua").is_file() else None
@@ -39,7 +45,7 @@ def program():
     skip = re.compile(r"^(sim|test|uitest|run|dbg|mk|mock|bench|scen)")
     F = {p.name: p for p in sorted(d.glob("*.lua")) if not skip.match(p.stem)}
     radio = d.parent.parent / "src" / "pp_radio.lua"      # in the project folder the radio lies with the plane's programs; the finished download has it in hover/
-    for q in (radio, radio.with_name("clone.lua")):      # (clone: the settings for a second one that is built the same)
+    for q in (radio, *(radio.with_name(n) for n in ("clone.lua", "pp_voice.lua", "pp_voice.dat", "pp_hud.lua"))):      # (clone: the settings for a second one that is built the same; voice and head-up display are the plane's)
         if q.name not in F and q.is_file():
             F[q.name] = q
     return F if {"hover.lua", "startup.lua"} <= set(F) else None
@@ -78,6 +84,13 @@ def prepare(R, A, model):
     far = [m["pos"] for m in A.get("monitors") or [] if m.get("farOnly")]
     if far and frame.get("real") and frame.get("router"):      # screens only the peripheral router reaches (used when there is no other)
         C["monitors"] = [list(to_rel(tuple(int(p[i]) - frame["router"][i] for i in range(3)), frame["facing"])) for p in far[:4]]
+    keys = A.get("typewriters")
+    if keys and frame.get("real") and frame.get("router"):      # MANUAL from the seat: the peripheral router reads its keys
+        near = min(keys, key=lambda b: sum((b[i] - frame["router"][i]) ** 2 for i in range(3)))
+        C["typewriter"] = list(to_rel(tuple(int(near[i]) - frame["router"][i] for i in range(3)), frame["facing"]))
+    n = sum(1 for name, _ in craft.Body(model).all.values() if name.endswith("wheel_mount"))
+    if n:      # with enough of them a craft with wings rolls along runways
+        C["wheels"] = n
     wire, count, relay = [], {}, [0, 0]
 
     def router(pos, which):

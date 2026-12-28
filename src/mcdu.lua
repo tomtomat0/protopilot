@@ -1886,6 +1886,7 @@ function EZ.arPage(t, i, w)
   EZ.circEnd(t, false, w)
 end
 -- where the trip ends: which end of the runway, and how steeply down to it
+function EZ.rn(id, low) local p = APTS[id] and APTS[id].pad; return (low and (p and "pad " or "runway ") or p and "Pad " or "Runway ") .. rwyNm(id) end
 function EZ.scrLand(t)
   local apt = aptOf(PLAN.dest); if not apt then EZ.scr = nil; return end
   tx(t, 2, 3, "ARRIVAL " .. apt, colors.cyan, colors.black)
@@ -1912,10 +1913,10 @@ function EZ.scrLand(t)
         if EZ.round == PLAN.dest then EZ.round = id end
         F.cmd("dest " .. id); EZ.tripLen = nil; return (not S.onGround and M.hold and not M.holdExit and "TAP EXIT HOLD ON FLY TO LEAVE FOR RUNWAY " or "IT WILL LAND ON RUNWAY ") .. rwyNm(id) end)
       EZ.hits[#EZ.hits][6] = "RUNWAY " .. rwyNm(id)
-      tx(t, 3, y, "Runway " .. rwyNm(id), arm and colors.black or colors.white, bg)
+      tx(t, 3, y, EZ.rn(id), arm and colors.black or colors.white, bg)
       if on then tx(t, 20, y, "CHOSEN", colors.white, bg) end
       local flies = "flying " .. EZDIR[floor(((r.crs or 0) % 360 + 22.5) / 45) % 8 + 1]
-      tx(t, 3, y + 1, arm and "TAP AGAIN" or bad and "cannot land this way" or flies, bad and colors.red or arm and colors.black or on and colors.white or colors.lightGray, bg)
+      if r.pad then flies = "straight down" end; tx(t, 3, y + 1, arm and "TAP AGAIN" or bad and "cannot land this way" or flies, bad and colors.red or arm and colors.black or on and colors.white or colors.lightGray, bg)
       if r.len and not bad then local m = r.len .. " m"; tx(t, 25 - #m, y + 1, m, arm and colors.black or on and colors.white or colors.lightGray, bg) end
     end
   end
@@ -2270,11 +2271,11 @@ function EZ.scrApt(t)
         local id = A.FR.bestRwy(apt, q); ezGo(apt, nil, id); if PLAN.dest == id then EZ.tab = "fly" end end)
       EZ.hits[#EZ.hits][6] = "RUNWAY " .. rwyNm(q[1])
       tx(t, 3, y, rwyNm(q[1]) .. (q[2] and "/" .. rwyNm(q[2]) or ""), fg, bg)
-      local info = r.len and r.len .. "m" or "?m"; tx(t, 19 - #info, y, info, fg, bg)
+      local info = r.len and r.len .. "m" or r.pad and "PAD" or "?m"; tx(t, 19 - #info, y, info, fg, bg)
       local d1, d2 = EZDIR[floor(((r.crs or 0) % 360 + 22.5) / 45) % 8 + 1], EZDIR[floor(((r.crs or 0) % 360 + 202.5) / 45) % 8 + 1]
-      local bad = b1 and b2; local s = arm and "TAP AGAIN" or at and "you are here" or bad and "cannot land" or b1 and "only " .. rwyNm(q[2]) or q[2] and b2 and "only " .. rwyNm(q[1]) or q[2] and "flying " .. d1 .. " or " .. d2 or "flying " .. d1
+      local bad = b1 and b2; local s = arm and "TAP AGAIN" or at and "you are here" or bad and "cannot land" or b1 and "only " .. rwyNm(q[2]) or q[2] and b2 and "only " .. rwyNm(q[1]) or q[2] and "flying " .. d1 .. " or " .. d2 or r.pad and "straight down" or "flying " .. d1
       tx(t, 3, y + 1, s:sub(1, 16), arm and colors.black or bad and colors.red or dst and colors.white or colors.lightGray, bg)
-      btn(t, 21, y, 25, y + 1, "EDIT", colors.blue, colors.white, function() openRwyForm(apt, A.FR.bestRwy(apt, q)) end)
+      btn(t, 21, y, 25, y + 1, "EDIT", colors.blue, colors.white, function() if r.pad and A.FR.vt then EZ.vp = { apt = apt, id = q[1], back = "apt" }; EZ.scr = "vpad"; return end; openRwyForm(apt, A.FR.bestRwy(apt, q)) end)
     end
   end
   bottom(t, { { "BACK", colors.gray, nil, function() EZ.scr = nil; EZ.pg = 0 end },
@@ -2285,7 +2286,8 @@ function EZ.scrApt(t)
       if d then PLAN.dest = nil; A.savePlan() end
       for k, r in pairs(APTS) do if (r.apt or k:match("^[^/]+")) == apt then APTS[k] = nil end end
       A.saveApts(); EZ.scr = nil; EZ.pg = 0; A.FR.legRename(apt); return "AIRPORT " .. apt .. " DELETED" end },
-    { "+ RUNWAY", colors.green, nil, function() openRwyForm(apt) end } })
+    { "+ RUNWAY", colors.green, nil, function() openRwyForm(apt) end },
+    A.FR.vt and { "+ PAD", colors.green, nil, function() EZ.vp = { apt = apt, back = "apt" }; EZ.scr = "vpad" end } or nil })
 end
 local function scrPlaces(t)
   tx(t, 2, 3, "AIRPORTS", colors.cyan, colors.black)
@@ -2307,7 +2309,7 @@ local function scrPlaces(t)
       local bad = aptBad(a.apt)
       tx(t, 3, y + 1, arm and "TAP AGAIN" or (a.apt == here) and "you are here" or kmTxt(a.d) .. (bad and "" or "  " .. EZ.way(a.apt, a.d)), fg or colors.lightGray)
       if bad and a.apt ~= here then tx(t, 19 - #bad, y + 1, bad, colors.red) end
-      local info = r.len and (r.len .. "m") or "?m"
+      local info = r.len and (r.len .. "m") or r.pad and "PAD" or "?m"
       tx(t, 19 - #info, y, info, fg or bad and colors.red or (Ap.short and colors.yellow or colors.lime))
       btn(t, 21, y, 25, y + 1, "OPEN", colors.blue, colors.white, function() EZ.scr = "apt"; EZ.aptN = a.apt; EZ.pg = 0 end)
     end
@@ -2855,6 +2857,7 @@ local function scrPick(t, title, back, hello)
     else
       tx(t, 2, 6, "No airports yet.", colors.lightGray, colors.black); tx(t, 2, 7, "Save the runway you", colors.lightGray); tx(t, 2, 8, "are standing on:", colors.lightGray)
       btn(t, 2, 10, 25, 11, "SAVE RUNWAY", colors.green, colors.white, function() openRwyForm(nil) end)
+      if A.FR.vt then btn(t, 2, 13, 25, 14, "SAVE LANDING PAD", colors.green, colors.white, function() EZ.vp = {}; EZ.scr = "vpad" end) end
     end
   end
   local b = {}
@@ -2862,7 +2865,7 @@ local function scrPick(t, title, back, hello)
   if S.onGround then b[#b + 1] = { "MORE", colors.gray, nil, function() EZ.scr = "more" end } end
   local L = A.FR.legs()
   if S.onGround and M.phase == "PARKED" and L[1] and here == aptOf(PLAN.dest) then b[#b + 1] = { "GO ON TO " .. L[1], colors.green, nil, function() EZ.scr = nil; A.FR.last = nil; return A.FR.legNext() end } end
-  if all > 0 and M.phase == "PARKED" and not A.rwyUnder(40, 400) and not here then b[#b + 1] = { "+ RUNWAY HERE", colors.blue, nil, function() openRwyForm(nil) end } end
+  if all > 0 and M.phase == "PARKED" and not A.rwyUnder(40, 400) and not here then b[#b + 1] = A.FR.vt and { "+ PAD HERE", colors.blue, nil, function() EZ.vp = {}; EZ.scr = "vpad" end } or { "+ RUNWAY HERE", colors.blue, nil, function() openRwyForm(nil) end } end
   if own and all > 0 then b[#b + 1] = { "ROUND TRIP", colors.blue, nil, function() return EZ.goRound(own) end } end
   if S.onGround and M.phase == "PARKED" and #b < 4 and not back then b[#b + 1] = EZ.mnBtn() end
   if M.phase == "PARKED" or M.phase == "AIR" then b[#b + 1] = { "ANY PLACE", colors.blue, nil, EZ.goFree }; EZ.anyP = nil end
@@ -2886,9 +2889,9 @@ function EZ.scrPickRw(t)
           EZ.tripLen = nil; EZ.scr = nil; return "IT WILL LAND ON RUNWAY " .. rwyNm(id) end
         ezGo(apt, nil, id); if PLAN.dest == id and not S.onGround then ezToast("NOW FLYING TO " .. apt .. ", RUNWAY " .. rwyNm(id)) end end)
       EZ.hits[#EZ.hits][6] = "RUNWAY " .. rwyNm(id)
-      tx(t, 3, y, "Runway " .. rwyNm(id), colors.white, bg); local m = on and "CHOSEN" or id == best and not bad and "BEST" or ""; tx(t, 25 - #m, y, m, on and colors.white or colors.lime, bg)
+      tx(t, 3, y, EZ.rn(id), colors.white, bg); local m = on and "CHOSEN" or id == best and not bad and "BEST" or ""; tx(t, 25 - #m, y, m, on and colors.white or colors.lime, bg)
       local d = EZDIR[floor(((r.crs or 0) % 360 + 22.5) / 45) % 8 + 1]; local fg = bad and (on and colors.orange or colors.red) or on and colors.white or colors.lightGray
-      tx(t, 3, y + 1, bad or (S.onGround and "" or mins(A.FR.wayTo(id)) .. ", ") .. "flying " .. d, fg, bg)
+      tx(t, 3, y + 1, bad or (S.onGround and "" or mins(A.FR.wayTo(id)) .. ", ") .. (r.pad and "straight down" or "flying " .. d), fg, bg)
       if r.len then local n = r.len .. "m"; tx(t, 25 - #n, y + 1, n, fg, bg) end
     end
   end
@@ -2944,7 +2947,7 @@ local function scrReady(t)
   if lg and lg.sink then local v = lg.sink
     tx(t, 2, 4, (lg.from .. ": " .. ((v < 1 and "very soft") or (v < 2 and "soft") or (v < 3 and "firm") or "hard") .. fmt(" (%.1f)", v)):sub(1, 24), v < 3 and colors.lime or colors.orange, colors.black) end
   tx(t, 2, 7, kmTxt(rem) .. "  \7  about " .. mins(rem, PLAN.wps), colors.white, colors.black)
-  if W then tx(t, 2, 9, "\4 Runway: pick it later", colors.lightGray); tx(t, 25, 9, "\16", colors.cyan); EZ.hits[#EZ.hits + 1] = { 2, 9, 25, 9, function() EZ.keepW = true; EZ.scr = "pick"; EZ.pg = 0; return "LANDS THERE AFTER " .. tostring(W.name) end, "PICK RUNWAY" } else tx(t, 2, 9, "\4 Lands on runway " .. rwyNm(PLAN.dest), colors.lightGray); EZ.toLand(t, 9) end
+  if W then tx(t, 2, 9, "\4 Runway: pick it later", colors.lightGray); tx(t, 25, 9, "\16", colors.cyan); EZ.hits[#EZ.hits + 1] = { 2, 9, 25, 9, function() EZ.keepW = true; EZ.scr = "pick"; EZ.pg = 0; return "LANDS THERE AFTER " .. tostring(W.name) end, "PICK RUNWAY" } else tx(t, 2, 9, "\4 Lands on " .. EZ.rn(PLAN.dest, true), colors.lightGray); EZ.toLand(t, 9) end
   EZ.crzRow(t, 10, max(PLAN.crz or CFG.crzAlt, A.FR and A.FR.terrFloor and A.FR.terrFloor() or -1e9))
   local nw = #PLAN.wps - (W and 1 or 0); if nw > 0 then tx(t, 2, 11, "\4 " .. nw .. (nw == 1 and " wpt" or " wpts") .. " on the way", colors.lightGray) end
   local fuelShort
@@ -2958,6 +2961,8 @@ local function scrReady(t)
   -- standing on a runway? If not, TAKE OFF rolls straight ahead across whatever is there
   local onRwy, _, room = A.rwyUnder(15, 30)
   for _, r in pairs(APTS) do if not r.len and dist(r.x, r.z) < 300 then onRwy = true end end      -- (length not known: cannot tell)
+  local up = A.FR.vt and A.FR.vt.mode() == "up"; if up then onRwy, room = true, nil end      -- (straight up: no runway needed)
+  if A.FR.vt then tx(t, 2, 8, up and "\4 Takes off straight up" or "\4 Takes off on the runway", colors.white, colors.black); tx(t, 25, 8, "\16", colors.cyan); EZ.hits[#EZ.hits + 1] = { 2, 8, 25, 8, function() EZ.scr = "vto" end, "TAKEOFF WAY" } end
   if F.FUEL.hydOk then
     -- one line says how the plane is: OK only when nothing at all speaks against going. ALL = every part was compared with the last good landing
     local FR = A.FR or {}; local st = FR.st or {}
@@ -3020,7 +3025,7 @@ local function scrReady(t)
         if ezArm("to") then
           EZ.tripLen = nil; EZ.any = nil; F.cmd("auto")
           local m = tostring(M.msg)
-          if M.phase == "TAKEOFF" then return end
+          if M.phase == "TAKEOFF" or M.phase == "VERT" then return end
           if m:find("AGAIN = GO", 1, true) or m:find("RWY SHORT") or m:find("^NO TAKEOFF THIS") or m:find("^HILL AHEAD") then ezArm("to"); EZ.any = true end      -- a warning, not a refusal: the button says so
           if m:find("^NO WAY TO") or m:find("^CIRCLE ROUND") then return m end
           if m:find("AGAIN = GO)", 1, true) and m:find(", BETTER ") then return "PEAKS IN THE WAY: BETTER " .. m:match(", BETTER (%S+)") .. ". AGAIN = GO" end
@@ -3120,7 +3125,7 @@ local function scrFly(t)
   elseif M.phase == "APPROACH" or M.phase == "FLARE" then nxt = "Autoland active"
   elseif M.hold then nxt = M.holdExit and "Exits after this lap" or FR.holdLast() and "Circles until you choose" or "EXIT HOLD = fly on"
   elseif not M.ap then nxt = nil
-  elseif PLAN.dest then nxt = "Then lands on runway " .. rwyNm(PLAN.dest) end
+  elseif PLAN.dest then nxt = "Then lands on " .. EZ.rn(PLAN.dest, true) end
   if nxt then tx(t, 2, 12, nxt:sub(1, 24), colors.lightGray, colors.black) end
   if M.hold and M.ap and not FR.em then btn(t, 2, 14, 25, 14, "HOLD PATTERN", colors.blue, colors.white, function() EZ.scr = "circ"; EZ.circ = nil end) end
   end
@@ -3147,6 +3152,7 @@ local function scrFly(t)
       or M.hold and { "EXIT HOLD", colors.green, nil, function() F.cmd("hold exit"); ezToast("FLYING ON AFTER THIS LAP - UP TO 3 MIN") end }
       or holdAhead() and { "EXIT HOLD", colors.green, nil, function() F.cmd("hold exit"); ezToast("HOLD CANCELLED - FLYING ON") end }
       or { "HOLD HERE", colors.purple, colors.black, function()
+          if A.FR.vt then EZ.scr = "vhold"; return end
           F.cmd("hold here ask")
           ezToast((M.msg == "HOLD HERE") and "HOLDING JUST AHEAD - TAP EXIT HOLD TO LEAVE" or tostring(M.msg))
         end },
@@ -4010,7 +4016,8 @@ local function renderEasy(t)
       x = x + w + 1
     end
   end
-  if scr == "rwy" and EZ.form then scrRwy(t)
+  if A.FR.vt and A.FR.vt.page(t, EZ.kit, scr, tab) then      -- (straight up and down: pp_vert.lua)
+  elseif scr == "rwy" and EZ.form then scrRwy(t)
   elseif scr == "apt" then EZ.scrApt(t)
   elseif scr == "auto" then scrAuto(t)
   elseif scr == "rules" then scrRules(t)

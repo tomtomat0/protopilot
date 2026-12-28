@@ -49,7 +49,8 @@ def collect():
     tree(ROOT / "suite" / "ground", "ground/", (".lua", ".txt", ".md", ".dat"), (r"test", "sim", "run"))
     for to in ("ground/", "hover/"):      # both speak to the aircraft by radio
         F[to + "pp_radio.lua"] = ROOT / "src" / "pp_radio.lua"
-    F["hover/clone.lua"] = ROOT / "src" / "clone.lua"
+    for n in ("clone.lua", "pp_voice.lua", "pp_voice.dat", "pp_hud.lua"):
+        F["hover/" + n] = ROOT / "src" / n
     F["engine/ppimport/lua/harness.lua"] = ROOT / "tools" / "sim" / "harness.lua"
     tree(ROOT / "suite" / "parts", "parts/", (".json", ".lua"))
     tree(ROOT / "suite" / "hover", "hover/", (".lua",), (r"run\d", "dbg", "mkcraft", "mock", "test", "uitest", "uimap", "uizone", "calm", "power", "mkwild", "trips", "fails", "maplib", "scen"))

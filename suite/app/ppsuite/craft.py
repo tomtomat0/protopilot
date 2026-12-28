@@ -405,6 +405,30 @@ def recognise(model, A, fix=None):
             "drag": C["drag"], "craft": C, "notes": N, "level": [a["id"] for a in lift]}
 
 
+def both(R, A):
+    """A VTOL that is also a complete plane (like a Harrier): engines that push stay apart from those that lift, and it has wings, wheels, elevator and ailerons.
+    Then the plane program flies it on its wings and the hover core only takes off and lands straight up. -> True, or why not"""
+    if R.get("kind") != "vtol":
+        return "it is no VTOL"
+    P, W = A.get("profile") or {}, R["craft"].get("wings")
+    Sf = P.get("surfaces") if isinstance(P.get("surfaces"), dict) else {}
+    push = [e for e in A.get("engines") or [] if e.get("used")]
+    lift = {tuple(int(c) for c in a["at"]) if isinstance(a.get("at"), (list, tuple)) else None for a in R["acts"] if a["dir"][2] > 0.7}
+    if not W:
+        return "it has no wings"
+    if any(a["tilt"] and a["dir"][2] > 0.7 for a in R["acts"]):
+        return "the engines that lift it swivel"
+    if not push or not P.get("engines"):
+        return "it has no engines that push it ahead"
+    if any(tuple(int(c) for c in e["pos"]) in lift for e in push if e.get("pos")):
+        return "the same engines lift and push"
+    if not (Sf.get("pitch") and Sf.get("roll")):
+        return "it has no elevator or no ailerons that I can find"
+    if len(P.get("mainWheels") or []) + len(P.get("steerWheels") or []) < 3:
+        return "it has fewer than three wheels"
+    return True
+
+
 TOOLS = re.compile(r"drill$|roller$|deployer$|mechanical_saw$|harvester$|plough$")
 WATER = re.compile(r"^create_submarine:.*(propeller|floater|ballast|thruster|rudder)")
 

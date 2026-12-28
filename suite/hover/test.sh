@@ -8,8 +8,8 @@ cd "$(dirname "$0")"; J=${J:-5}
 if [ "$1" = link ]; then F=testlink.lua; shift; set -- - "$1"; fi
 run() { local T t0 i; T=$(mktemp -d); t0=$(date +%s)
   for ((i = 0; i < J; i++)); do nice -n 19 luajit ${F:-test.lua} $i $J "$1" "$2" > $T/$i 2>&1 & done; wait
-  [ -n "$Q" ] || cat $T/? | grep -v "^ok" | cut -c1-260; [ -n "$V" ] && cat $T/? | grep "^ok" | cut -c1-200 | sort
-  ok=$(cat $T/? | grep -c "^ok"); bad=$(cat $T/? | grep -vc "^ok"); crash=$(cat $T/? | grep "^FAIL" | grep -c "CRASH"); echo "$ok good, $bad bad ($crash crashed), $(( $(date +%s) - t0 )) s"; rm -r $T; }
+  [ -n "$Q" ] || cat $T/* | grep -v "^ok" | cut -c1-260; [ -n "$V" ] && cat $T/* | grep "^ok" | cut -c1-200 | sort
+  ok=$(cat $T/* | grep -c "^ok"); bad=$(cat $T/* | grep -vc "^ok"); crash=$(cat $T/* | grep "^FAIL" | grep -c "CRASH"); echo "$ok good, $bad bad ($crash crashed), $(( $(date +%s) - t0 )) s"; rm -r $T; }
 if [ "$1" = proof ]; then Q=1; fail=0; W=$(mktemp -d)
   echo "good core: $(md5sum hover.lua)"; run - ; good=$bad
   mutant() { sed "$2" hover.lua > $W/core.lua; if cmp -s hover.lua $W/core.lua; then echo "MUTANT NOT APPLIED: $1"; fail=1; return; fi
@@ -21,7 +21,7 @@ if [ "$1" = proof ]; then Q=1; fail=0; W=$(mktemp -d)
   mutant "dead engines never noticed" 's/^function H.failWatch()/function H.failWatch() if true then return end/' 'engine out' 0
   rm -r $W; [ $fail = 0 ] && echo "every broken core was caught"; exit $fail; fi
 if [ "$1" = wide ]; then C="${2:--}"; fail=0; t0=$(date +%s)      # [core file] ; V=1 lists the bad ones
-  wide() { local T; T=$(mktemp -d); for ((i = 0; i < J; i++)); do nice -n 19 luajit test_wide.lua $i $J "$C" "$1" "$2" "$3" > $T/$i 2>&1 & done; wait; cat $T/? > $T/all
+  wide() { local T; T=$(mktemp -d); for ((i = 0; i < J; i++)); do nice -n 19 luajit test_wide.lua $i $J "$C" "$1" "$2" "$3" > $T/$i 2>&1 & done; wait; cat $T/* > $T/all
     n=$(wc -l < $T/all); good=$(grep -c "|ok" $T/all); crash=$(grep -c "|CRASH\||ERROR" $T/all); printf '%-6s %3d flights: %3d good (at least %d), %2d crashed (at most %d), %d long, %d beside the pad, %d other\n' "$1" $n $good "$4" $crash "$5" "$(grep -c "|ENDLESS" $T/all)" "$(grep -c "|OFF" $T/all)" "$(grep -c "|REFUSED\||HARD\||TILTED\||FLICKER\||SHAKES" $T/all)"
     [ -n "$V" ] && grep -v "|ok" $T/all | cut -c1-240; [ "$good" -ge "$4" ] && [ "$crash" -le "$5" ] && [ "$n" = $(($3 - $2 + 1)) ] || { fail=1; echo "  WORSE THAN IT WAS"; }; rm -r $T; }
   wide named 181 390 165 9; wide wild 361 540 130 12; wide old 181 300 97 9; echo "$(( $(date +%s) - t0 )) s"; exit $fail; fi
@@ -37,7 +37,7 @@ if [ "$1" = linkproof ]; then Q=1; F=testlink.lua; fail=0; W=$(mktemp -d)      #
   mutant "lands on the player" 's/local r = size() + 7;/local r = 0.1;/' 'comes to the player: quad'
   mutant "the same order is done twice" 's/if not old then      --/if true then      --/' 'same order twice'
   mutant "sends it on its first flight" 's/M.phase == "PARKED" and not K.tuned/false/' 'reasons'
-  mutant "goes without a terrain line" 's/if not H.lineY() then return false/if false then return false/' 'reasons'
+  mutant "goes without a terrain line" 's/if H.lineY() or mapped(x, z) then return true end;/if true then return true end;/' 'reasons'
   mutant "goes without enough fuel" 's/+ 90 > f.endur/+ 90 > 1e9/' 'reasons'
   mutant "obeys what is meant for others" 's/if t.to ~= R.id or/if/' 'rubbish'
   mutant "no look before the takeoff" 's/H.gate, H.avoid = L.gate, L.avoid/H.avoid = L.avoid/' 'takeoff'

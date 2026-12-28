@@ -45,7 +45,7 @@ function H.save(p, t)      -- first the new file, then the old one away: a compu
 end
 function H.msg(s) M.msg = s; M.msgT = S.t; local L = H.msgs; L[#L + 1] = { t = S.t, s = s }; if #L > 60 then table.remove(L, 1) end; H.newMsgs = (H.newMsgs or 0) + 1 end
 local msg = H.msg
-function H.saveCfg() H.save("/hover_cfg.txt", { terr = C.terr, terrMargin = C.terrMargin, gt = C.gt, pads = H.pads, lim = C.lim, cruise = C.cruise, noEng = C.noEng, log = C.log, tank = C.tank, mon = C.mon }) end
+function H.saveCfg() H.save("/hover_cfg.txt", { terr = C.terr, terrMargin = C.terrMargin, gt = C.gt, pads = H.pads, lim = C.lim, cruise = C.cruise, noEng = C.noEng, log = C.log, tank = C.tank, mon = C.mon, ov = C.ov, wait = C.wait }) end
 
 -- ---------------------------------------------------------------- the craft ---
 local function vec(t) if not t then return { 0, 0, 0 } end return { t.f or t[1] or 0, -(t.r or t[2] or 0), t.u or t[3] or 0 } end
@@ -122,8 +122,9 @@ function H.setup(c)
     local o = { id = a.id or i, src = a, pos0 = vec(a.pos), dir = unit(vec(a.dir or { 0, 0, 1 })), max = a.max, mn = clamp((a.min or 0) / a.max, -1, 1), pexp = a.pexp or 1, vdep = a.vdep or 0, tq = a.tq or 0, room = (a.room == true or a.room == nil and a.spool and vec(a.dir)[3] > 0.7) and (c.gear or (c.size or {}).height and c.size.height / 2 or 2) + vec(a.pos)[3] - 0.5 or nil, unsure = a.unsure, sg = 1,
       tau0 = max(a.tau or 0.1, 0.02), steps = a.steps or 15, curve = a.curve, level = a.level and not a.hinge, hinge = a.hinge and unit(vec(a.hinge)), cone = rad(a.cone or 12), surf = a.surf, health = 1, f = 0, cmd = 0, lvl = 0, tl = {}, zT = -9, sh = a.shaft and shaftOf[a.shaft] or nil, slaves = {} }
     if a.surf then o.mn = -1 end
-    -- rotors and thrusters are never stopped in the air: starting takes half a second and breaks shafts in the end. Only thrusters that push sideways (no shaft): two that idle against each other at different heights tilt a craft that hangs
+    -- rotors and thrusters are never stopped in the air: starting takes half a second and breaks shafts in the end. Only thrusters that push sideways (no shaft): two that idle against each other at different heights tilt a craft that hangs. And strong ones that push ahead (idle0): the lowest step of a plane's engines drives it away or leans it by 10 degrees. With a dead engine they are needed at once, so then they idle
     o.idle = (o.mn < 0 or a.surf) and o.mn or max(o.mn, a.idle or (a.spool and not a.vector and a.dir and abs(a.dir.r or 0) > 0.7 and 0) or (o.steps > 0 and curveF(a.curve, 1 / o.steps) or 0.04))
+    o.idle0 = a.spool and not a.vector and a.dir and not a.surf and o.mn >= 0 and o.steps > 0 and abs(a.dir.f or 0) > 0.7 and (a.max or 0) * curveF(a.curve, 1 / o.steps) > 0.3 * (craft.mass or 1e9) or nil
     for _, k in ipairs({ "tilt", "tilt2" }) do local t = a[k]; if t then
       o.tl[#o.tl + 1] = { ax = unit(vec(t.axis)), lo = rad(t.from or -10), hi = rad(t.to or 10), rate = rad(t.rate or 60), tau = t.tau or 0.1, steps = t.steps or 15, s = clamp(rad(t.rest or 0), rad(t.from or -10), rad(t.to or 10)), out = H.sink(t.ctl), sched = (t.to or 0) - (t.from or 0) >= 60 }
       local q = o.tl[#o.tl]; q.cmd = q.s; if q.out.missing then H.bad = H.bad or {}; H.bad[#H.bad + 1] = tostring(o.id) .. " tilt" end
@@ -244,7 +245,7 @@ function H.columns(E, ch)
         for a = 1, 6 do B[a] = B[a] + q.G[a] * q.F end
       end
       local top = o.sh and (E.f and 1 or max(o.sh.f, o.sh.min)) or 1
-      c.lo, c.hi = o.idle, top; if o.mn < 0 then c.lo = max(o.mn, -top) end
+      c.lo, c.hi = o.idle0 and not X.anyDead and 0 or o.idle, top; if o.mn < 0 then c.lo = max(o.mn, -top) end
       if o.unsure and not E.sure or o.cut then c.lo, c.hi = 0, 0 end      -- not used before its direction is known; or switched off because the one opposite is dead
       if X.weakN and abs(o.dir[1]) > 0.7 and #o.tl == 0 then c.hi = max(c.lo, 0); if o.mn < 0 then c.lo = 0 end end      -- balancing on swivelling engines: a pusher would only drive it away
       local rm = o.room and not E.noroom and X.gndY and S.y - X.gndY < 12 and floor(o.room + S.y - X.gndY); if rm and rm < 10 then c.hi = min(c.hi, max(rm, 0) / 10) end      -- a jet needs 10 free blocks for full power
@@ -791,7 +792,7 @@ function H.pick(c, u, w, e)      -- the command for one channel: the ideal one (
       local sp = o.sh and max(o.sh.f, o.sh.min) or 1
       local sg = x < 0 and -1 or 1; if wait and s0 ~= 0 and sg ~= s0 then sg = s0; x = 0 end
       local l = curveInv(o.curve, min(abs(x) / sp, 1)) * o.steps; local la = min(floor(l + 1e-6), o.steps); local lb = min(la + 1, o.steps)
-      if o.cut or (X.over or o.idle == 0) and c.lo == 0 and u * o.steps < 0.5 and (s0 == 0 or not wait) then la, lb = 0, 0 elseif la == 0 and (s0 ~= 0 and wait or o.mn >= 0) and not o.surf then la = 1; lb = max(lb, 1) elseif s0 == 0 and wait and not o.surf then la, lb = 0, 0 end
+      if o.cut or (X.over or o.idle == 0 or o.idle0) and c.lo == 0 and u * o.steps < 0.5 and (s0 == 0 or not wait) then la, lb = 0, 0 elseif la == 0 and (s0 ~= 0 and wait or o.mn >= 0) and not o.surf then la = 1; lb = max(lb, 1) elseif s0 == 0 and wait and not o.surf then la, lb = 0, 0 end
       c.la, c.lb = la * sg, lb * sg
       c.a, c.b = curveF(o.curve, la / o.steps) * sg * sp, curveF(o.curve, lb / o.steps) * sg * sp
     else
@@ -940,13 +941,14 @@ end
 function H.wingborne(ch, n, wb, pa)      -- the wing carries: idling lift engines may stop, and the pusher only pushes as hard as the speed asks (it is no elevator)
   local want, m = X.want, S.mass; local idle = 0
   for i = 1, n do local c = ch[i]; local o = c.o; if not c.t and o.dir[3] > 0.7 and o.mn >= 0 then idle = idle + o.idle * c.B[6] end end
-  if wb < 0.4 or want[6] > pa[6] + 1.5 * idle + 0.3 then X.over = nil elseif wb > 0.8 and want[6] < pa[6] + idle then X.over = true end
-  if wb < 0.4 then return end
+  local rl = M.rw and M.mode == "RWY" and M.leg == "FINAL"      -- (over a runway also slower: idling engines and the wing together would carry it along above the ground)
+  if wb < 0.4 and not rl or want[6] > pa[6] + 1.5 * idle + 0.3 then X.over = nil elseif (wb > 0.8 or rl) and want[6] < pa[6] + idle then X.over = true end
+  if wb < 0.4 and not (rl and X.over) then return end
   local push, pm = max(want[4] - pa[4], 0) + 0.3, 0
   for i = 1, n do local c = ch[i]; local o = c.o
     if not c.t and not o.surf then
       if o.dir[3] > 0.7 and o.mn >= 0 and X.over and c.lo > 0 then c.lo = 0; c.pref = 0
-      elseif o.dir[1] > 0.7 and #o.tl == 0 then pm = pm + c.B[4]; c.hi = clamp(push / max(c.B[4], 1e-3), c.lo, c.hi) end end end
+      elseif o.dir[1] > 0.7 and #o.tl == 0 then pm = pm + c.B[4]; c.hi = clamp(push / max(c.B[4], 1e-3), c.lo, c.hi); if X.go then c.lo = max(c.lo, 0.8 * c.hi) end end end end      -- (X.go, set by pp_vert.lua on the way to the wings: these engines push and do nothing else. Holding the nose with them, thrust went from all to nothing and back, and it never got fast enough)
   X.pmax = pm; if X.over then want[6] = max(want[6], pa[6]) end
 end
 function H.control(T)
@@ -961,7 +963,7 @@ function H.control(T)
   local fzW = g + az - ad[2]
   -- sideways
   local kv = G.kvd and ((ship or X.levelOnly) and G.kvd or max(G.kv, min(G.kvd, 2 * G.kv))) or G.kv; if G.kvm then kv = min(kv, G.kvm) end
-  local ax, ay = kv * (T.vx - vp[1]), kv * (T.vz - vp[3])
+  X.kvN = kv; local ax, ay = kv * (T.vx - vp[1]), kv * (T.vz - vp[3])
   local vi = X.vi; if not vi then vi = { 0, 0 }; X.vi = vi end      -- stands beside the pad and the small push it asks for does not come (nozzles that never rest, late readings): ask for more, slowly
   if S.gs < 0.45 and T.vx * T.vx + T.vz * T.vz > 0.4 and M.phase == "AIR" then X.stT = (X.stT or 0) + S.dt elseif S.gs > 0.8 then X.stT = 0; if S.gs > 1.5 then X.stuck = nil end end      -- wants to move but has stood still for a while: something small holds it that the estimate does not see
   if (X.stT or 0) > 8 and not ship and not X.levelOnly then X.stuck = true end
@@ -1003,7 +1005,7 @@ function H.control(T)
   local ch, n = X.ch, X.nc
   if X.wing then H.wingborne(ch, n, wb, pa) end
   for i = 1, n do local c = ch[i]; if c.t then c.pref = clamp((c.t.want or 0) - c.t.sp, c.lo, c.hi) end end
-  local w = H.weights(ch, n, X.w, r)
+  local w = H.weights(ch, n, X.w, r); local rl = M.rw and M.mode == "RWY" and M.leg == "ROLL" and M.phase == "AIR"; if rl or (M.rw and M.phase == "TAKEOFF" or M.phase == "TAXI") and X.ground then local k = clamp((X.ramp / S.grav - 0.5) / 0.3, 0.03, 1); w[1], w[2] = k * w[1], k * w[2] end      -- rolling: the wheels hold it level, the engines need not
   local wn = X.wn; for a = 1, 6 do wn[a] = want[a] - pa[a] end
   if X.qn ~= n then X.Q = newQ(); X.qn = n end
   H.solve(ch, n, wn, w, X.Q)
@@ -1018,9 +1020,11 @@ end
 function H.failWatch()
   if C.noEng or X.ground or M.phase == "TUNE" or #A < 2 or S.t < (X.fwT or 0) then return end
   local dt = min(S.t - (X.fwL or S.t - S.dt), 0.25); X.fwL = S.t      -- after a pause of the watch the first frame counts as one frame
+  if X.rolled and M.mode == "RWY" and M.leg == "OUT" and abs(S.roll) > 12 then X.rolled = nil; X.ovT = nil; X.over = nil; X.dslow = { K.d0[1], K.d0[2], K.d0[3], 0, 0, 0 }; X.rv = 0 end      -- (nobody asked for that: a lift engine is missing while the others help the wings)
   if X.over then X.ovT = S.t end; if X.ovT then local q = 0; for i = 1, #A do local o = A[i]; if o.dir[3] > 0.7 and o.cmd > q then q = o.cmd end end; X.ovQ = q > 0.8 and (X.ovQ or 0) + dt or max((X.ovQ or 0) - dt, 0)
     if X.ovQ == 0 then X.ovA = nil elseif X.ovQ >= 0.6 and not X.ovA then X.ovA = true; X.dslow = { 0, 0, 0, 0, 0, 0 }; X.rv = 0; X.fwT = 0 end end      -- one of them at full power all the time: something is wrong after all
   if X.ovT and (X.ovQ or 0) < 0.6 and S.t - X.ovT < ((S.wb or 0) > 0.3 and 10 or 1.5) then X.dslow = nil; X.fwT = S.t + 0.5; return end      -- the wing carries, the lift engines stand still
+  if X.rolled and (S.wb or 0) < 0.3 then X.rolled = nil; X.dslow = { K.d0[1], K.d0[2], K.d0[3], 0, 0, 0 }; X.rv = 0 end      -- (it took off on its wheels: this is the first time the lift engines carry it. One that stopped before would count as normal)
   local ds = X.dslow or { 0, 0, 0, 0, 0, 0, new = true }; X.dslow = ds
   local af, F, L, U, sp = X.af, S.F, S.L, S.U, X.caps.span
   local now = { X.df[1], X.df[2], X.df[3], af[1] * F[1] + af[2] * F[2] + af[3] * F[3], af[1] * L[1] + af[2] * L[2] + af[3] * L[3], af[1] * U[1] + af[2] * U[2] + af[3] * U[3] }
@@ -1092,7 +1096,7 @@ function H.lostSay(o)
 end
 
 -- ---------------------------------------------------------------- guidance ---
-function H.lineY() if HM.id and C.terr and HM.try(HM.trip) then return HM.try(HM.floor) end; return C.terr and (C.terr + C.terrMargin) end
+function H.lineY() if HM.id and C.terr and HM.try(HM.trip) then return HM.try(HM.floor) end; local l = C.terr and (C.terr + C.terrMargin); return l and M.cap and min(l, M.cap) or l end      -- (M.cap: OVERRIDE, lower than the line because it cannot fly that high)
 function H.cruiseY()      -- height for the way: over the terrain line, or what the pilot chose, or 25 above the start
   local q = HM.id and HM.try(HM.trip); if q and not q.none then return max(q.cy, C.cruise or -1e9) end
   local l = H.lineY(); if l then return C.cruise and max(l, C.cruise) or l end
@@ -1113,7 +1117,7 @@ function H.low(y, m) local g = H.ground(); return g and max(y, g + m) or y end
 function H.holdHere(y) M.mode = "HOLD"; M.hx, M.hz = S.x + S.vx * 1.2, S.z + S.vz * 1.2; M.hy = H.low(y or S.y + clamp(S.vy, -3, 3) * 0.8, 2.5); M.hh = S.hdg; M.land = nil end
 function H.goTo(x, z, land, y, name)
   if name == "HERE" and land and land.free and X.anyDead and HM.id then local a, b, d = HM.try(HM.flat, x, z, X.crip and 130 or 400); if a and d > 5 then x, z = a, b end end      -- (not on a steep slope, if the map knows something flatter close by)
-  M.mode = "GOTO"; M.tx, M.tz, M.land, M.ty, M.tname = x, z, land, y, name; M.leg = "CLIMB"; M.cx, M.cz = S.x + S.vx, S.z + S.vz; M.cy = H.cruiseY(); M.hh = S.hdg; X.legT = nil; X.gate = nil
+  M.mode = "GOTO"; M.apt = nil; M.tx, M.tz, M.land, M.ty, M.tname = x, z, land, y, name; M.leg = "CLIMB"; M.cx, M.cz = S.x + S.vx, S.z + S.vz; M.cy = H.cruiseY(); M.hh = S.hdg; X.legT = nil; X.gate = nil
   if HM.id or HM.loading then HM.p, HM.hold, HM.weak, HM.hx, M.via, M.em, M.round, HM.upT = nil, nil, nil, nil, nil, nil, nil, nil; if HM.job == "plan" or HM.job == "watch" then HM.job, HM.co = nil, nil end; M.cy = land and land.free and S.y or H.cruiseY() end
   M.legD = sqrt((x - S.x) ^ 2 + (z - S.z) ^ 2)
 end
@@ -1121,7 +1125,10 @@ function H.nearest()
   local b, bd = nil, 1e9; for n, p in pairs(H.pads) do local d = sqrt((p.x - S.x) ^ 2 + (p.z - S.z) ^ 2); if d < bd then b, bd = n, d end end
   return b, bd
 end
-function H.landAt(name) local p = H.pads[name]; if not p then return "NO PAD " .. tostring(name) end; H.goTo(p.x, p.z, { y = p.y, hdg = p.hdg }, nil, name); msg("LANDING AT " .. name) end
+function H.landAt(name) local p, n, a = H.place(name); if not p then return "NO PAD " .. tostring(name) end; H.goTo(p.x, p.z, { y = p.y, hdg = p.hdg }, nil, n); M.apt = a; msg("LANDING AT " .. n) end
+function H.repick()      -- on the way to an airport: the pad it wanted is taken by now, another one is free
+  if not (M.apt and M.mode == "GOTO" and M.land and M.leg == "CRUISE" and not M.em) or sqrt((M.tx - S.x) ^ 2 + (M.tz - S.z) ^ 2) > 500 then return end; local p = H.pads[M.tname]; if not p or not H.taken(p) then return end
+  local q, n = H.place(M.apt); if q and n ~= M.tname and not H.taken(q) then local a, on, i, cy = M.apt, M.route.on, M.idx, M.cy; H.goTo(q.x, q.z, { y = q.y, hdg = q.hdg }, nil, n); M.apt, M.route.on, M.idx = a, on, i; M.cy = max(M.cy, cy or -1e9); msg(p and "PAD TAKEN: LANDING AT " .. n) end end
 function H.landNearest()
   if M.mode == "GOTO" and M.land and (M.leg == "DESCEND" or not X.crip and sqrt((M.tx - S.x) ^ 2 + (M.tz - S.z) ^ 2) < 60) then return end
   M.route.on = nil; if HM.id and HM.try(HM.near) then return end
@@ -1155,6 +1162,62 @@ function H.steer(T, head, vx, vz)      -- which way the nose points
   if (X.ship or X.winged and (S.vb[1] > 0.3 * X.Vs or sp > 0.4 * X.Vs)) and sp > 2 then T.hdg = deg(atan2(vx, -vz)) % 360; return end
   T.hdg = head
 end
+function H.feel(T)      -- flown down by hand onto ground nobody knows the height of: it is told to sink, does not, and something carries it. That is the ground (it hopped about on its legs until it tipped)
+  if S.vy < -0.25 or T.vy >= 0 or not X.adR then X.adR = (X.adR or X.ad[2]) + (X.ad[2] - (X.adR or X.ad[2])) * (1 - exp(-S.dt / 2)) end
+  if T.vy < -0.3 and abs(S.vy) < 0.18 and S.gs < 2.5 and (S.wb or 0) < 0.2 and X.ad[2] - X.adR > 0.03 * S.grav then X.fgN = (X.fgN or 0) + S.dt else X.fgN = 0 end
+  if X.fgN > 0.1 then T.vx, T.vz = 0, 0 end      -- (legs on the ground: no leaning any more)
+  if X.fgN > 0.6 and not HM.try(HM.above, 3) then X.fgN = 0; H.touchdown(); return true end
+end
+-- MANUAL: the pilot asks for climb, turn and speed, from hovering to flying on the wings, and the computer moves engines, nozzles and surfaces (as in an F-35B). Let go and it keeps
+-- height, direction and speed. M.man: u (climb +), r (turn right +), v (faster +), each -1..1; sp = the speed that is set, hd = the direction
+function H.manual(T, vmax, amax)
+  local s, dt = M.man, S.dt; local fx, fz = S.F[1], S.F[3]; local h0 = max(sqrt(fx * fx + fz * fz), 0.1); fx, fz = fx / h0, fz / h0
+  local top = max(X.vc or 0, X.lim.speed); if X.winged then top = X.vc end; local vf = S.vx * fx + S.vz * fz
+  if s.v ~= 0 then s.sp = s.sp + s.v * max(0.6 * amax, 0.8) * dt * (abs(s.sp) < 3 and 0.7 or 1); s.sp = clamp(s.sp, vf - 4, vf + 5) elseif abs(s.sp) < 0.4 then s.sp = 0 end
+  s.sp = clamp(s.sp, X.caps.back > 0.2 and -3 or 0, top)
+  local v = s.sp; local V = max(abs(vf), abs(v)); local fast = clamp((V - 3) / 5, 0, 1)
+  local wr = X.lim.yaw * 0.6; if V > 3 then wr = min(wr, S.grav * math.tan(clamp(X.tiltMax, 0.1, 0.6)) * 0.8 / V) end      -- on the spot as fast as it turns, fast as tight as its bank carries it
+  if X.noYaw then T.hdg = nil; s.hd = S.hdg else
+    if s.r ~= 0 then s.hd = S.hdg + clamp(angDiff(s.hd + s.r * deg(wr) * dt, S.hdg), -30, 30) end; s.hd = s.hd % 360; T.hdg = s.hd end
+  local a = rad(s.hd)
+  if s.sp == 0 and abs(vf) < 4 then if not M.hx then M.hx, M.hz = S.x + S.vx * 1.2, S.z + S.vz * 1.2 end; T.vx, T.vz = toward(M.hx, M.hz, min(vmax, 8), amax)
+  else M.hx, M.hz = nil, nil; T.vx, T.vz = v * sin(a), -v * cos(a) end
+  if s.u ~= 0 then M.hy = nil; T.vy = s.u * (s.u > 0 and X.lim.climb or X.lim.sink) * (0.6 + 0.4 * fast) else M.hy = M.hy or S.y + S.vy * 0.8; T.vy = climbTo(M.hy) end
+  local g = H.ground(); local h = g and S.y - g
+  if h and h < 3 and V < 6 then local k = clamp((h - 0.5) / 2.5, 0, 1); T.vx, T.vz = T.vx * k, T.vz * k; T.vy = max(T.vy, -0.4 - 0.5 * max(h, 0)); if s.u >= 0 and k < 1 and abs(v) > 0.5 then T.vy = max(T.vy, 0.8); M.hy = nil end end
+  if not h and M.y0 and S.y < M.y0 + 8 and T.vy < 0 and V < 6 then T.vy = max(T.vy, -1.2) end
+  if h and h < 0.15 and s.u < 0 and abs(S.vy) < 0.18 and S.gs < 2.5 then X.tdN = (X.tdN or 0) + dt; if X.tdN > 0.4 then H.touchdown(); return end else X.tdN = 0 end
+  if not h then H.feel(T) end
+end
+-- the keys: S climb, W sink (like pulling and pushing), A D turn, R F faster and slower, SPACE stop. H.held: which are down, from the computer's keyboard or the Linked Typewriter
+H.held = {}; H.MKEY = { s = true, w = true, a = true, d = true, r = true, f = true, space = true }
+function H.keyIn()
+  local k = H.held; local t = H.tw or k; local function on(n) return k[n] or t[n] end; local function two(a, b) return (on(a) and 1 or 0) - (on(b) and 1 or 0) end
+  local u, r, v = two("s", "w"), two("d", "a"), two("r", "f"); local any = u ~= 0 or r ~= 0 or v ~= 0 or on("space")
+  if M.phase == "AIR" and M.mode == "MAN" then local s = M.man; if any or s.key then s.key = any; s.u, s.r, s.v = u, r, on("space") and (s.sp > 0.3 and -1 or s.sp < -0.3 and 1 or 0) or v end; X.tkT = 0; return end
+  local tk = H.tw and (H.tw.s or H.tw.w or H.tw.a or H.tw.d) and not (H.tw.s and H.tw.w) and not X.ship and not X.anyDead and not X.weak      -- from the seat: a key held for half a second takes it from the autopilot
+  if tk and M.phase == "AIR" and M.mode ~= "STICK" then X.tkT = (X.tkT or 0) + S.dt; if X.tkT > 0.5 then X.tkT = 0; M.manG = true; H.manOn() end else X.tkT = 0 end
+end
+function H.keyLoop()      -- the Linked Typewriter on board, through the peripheral router (craft.txt: typewriter = its place seen from there)
+  local p = H.craft.typewriter; if not p then while true do sleep(3600) end end
+  local w; while true do
+    if not w then local ok, q = pcall(function() return H.PR and H.PR.wrap(p[1], p[2], p[3]) end); w = ok and type(q) == "table" and q.getPressedKeyCodes and q or nil; if not w then H.tw = nil; sleep(5) end end
+    if w then local ok, c = pcall(w.getPressedKeyCodes); if ok and type(c) == "table" then local o = {}; for _, v in pairs(c) do local n = keys.getName(v); if n and H.MKEY[n] then o[n] = true end end; H.tw = o
+        if next(o) then H.touchT = os.epoch("utc") / 1000 end
+        if M.phase == "PARKED" and M.manG and o.s then H.cmd("man 1 0 0"); sleep(1) end
+      else w = nil; H.tw = nil end; sleep(M.phase == "PARKED" and 0.25 or 0.05) end end
+end
+function H.manOn()      -- MANUAL on in the air: from the speed and the direction it has now; the trip waits
+  if M.mode == "MAN" then return end
+  M.mtrip = nil; if M.mode == "GOTO" and M.tx and M.tname ~= "HERE" then M.mtrip = { x = M.tx, z = M.tz, land = M.land, ty = M.ty, name = M.tname, on = M.route.on, idx = M.idx } end
+  local v = S.gs; local fast = v > 4; M.route.on = nil; M.land = nil; X.gate = nil; X.fgN = 0; M.hx, M.hz, M.hy = nil, nil, S.y
+  M.man = { u = 0, r = 0, v = 0, sp = fast and v or 0, hd = fast and deg(atan2(S.vx, -S.vz)) % 360 or S.hdg }; if fast and abs(angDiff(M.man.hd, S.hdg)) > 60 then M.man.sp = 0; M.man.hd = S.hdg end
+  M.mode = "MAN"; msg("YOU ARE FLYING")
+end
+function H.manOff()      -- and off: on with the trip, or it stays here
+  local q = M.mtrip; M.mtrip = nil; if M.mode ~= "MAN" then return end
+  if q then H.goTo(q.x, q.z, q.land, q.ty, q.name); if q.on then M.route.on = true; M.idx = q.idx end; msg("MANUAL OFF: ON WITH THE TRIP") else H.holdHere(); msg("MANUAL OFF: HOVER") end
+end
 function H.stick(T, vmax, amax)
   local s = M.stick; local v = min(X.lim.speed, 8); local fx, fz = S.F[1], S.F[3]; local h = max(sqrt(fx * fx + fz * fz), 0.1); fx, fz = fx / h, fz / h
   local f, r = s.f * v, s.r * v
@@ -1165,6 +1228,7 @@ function H.stick(T, vmax, amax)
   if h and h < 3 then local k = clamp((h - 0.5) / 2.5, 0, 1); T.vx, T.vz = T.vx * k, T.vz * k; T.vy = max(T.vy, -0.4 - 0.5 * max(h, 0)); if s.u >= 0 and k < 1 and abs(f) + abs(r) > 0.05 then T.vy = max(T.vy, 0.8); M.hy = nil end end
   if not h and M.y0 and S.y < M.y0 + 8 and T.vy < 0 then T.vy = max(T.vy, -1.2); T.vx, T.vz = T.vx * 0.5, T.vz * 0.5 end      -- as low as the start and nobody knows the ground here: careful
   if h and h < 0.15 and s.u < 0 and abs(S.vy) < 0.18 then X.tdN = (X.tdN or 0) + S.dt; if X.tdN > 0.4 then H.touchdown() end else X.tdN = 0 end
+  if not h and H.feel(T) then return end
   if abs(s.y) > 0.05 then M.hh = nil; X.yawT = S.hdg + clamp(angDiff((X.yawT or S.hdg) + s.y * deg(X.lim.yaw) * 0.6 * S.dt, S.hdg), -25, 25); T.hdg = X.yawT % 360
   else M.hh = M.hh or (X.yawT or S.hdg) % 360; X.yawT = nil; T.hdg = M.hh end
 end
@@ -1229,7 +1293,7 @@ function H.travel(T, vmax, amax)
     return
   end
   if M.via then HM.try(HM.bend, T, vmax, amax, line); return end
-  local last = not M.route.on or M.idx >= #M.route
+  local last = not M.route.on or M.idx >= #M.route or M.land or M.rw
   T.vx, T.vz = toward(M.tx, M.tz, vmax, amax)
   if not last and d > 0.1 then local v = min(vmax, max(sqrt(T.vx ^ 2 + T.vz ^ 2), 0.5 * vmax)); T.vx, T.vz = v * dx / d, v * dz / d end
   T.vy = climbTo(H.low(M.cy, 4), nil, line and S.y < line and 0 or nil)
@@ -1246,12 +1310,193 @@ function H.travel(T, vmax, amax)
     else H.holdHere(M.ty or M.cy); M.hx, M.hz = M.tx, M.tz; M.route.on = nil; msg("ARRIVED" .. (M.tname and " AT " .. M.tname or "")) end
   end
 end
+-- ---------------------------------------------------------------- runways ---
+-- A VTOL with wings and wheels can roll: wings and engines carry it together, so it gets away with more weight than it can hover with, and needs less power. A runway is a pad with a
+-- length: x z = the end where the landing begins, hdg = the way it lies, len in metres.   M.rw = the one in use, u = metres past its beginning, e = metres right of its middle
+function H.rwGmax() if not X.wing then return 15 end; return clamp(floor(deg(math.atan(0.6 * X.lim.sink / max(H.vRoll(0.8), 3)))), 3, 15) end      -- the steepest it can follow at its landing speed without sinking too fast (above 15 degrees the air from below lifts the wing: it did not get down any more)
+function H.rwG(q) local g = q.gs or 6; if not H.ov("glide") then g = min(g, H.rwGmax()) end; return math.tan(rad(clamp(g, 2, 45))) end
+function H.pusher() local f = 0; for _, o in ipairs(A) do if o.dir and o.dir[1] > 0.7 and #o.tl == 0 and not o.surf and o.health > 0.5 then f = f + o.F * S.press ^ (o.pexp or 1) end end; return f * K.kF / S.mass end      -- m/s2 from the engines that only push
+function H.wingLow()      -- does the wing carry it near the ground? High up the air can be too thin for that
+  if X.winged or not (X.wing and X.limV and X.caps.fwd > 0.3) then return X.winged end; local ok, p = pcall(function() return X.airP(M.rw and M.rw.y or M.y0 or S.y) end); return ok and p and X.Vs * S.press / max(p, 0.02) < 0.85 * X.lim.speed or false end
+function H.rolls() return H.wingLow() and (craft.wheels or 0) >= 3 and H.pusher() > 0.8 and not X.noYaw and not X.anyDead end      -- (rotors that swivel all the way hover well and hardly push while they lift)
+function H.rwAt(q) local a = rad(q.hdg); local dx, dz = S.x - q.x, S.z - q.z; return dx * sin(a) - dz * cos(a), dx * cos(a) + dz * sin(a) end
+function H.vRoll(k, tw)      -- the speed at which wings (nose 6 degrees up) and engines carry it together; k: how much of the engines' lift is counted on
+  local w = X.wing; local lift = S.press * (w.A + w.B * sin(min(X.alMax, rad(6)))); local miss = 1 - k * min(tw or X.caps.TW, 1.5)
+  return max(1.15 * miss * S.mass * S.grav / max(lift, 1e-6), 0.3 * X.Vs, 5) end
+function H.rwNeed(q)      -- metres it rolls to take off, and to land
+  local v, t = H.vRoll(0.9, X.jetTW), H.vRoll(0.8); local a = max(0.42 * H.pusher(), 0.3); return v * v / (2 * a) + 15, t * t / (2 * max(0.5 * X.caps.back, 0.7)) + 25 end
+function H.rwWay(T, q, v, e, k)      -- along the middle of the runway: T.vx vz at the speed v
+  local a = rad(q.hdg); local c = clamp(-k * e, -0.35 * max(v, 3), 0.35 * max(v, 3)); T.vx, T.vz = v * sin(a) + c * cos(a), -v * cos(a) + c * sin(a); return c end
+function H.rollOut(T)      -- the takeoff roll
+  local q = M.rw; local u, e = H.rwAt(q); local v = S.vb[1]; local vr = M.vr; T.lvl = true
+  X.gp, X.gr = X.park[1], X.park[2]; if v > 0.9 * vr then X.gp = X.gp + rad(6) * clamp((v - 0.9 * vr) / (0.1 * vr), 0, 1) end
+  local c = H.rwWay(T, q, v + 6, e, 0.4); T.hdg = (q.hdg + deg(atan2(c, max(v, 4)))) % 360
+  if v >= 0.9 * vr then M.rot = true end
+  X.ramp = not M.rot and min(X.ramp + 0.2 * S.grav * S.dt, 0.3 * S.grav) or min(X.ramp + 0.6 * S.grav * S.dt, 1.5 * S.grav); T.ramp = X.ramp
+  if S.y > M.y0 + 0.25 and S.vy > 0.05 then
+    X.lift = true; X.att0 = S.t; X.fwT = S.t + 3; for i = 1, 3 do X.d[i] = K.d0[i]; X.wh[i] = X.om[i]; X.wf[i] = X.om[i] end; X.vh = { S.vx, S.vy, S.vz }; X.vf = { S.vx, S.vy, S.vz }; X.dslow = nil; X.ground = false; H.recap(true)
+    M.phase = "AIR"; M.mode = "RWY"; M.leg = "OUT"; M.hy = M.y0 + 25; X.rolled = K.tuned or nil; msg("AIRBORNE"); return end
+  local left = q.len - u; if not M.rwStop and not M.rot and left < v * v / (2 * max(0.5 * X.caps.back, 0.7)) + 8 then M.rwStop = true; msg("RUNWAY TOO SHORT: STOPPING") end
+  local w = X.rwV; if not w or w.r ~= q or S.t < w.t then w = { r = q, v = v, t = S.t, s = S.t }; X.rwV = w end; if v > w.v + 0.4 then w.v = v; w.t = S.t end      -- it has to get faster all the time
+  if S.t - w.t > 3 and S.t - w.s > 6 and not M.rwStop and not M.rot then M.rwStop = "off"; msg("NO THRUST: STOPPING") end
+  if abs(e) > 12 and not M.rwStop then M.rwStop = true; msg("BESIDE THE RUNWAY: STOPPING") end
+  if M.rwStop then if M.rwStop == "off" or S.gs < 5 or X.caps.back < 0.3 then X.offA = true end; T.vx, T.vz = 0, 0; T.hdg = q.hdg; X.gp = X.park[1]; X.ramp = min(X.ramp, 0.15 * S.grav); T.ramp = X.ramp; if S.gs < 0.7 then H.refuse(M.msg or "STOPPED"); M.rwStop = nil end end
+end
+function H.rwA() return 0.65 * S.grav * math.tan(clamp(X.tiltMax, 0.1, 0.6)) end      -- how hard it turns, m/s2
+function H.rwR(v) return v * v / H.rwA() + 1.5 * v end      -- how wide it turns
+function H.rwFrom()      -- the end of the glide path: how far before the runway it comes in, at which height
+  local q = M.rw; local cy = max(H.cruiseY(), q.y + X.gear + 20); local v = min(X.vc, max(1.15 * X.Vs, 8)); local G = H.rwG(q); local vg = max(0.6 * X.lim.sink / G, H.vRoll(0.8)); if X.caps.TW > 1.2 then v = min(v, sqrt(vg * vg + 420)) end; return clamp((cy - q.y - X.gear) / G + max(v * v - vg * vg, 0) / 0.7 + 2 * v, 6 * v, 4000) + H.rwR(v), cy, v end
+function H.rwPt(u, e) local q = M.rw; local a = rad(q.hdg); return q.x + u * sin(a) + e * cos(a), q.z - u * cos(a) + e * sin(a) end
+function H.rwJoin(q)      -- where it joins the way in: past the runway on one side, round, and in. Sets M.rw -> x, z, metres to fly, why not
+  M.rw = q; X.rwOn = nil; local u, e = H.rwAt(q); local d, cy, v = H.rwFrom(); M.sd = e >= 0 and 1 or -1; local wide = 2 * H.rwR(v); local x, z = H.rwPt(-d, M.sd * wide)
+  if u < -d and abs(e) < 0.6 * -u then x, z = H.rwPt(-d, 0); M.sd = 0 end      -- it comes from the right side already
+  return x, z, sqrt((x - S.x) ^ 2 + (z - S.z) ^ 2) + d, HM.id and HM.try(H.rwHill, x, z, d, cy) or nil, cy, wide end
+function H.landRw(q, keep)      -- a landing on the wheels on the runway q. keep: it is a stop of the route
+  local on = keep and M.route.on or nil; local x, z, _, bad, cy, wide = H.rwJoin(q); M.hy = cy; M.route.on = nil; M.land = nil; M.apt = nil; X.gate = nil
+  if bad and not q.force then M.rw = nil; if M.mode == "RWY" or keep then H.holdHere(max(S.y, cy)) end; msg(bad); return bad end
+  M.jx, M.jz = x, z
+  if sqrt((x - S.x) ^ 2 + (z - S.z) ^ 2) > max(8 * wide, 1500) and X.caps.TW > 1.08 then H.goTo(x, z, nil, nil, q.name) else M.mode = "RWY"; M.leg = "JOIN" end; M.route.on = on; msg("LANDING ON RUNWAY " .. q.name) end
+function H.rwHill(x, z, d, cy)      -- is there a hill or a no-fly zone on the way round and down?
+  local W = HM.half() + 12; local low = cy - X.gear - 8
+  local function high(ax, az, bx, bz, t) local g = HM.way(ax, az, bx, bz, W); return g > t and g < 1e9 end
+  local ox, oz = H.rwPt(-d, 0); local wide = 1.1 * H.rwR(min(X.vc, max(1.15 * X.Vs, 8))); local px, pz = H.rwPt(-d - wide, M.sd * wide)
+  if high(S.x, S.z, x, z, low) or high(x, z, px, pz, low) or high(px, pz, ox, oz, low) then return "A HILL IS IN THE WAY ROUND: SET A HIGHER CRUISE HEIGHT" end
+  for i = 1, 8 do local a, b = d * (i - 1) / 8 + 20, d * i / 8 + 20; local ax, az = H.rwPt(-a, 0); local bx, bz = H.rwPt(-b, 0); if high(ax, az, bx, bz, M.rw.y + a * H.rwG(M.rw) - 3) then return "A HILL IS IN THE WAY OF THE GLIDE PATH: STEEPER, OR FROM THE OTHER SIDE" end end
+  for _, l in ipairs({ { S.x, S.z, x, z }, { x, z, px, pz }, { px, pz, ox, oz }, { ox, oz, M.rw.x, M.rw.z } }) do local L = HM.zWay(l[1], l[2], l[3], l[4], W); if L[1] then return "NO-FLY ZONE " .. tostring(L[1]) .. " IS IN THE WAY" end end
+end
+-- ---------------------------------------------------------------- airports ---
+-- An airport is all places whose names begin alike: CITY/P1, CITY/P2 (pads), CITY/09, CITY/18L (runways, called after the lower of their two numbers). A runway works from both ends;
+-- one = 1 or 2: only the way it is saved, or only the other way
+function H.apt(n) return tostring(n):match("^([^/]+)/") end
+function H.aptL(a, rw) local L = {}; for n, p in pairs(H.pads) do if (H.apt(n) == a or n == a) and (rw == nil or rw == (p.len ~= nil)) then L[#L + 1] = n end end; table.sort(L); return L end
+function H.num(h) local n = round(h / 10) % 36; return n == 0 and 36 or n end
+function H.opp(r) local d, s = tostring(r):match("^(%d%d)([LCR]?)$"); if d then return fmt("%02d%s", (tonumber(d) + 17) % 36 + 1, ({ L = "R", R = "L" })[s] or s) end end
+function H.rwEnd(n, k)      -- one end of the runway n as something to use: k = 1 as saved, 2 = from the other side
+  local p = H.pads[n]; local a, r = n:match("^([^/]+)/(.+)$"); local o = r and H.opp(r); local q = { x = p.x, z = p.z, y = p.y, hdg = p.hdg, len = p.len, gs = p.gs, key = n, k = k, name = n }
+  if k == 2 then local h = rad(p.hdg); q.x, q.z, q.hdg = p.x + p.len * sin(h), p.z - p.len * cos(h), (p.hdg + 180) % 360; q.name = o and a .. "/" .. o or n end; return q end
+function H.rwEnds(n, want)      -- the ends that may be used. n: a runway, one end of it (CITY/27) or an airport; want: a number, only the end that is called so
+  local L, N = {}, {}; n = tostring(n or ""); if H.pads[n] and H.pads[n].len then N = { n } else local a, r = n:match("^([^/]+)/(.+)$"); local o = r and H.opp(r)
+    if o and H.pads[a .. "/" .. o] and H.pads[a .. "/" .. o].len then N = { a .. "/" .. o }; want = r elseif not r then N = H.aptL(n, true) end end
+  for _, m in ipairs(N) do local p = H.pads[m]; for k = 1, 2 do local q = H.rwEnd(m, k); if want and (q.name:match("/(.+)$") == want or H.num(q.hdg) == tonumber(want)) or not want and (not p.one or p.one == k) then L[#L + 1] = q end end end
+  return L, #N end
+function H.rwPick(n, want)      -- the best end of the best runway to land on -> it, or nil and why
+  local L, c = H.rwEnds(n, want); if c == 0 then return nil, "NO RUNWAY " .. n elseif #L == 0 then return nil, "NOT THAT WAY ON " .. n end
+  local was, wd = M.rw, M.sd; local b, bc, why, no, nc = nil, 1e9, nil, nil, 1e9
+  for _, q in ipairs(L) do local _, need = H.rwNeed(q); local _, _, d, bad = H.rwJoin(q)
+    if need > q.len * 0.85 then why = why or fmt("RUNWAY TOO SHORT: IT NEEDS %d M", round(need / 0.85)); if need / q.len * 1e5 + d < nc then no, nc = q, need / q.len * 1e5 + d end
+    else if bad then why = bad; if d < nc then no, nc = q, d end else if H.link and H.link.onRwy and H.link.onRwy(q) then d = d + 5000 end; if d < bc then b, bc = q, d end end end end
+  M.rw, M.sd = was, wd; if not b and no then local e = H.ask("runway", "land" .. n, why); if e then return nil, e end; no.force = true; b = no end; return b, why end      -- (OVERRIDE: the one with the least against it)
+function H.taken(p) return H.link and H.link.busy and H.link.ready() and H.link.busy(p.x, p.z, p.y or S.y - X.gear, true) or nil end      -- somebody stands on that pad or goes there
+function H.place(n)      -- a place, or the nearest free pad of an airport -> it, its name, the airport
+  n = tostring(n or ""); if H.pads[n] then return H.pads[n], n end
+  local L = H.aptL(n, false); if #L == 0 then L = H.aptL(n) end; local b, bc
+  for _, m in ipairs(L) do local p = H.pads[m]; local d = sqrt((p.x - S.x) ^ 2 + (p.z - S.z) ^ 2) + (H.taken(p) and 1e6 or 0); if not bc or d < bc then b, bc = m, d end end
+  if b then return H.pads[b], b, n end end
+function H.rwNames(a)      -- the runways of an airport get the names they have at a real one: by direction, side by side with L, C and R from left to right as seen on the way in
+  local G, used, new, old = {}, {}, {}, {}; for _, n in ipairs(H.aptL(a, true)) do if H.apt(n) then local p = H.pads[n]; local k = H.num(p.hdg); G[k] = G[k] or {}; G[k][#G[k] + 1] = { n = n, p = p }; used[k] = true end end
+  for k, L in pairs(G) do local h = rad(L[1].p.hdg); table.sort(L, function(u, v) return u.p.x * cos(h) + u.p.z * sin(h) < v.p.x * cos(h) + v.p.z * sin(h) end)
+    local c = math.ceil(#L / 3); local N = { k }; for d = 1, 17 do for _, m in ipairs({ k - d, k + d }) do if #N < c and m >= 1 and m <= 18 and not used[m] then N[#N + 1] = m; used[m] = true end end end; table.sort(N)
+    local i = 0; for j, m in ipairs(N) do local z = floor(#L / #N) + (j <= #L % #N and 1 or 0); for f = 1, z do i = i + 1; new[L[i].n] = fmt("%s/%02d%s", a, m, z == 1 and "" or z == 2 and (f == 1 and "L" or "R") or f == 1 and "L" or f == z and "R" or z == 3 and "C" or tostring(f)) end end end
+  for n in pairs(new) do old[n] = H.pads[n]; H.pads[n] = nil end; for n, m in pairs(new) do H.pads[m] = old[n] end
+  for _, w in ipairs(M.route) do if new[w.name] then w.name = new[w.name] end end; if M.rw and new[M.rw.key] then local q = H.rwEnd(new[M.rw.key], M.rw.k); if M.tname == M.rw.name then M.tname = q.name end; M.rw = q end; H.saveCfg(); return new end
+function H.aptAdd(a, len)      -- one more pad or runway where it stands -> its name
+  local p = { x = S.x, z = S.z, y = S.y - X.gear, hdg = S.hdg, len = len }
+  if not len then local i = 1; while H.pads[a .. "/P" .. i] do i = i + 1 end; H.pads[a .. "/P" .. i] = p; H.saveCfg(); return a .. "/P" .. i end
+  if H.num(p.hdg) > 18 then local h = rad(p.hdg); p.x, p.z, p.hdg = p.x + len * sin(h), p.z - len * cos(h), (p.hdg + 180) % 360 end; H.pads[a .. "/NEW"] = p; return H.rwNames(a)[a .. "/NEW"] end
+-- ---------------------------------------------------------------- stops of a route ---
+function H.leg(i)      -- fly to the point i of the route
+  local w = M.route[i]; if not w then return "NO WAYPOINT " .. tostring(i) end; M.idx = i; M.route.on = true
+  if w.roll then local q, e = H.rwPick(w.name); if q and not H.rolls() then q, e = nil, "IT CANNOT ROLL" end; if not q then M.route.on = nil; H.holdHere(); return e end; M.rwN = nil; return H.landRw(q, true) end
+  if w.land then local p, n, a = H.place(w.name); H.goTo(p and p.x or w.x, p and p.z or w.z, p and { y = p.y, hdg = p.hdg } or w.land, nil, n or w.name); M.apt = a else H.goTo(w.x, w.z, nil, nil, w.name) end; M.route.on = true end
+function H.goOn(i)      -- parked at a stop: on to the point i, straight up, or on its wheels when it is too heavy for that
+  local c = "route " .. i; H.plan(); local r = H.check(); if r.ok then return H.takeoff(nil, c) end
+  local n = H.rolls() and H.rwUnder(); if n then return H.toRoll(n, c) end; return r.why end
+function H.staying()      -- while it is parked: the wait at a stop, and what comes after a taxi
+  if M.after and S.t > M.afterT then local c = M.after; M.after = nil; return H.auto(c) end
+  local q = M.stay; if not q or S.t < q.t then return end; if M.manG then M.stay = nil; msg("NOT FLYING ON: MANUAL IS ON"); return end
+  local Q = H.link and H.link.Q; local was = Q and Q.order; if Q then Q.order = Q.order or "ROUTE" end; local g = H.gate and H.gate(); local e      -- (nobody is asked: it waits until the air is free)
+  if g and (q.n or 0) < 120 then q.n = (q.n or 0) + 1; q.t = S.t + 5; if M.msg ~= g then msg(g) end else M.stay = nil; e = g or H.goOn(q.i) end
+  if Q then Q.order = was end; if type(e) == "string" and M.phase == "PARKED" then msg("NOT FLYING ON: " .. e) end end
+-- ---------------------------------------------------------------- taxiing ---
+-- On its wheels over the ground in straight lines: it turns on the spot, the lift engines take most of its weight off the wheels meanwhile. It sees no houses
+function H.rwUnder() local b, bd; for n, p in pairs(H.pads) do if p.len then local u, e = H.rwAt(p); if u > -15 and u < p.len + 15 and abs(e) < 12 and (not bd or abs(e) < bd) then b, bd = n, abs(e) end end end; return b end      -- the runway it stands on
+function H.startTaxi(g, after, name)      -- g = { x, z, hdg }: there, and then turned that way
+  if M.phase ~= "PARKED" then return "ONLY ON THE GROUND" end; if not H.rolls() then return "IT CANNOT ROLL: THAT NEEDS WHEELS, ENOUGH WING AND ENGINES THAT PUSH" end; if not K.tuned then return "FIRST FLIGHT FIRST: IT DOES NOT KNOW ITS ENGINES YET" end
+  local d = sqrt((g.x - S.x) ^ 2 + (g.z - S.z) ^ 2); if d > 2000 then return "TOO FAR TO TAXI" end; if g.y and abs(g.y + X.gear - S.y) > 6 then return "TAXI: IT IS NOT AS HIGH THERE AS HERE" end
+  H.readMass(); M.refused = nil; M.done = nil; M.stay = nil; M.after = nil; X.anyDead = nil; H.deadList = nil; for _, o in ipairs(A) do o.health = 1 end; H.plan(); H.recap(true)
+  X.gp, X.gr = rad(S.pitch), rad(S.roll); X.park = { X.gp, X.gr }; X.lift = nil; X.ramp = 0; X.qe = { 0, 0, 0, 0, 0, 0 }; X.gate = nil; M.mode = "HOLD"; M.rw = nil; M.y0 = S.y
+  local L, w = {}, H.link; w = g.rw and w and w.onRwy and w.onRwy(g.rw); if w then return w .. " IS ON THE RUNWAY" end
+  M.tx1 = { x = g.x, z = g.z, hdg = g.hdg, after = after, name = name, n = 0, y = S.y, pd = 1e9, pe = 1e9, pt = S.t }; M.phase = "TAXI"; msg("TAXIING" .. (name and " TO " .. name or "")); H.saveState() end
+function H.taxiEnd(s, bad) if bad then return H.refuse(s) end; M.done = s; M.phase = "SETTLE"; M.setT = S.t; X.fz0 = min(X.got[6], S.grav); msg(s) end
+function H.taxi(T)
+  local g = M.tx1; if not g then return H.taxiEnd("TAXI STOPPED", true) end; local k = min(0.75, 0.85 * X.caps.TW); local ac = 0.9 * k ^ 1.5
+  T.lvl = true; X.gp, X.gr = X.park[1], X.park[2]; X.ramp = min(X.ramp + 0.25 * S.grav * S.dt, k * S.grav); T.ramp = X.ramp
+  local dx, dz = g.x - S.x, g.z - S.z; local d = sqrt(dx * dx + dz * dz); if d < 2 or g.near and d > g.near + 1 then g.at = true end; if d < 12 then g.near = min(g.near or 99, d) end
+  local eh = angDiff(g.at and (g.hdg or S.hdg) or deg(atan2(dx, -dz)), S.hdg); local turn = abs(eh) > 25; if turn and S.gs < 0.6 then g.near = nil end
+  local v = (g.at or turn) and 0 or min(k > 0.5 and 6 or 4, sqrt(2 * ac * d) + 0.3); local a = rad(S.hdg); T.vx, T.vz = v * sin(a), -v * cos(a); T.hdg = (S.hdg + clamp(eh, -40, 40)) % 360
+  if X.ramp < 0.9 * k * S.grav then T.vx, T.vz, T.hdg = 0, 0, S.hdg; g.pt = S.t end      -- light on its wheels first
+  if d < g.pd - 1 or abs(eh) < g.pe - 3 or g.at and S.gs > 0.5 then g.pd, g.pe, g.pt = d, abs(eh), S.t elseif S.t - g.pt > 12 then g.pd, g.pe = d, abs(eh); g.st = (g.st or 0) + 1; g.pt = S.t; if g.st > 1 then return H.taxiEnd("TAXI: IT DOES NOT GET ANY FURTHER", true) end end
+  if max(abs(S.pitch - deg(X.park[1])), abs(S.roll - deg(X.park[2]))) > 12 then return H.taxiEnd("TAXI: THE GROUND IS TOO STEEP", true) end; if abs(S.y - g.y) > 8 then return H.taxiEnd("TAXI: UP OR DOWN TOO FAR", true) end
+  if g.at and S.gs < 0.5 and (abs(eh) < 4 or not g.hdg) then
+    if d > 4 and g.n < 4 then g.n = g.n + 1; g.at, g.near = nil, nil; g.pd, g.pe, g.pt = 1e9, 1e9, S.t return end      -- (rolled past it: back)
+    if d > 8 then return H.taxiEnd(fmt("TAXI: MISSED IT BY %d M", round(d)), true) end; M.after = g.after; H.taxiEnd("TAXI DONE") end end
+function H.lineUp(n, any)      -- where it lines up on the runway n (or airport) for a takeoff -> the end, metres past its beginning to stand at, true: it stands right already; or nil and why
+  local L, c = H.rwEnds(n); if c == 0 then return nil, "NO RUNWAY " .. n end; local b, bc, bu, why
+  for _, q in ipairs(L) do local u, e = H.rwAt(q); local need = any and 0 or H.rwNeed(q); local df = abs(angDiff(S.hdg, q.hdg)); local on = u > -10 and u < q.len and abs(e) < 8
+    if on and df < 12 and q.len - u >= need then return q, u, true end
+    if q.len < need then why = why or fmt("RUNWAY TOO SHORT: IT NEEDS %d M", round(need)) else local at = on and q.len - u > 1.15 * need and max(u, 2) or 2; local x, z = q.x + at * sin(rad(q.hdg)), q.z - at * cos(rad(q.hdg)); local d = sqrt((x - S.x) ^ 2 + (z - S.z) ^ 2) + df / 4
+      if not bc or d < bc then b, bc, bu = q, d, at end end end
+  if not b and not any and H.ov("runway") then local e = H.ask("runway", "rto", why); if e then return nil, e end; return H.lineUp(n, true) end      -- (OVERRIDE)
+  return b, b and bu or why end
+function H.toRoll(n, after)      -- to the beginning of the runway if it is not there yet, and off
+  local q, u, ok = H.lineUp(n); if not q then return u end; local w = H.link and H.link.onRwy and H.link.onRwy(q); if w then return w .. " IS ON THE RUNWAY" end
+  if ok then return H.takeoff(nil, after, q) end
+  local a = rad(q.hdg); return H.startTaxi({ x = q.x + u * sin(a), z = q.z - u * cos(a), y = q.y, hdg = q.hdg, rw = q }, "rwy " .. q.key .. " takeoff" .. (after and " " .. after or ""), "RUNWAY " .. q.name) end
+function H.rwTurn()      -- on the way there from far away: close enough to join?
+  local q = M.rw; if M.tname ~= q.name or M.leg ~= "CRUISE" then return end
+  if sqrt((M.tx - S.x) ^ 2 + (M.tz - S.z) ^ 2) < max(S.gs * S.gs / 1.2, 3 * S.gs) + 60 then M.mode = "RWY"; M.leg = "JOIN"; X.gate = nil end end
+function H.rwTo(T, v, tr)      -- fly the track tr at the speed v; on the wings it goes round in a turn, it never flies a part of it backwards
+  if S.gs > 0.4 * X.Vs then local now = deg(atan2(S.vx, -S.vz)); local df = angDiff(tr, now); if abs(df) > 150 and M.sd ~= 0 and M.leg == "FINAL" then df = M.sd * abs(df) end; local lead = deg(math.asin(clamp(H.rwA() / ((X.kvN or 0.3) * max(v, 3)), 0.08, 0.7))); tr = now + clamp(df, -lead, lead) end
+  T.vx, T.vz = v * sin(rad(tr)), -v * cos(rad(tr)); T.hdg = tr % 360 end
+function H.runway(T, vmax, amax)
+  local q = M.rw; if not q then return H.holdHere() end
+  local u, e = H.rwAt(q); local V = S.gs
+  if M.leg == "OUT" then      -- away from the runway, climbing, until the wings carry it
+    local c = H.rwWay(T, q, min(max(V + 5, 1.1 * M.vr), vmax), e, 0.15); T.hdg = (q.hdg + deg(atan2(c, max(V, 5)))) % 360; T.vy = min(climbTo(M.hy), V < 0.9 * X.Vs and 1.2 or 9)
+    if not K.tuned then if S.y > M.y0 + 14 then M.rw = nil; H.holdHere(M.y0 + max(C.tuneH, 12)); M.phase = "TAKEOFF"; X.toT, X.toY = S.t, S.y; msg("NOW THE TEST MOVEMENTS") end; return end      -- its first flight: measured in the air
+    if S.y > M.y0 + 15 and (V > 1.05 * X.Vs or X.caps.TW > 1.1 and S.y > M.hy - 3) then local f = M.next; M.next = nil; M.rw = nil; if f then H.auto(f) end
+      if M.mode == "RWY" and M.leg == "OUT" then if X.caps.TW > 1.08 then H.holdHere(M.hy) else M.mode = "VEL"; M.vh, M.vsel = q.hdg, 1.25 * X.Vs end end end
+    return end
+  if M.leg == "JOIN" then
+    local d, cy, v = H.rwFrom(); local dx, dz = M.jx - S.x, M.jz - S.z; local l = sqrt(dx * dx + dz * dz); H.rwTo(T, l < 6 * V and v or vmax, deg(atan2(dx, -dz))); T.vy = climbTo(cy); M.hy = cy
+    if l < (M.sd == 0 and 2 * V or V) + 15 or u < -d and l < H.rwR(max(V, 5)) then M.leg = "FINAL"; msg("TURNING ONTO THE FINAL") end; return end
+  local vt = H.vRoll(0.8); local aim = min(0.12 * q.len, 40); local d = aim - u; local h = S.y - q.y - X.gear
+  if M.leg == "ROLL" then
+    T.lvl = true; X.gp, X.gr = X.gp + clamp(X.rwP - X.gp, -0.1 * S.dt, 0.1 * S.dt), 0; X.ramp = max(X.ramp - 0.5 * S.grav * S.dt, 0); T.ramp = X.ramp
+    H.rwWay(T, q, 0, e, 0); T.hdg = (q.hdg - clamp(2 * e, -10, 10) * clamp((V - 2) / 4, 0, 1)) % 360; if X.ramp <= 0 and (V < max(0.5 * vt, 5) or X.caps.back < 0.3 or X.got[4] > 0) then X.rwOff = true end; if X.rwOff then X.offA = true end; X.rwT = (X.rwT or 0) + S.dt
+    if V < 0.8 or V < 1.5 and X.rwT > 6 or X.rwT > 40 then M.rw = nil; H.touchdown() end; return end
+  local G = H.rwG(q); local yT = h - max(d, 0) * G; local off = angDiff(q.hdg, deg(atan2(S.vx, -S.vz))); local on = abs(e) < max(8, 0.12 * d) and abs(off) < 30
+  if d > 60 and not on and not (X.rwOn == q) then      -- still turning in: level, not below the glide path
+    local _, cy, v = H.rwFrom(); local w = clamp(e / (0.7 * H.rwR(max(V, 5))), -1, 1); H.rwTo(T, v, q.hdg - deg(w)); T.vy = clamp(climbTo(min(M.hy or cy, cy)), -2, 2); return end
+  if X.rwOn ~= q then X.rwOn = q; msg("ON FINAL") end
+  local v = min(vmax, sqrt(vt * vt + 2 * 0.45 * max(d - 25, 0)) + 0.5); if d < 60 then v = min(v, vt + 1) end; local vg = max(0.6 * X.lim.sink / G, vt); v = max(min(v, sqrt(vg * vg + 0.7 * max(d - h / G - 2 * V, 0))), min(d < 60 and vt + 1 or vt, v))      -- (the steeper, the slower, and that before it starts down)
+  local c = H.rwWay(T, q, v, e, 0.12); T.hdg = (q.hdg + deg(atan2(c, max(V, 5)))) % 360
+  if d > 0 and h > 3 then T.vy = clamp(-V * G - 0.35 * yT, -min(X.lim.sink, 0.5 + 0.45 * h), h < 0.5 * d * G and h < 15 and 1.5 or yT < -2 and clamp(climbTo(M.hy or S.y), -1, 0.5) or 0) else T.vy = -clamp(0.25 + 0.3 * h, 0.35, 1) end
+  if abs(e) > max(6, 0.2 * d) and d < 250 or h > 6 and u > 0.35 * q.len or u > 0.6 * q.len or d < 60 and V > 1.5 * vt + 3 then      -- not good: round again
+    M.rwN = (M.rwN or 0) + 1; if M.rwN < 3 then H.landRw(q, true); msg("GOING AROUND") elseif X.caps.TW > 1.08 then M.rw = nil; H.holdHere(max(S.y, q.y + 20)); M.route.on = nil; msg("RUNWAY MISSED TWICE: HOVER") else M.rwN = 0; H.landRw(q, true) end; return end
+  if d < 300 and d > 20 and S.n % 10 == 0 then local w = H.link and H.link.onRwy and H.link.onRwy(q); if w then H.landRw(q, true); msg("GOING AROUND: " .. w .. " IS ON THE RUNWAY"); return end end
+  if h < 0.35 and abs(S.vy) < 0.3 then X.tdN = (X.tdN or 0) + S.dt else X.tdN = 0 end
+  if X.tdN > 0.15 then X.tdN = 0; M.leg = "ROLL"; X.rwOff = nil; X.rwP = 0; X.rwT = 0; X.gp, X.gr = rad(S.pitch), 0; X.ramp = min(X.got[6] or S.grav, S.grav); M.rwN = nil; msg("TOUCHDOWN: ROLLING") end
+end
 function H.guide(T)
   local vmax, r = X.vc or X.lim.speed, X.caps; local amax = 0.45 * S.grav * math.tan(X.tiltMax) + 0.3 * min(r.fwd, max(r.back, 0.3 * r.fwd))
   if X.ship or X.levelOnly then amax = max(0.4 * r.back, 0.01, ((craft.drag or {}).f or 0) / S.mass * S.press * 0.5) end
-  if X.winged and not (M.mode == "GOTO" and M.leg == "CRUISE" and (M.legD or 0) > 80) and M.mode ~= "VEL" and M.mode ~= "CIRCLE" then vmax = min(vmax, 10) end
+  if X.winged and not (M.mode == "GOTO" and M.leg == "CRUISE" and (M.legD or 0) > 80) and M.mode ~= "VEL" and M.mode ~= "CIRCLE" and M.mode ~= "MAN" and M.mode ~= "RWY" then vmax = min(vmax, 10) end
   if X.abortT and S.t - X.abortT < 40 then vmax = min(vmax, 0.3 * X.Vs) end
+  if M.mode == "MAN" and M.man then return H.manual(T, vmax, amax) end
+  if M.mode == "RWY" then return H.runway(T, vmax, amax) end
   if M.vsel then vmax = min(vmax, M.vsel) end
+  if M.rw then H.rwTurn(); if M.mode == "RWY" then return H.runway(T, X.vc or vmax, amax) end; if M.mode ~= "GOTO" or M.tname ~= M.rw.name then M.rw = nil end end
   if M.mode == "GOTO" then H.travel(T, vmax, amax)
     if H.avoid then local ok, e = pcall(H.avoid, T, vmax, amax); if not ok then H.avoid = nil; msg("TRAFFIC RULE OFF: " .. tostring(e)) end end      -- (hoverlink.lua: keeps clear of the others; an error there never stops the controls)
     if HM.id then HM.try(HM.guard, T, vmax, amax) end
@@ -1267,8 +1512,9 @@ function H.guide(T)
   end
   T.vx, T.vz = toward(M.hx or S.x, M.hz or S.z, min(vmax, 8), amax); T.vy = climbTo(M.hy or S.y); H.steer(T, M.hh or S.hdg, T.vx, T.vz)
 end
-function H.nextWp() M.idx = M.idx + 1; local w = M.route[M.idx]; if not w then return end
-  M.tx, M.tz, M.tname, M.land, M.ty = w.x, w.z, w.name, w.land, nil; M.legD = sqrt((w.x - S.x) ^ 2 + (w.z - S.z) ^ 2); if w.y then M.cy = max(w.y, H.lineY() or -1e9) end; M.leg = "CRUISE"; H.saveState() end
+function H.nextWp() M.idx = M.idx + 1; local w = M.route[M.idx]; if not w then return end; if w.roll then return H.leg(M.idx) end
+  local p, n, a; if w.land then p, n, a = H.place(w.name) end; M.apt = a
+  M.tx, M.tz, M.tname, M.land, M.ty = p and p.x or w.x, p and p.z or w.z, n or w.name, p and { y = p.y, hdg = p.hdg } or w.land, nil; M.legD = sqrt((w.x - S.x) ^ 2 + (w.z - S.z) ^ 2); if w.y then M.cy = max(w.y, H.lineY() or -1e9) end; M.leg = "CRUISE"; H.saveState() end
 function H.touchdown()
   M.td = { x = S.x, z = S.z, tilt = S.tilt }; M.phase = "SETTLE"; M.setT = S.t; X.fz0 = X.got[6] or S.grav; msg("TOUCHDOWN")
 end
@@ -1467,8 +1713,8 @@ end
 function HM.goals(s)      -- the places a command goes to, for the look before the takeoff
   local w = {}; for x in tostring(s or ""):gmatch("%S+") do w[#w + 1] = x end; local c = (w[1] or ""):lower(); local L = {}
   if c == "goto" or c == "landat" then L[1] = { x = tonumber(w[2]), z = tonumber(w[3]), y = c == "landat" and tonumber(w[4]) or nil, land = c == "landat" }; if not L[1].x or not L[1].z then L[1] = nil end
-  elseif c == "home" or c == "land" and w[2] then local q = H.pads[c == "home" and "HOME" or w[2]:upper()]; if q then L[1] = { x = q.x, z = q.z, y = q.y, land = true } end
-  elseif c == "route" then for i, q in ipairs(M.route) do L[i] = { x = q.x, z = q.z, y = q.land and q.land.y, land = q.land and true } end end
+  elseif c == "home" or c == "land" and w[2] then local q = H.place(c == "home" and "HOME" or w[2]:upper()); if q then L[1] = { x = q.x, z = q.z, y = q.y, land = true } end
+  elseif c == "route" then for i = tonumber(w[2]) or 1, #M.route do local q = M.route[i]; L[#L + 1] = { x = q.x, z = q.z, y = q.land and q.land.y, land = q.land and true }; if q.land or q.roll then break end end end      -- (up to the first landing)
   return L
 end
 function HM.before(h, nxt)      -- before the takeoff -> true: the map knows the way, the terrain line does not count; text: why not; "wait": it looks for a way round first; nil: as without a map
@@ -1770,12 +2016,12 @@ function H.tuneEnd()
   H.save("/hover_tune.txt", K); H.recap(true)
   M.phase = "AIR"; msg("TEST MOVEMENTS DONE"); H.after()
 end
-function H.after() local f = M.next; M.next = nil; H.holdHere(max((M.y0 or S.y) + (M.toH or 8), S.y)); M.hx, M.hz, M.hh = M.x0 or S.x, M.z0 or S.z, M.h0 or S.hdg; if f then H.cmd(f) end; H.saveState() end
+function H.after() local f = M.next; M.next = nil; H.holdHere(max((M.y0 or S.y) + (M.toH or 8), S.y)); M.hx, M.hz, M.hh = M.x0 or S.x, M.z0 or S.z, M.h0 or S.hdg; if f then H.auto(f) end; H.saveState() end
 
 -- ---------------------------------------------------------------- one frame ---
 function H.saveState()
   H.save("/hover_state.txt", { phase = M.phase, mode = M.mode, tx = M.tx, tz = M.tz, land = M.land, ty = M.ty, tname = M.tname, leg = M.leg, cx = M.cx, cz = M.cz, cy = M.cy, hx = M.hx, hz = M.hz, hy = M.hy, hh = M.hh, y0 = M.y0, x0 = M.x0, z0 = M.z0,
-    route = M.route, on = M.route.on, idx = M.idx, vh = M.vh, vsel = M.vsel, R = M.R, cv = M.cv, gy = X.gy0, next = M.next, em = M.em, round = M.round, legD = M.legD, d = { X.d[1], X.d[2], X.d[3] }, kF = K.kF, dead = H.deadList })
+    route = M.route, on = M.route.on, idx = M.idx, vh = M.vh, vsel = M.vsel, R = M.R, cv = M.cv, gy = X.gy0, next = M.next, em = M.em, cap = M.cap, rw = M.rw, round = M.round, legD = M.legD, d = { X.d[1], X.d[2], X.d[3] }, kF = K.kF, dead = H.deadList })
 end
 -- the supply that all engines share (steam, rotation, fuel) gets weaker and weaker: the same setting lifts less and less. Then it comes down as long as it still can. A dip or a step down
 -- that stays is none of its business: it flies on with what there is
@@ -1821,7 +2067,7 @@ function H.runUp(T)      -- more and more lift until it lets go of the ground
     for i = 1, 3 do X.d[i] = K.d0[i]; X.wh[i] = X.om[i]; X.wf[i] = X.om[i] end; X.vh = { S.vx, S.vy, S.vz }; X.vf = { S.vx, S.vy, S.vz }
     X.fwT = S.t + 3; X.dslow = nil; X.ground = false; H.recap(true)
     M.hx, M.hz, M.hh, M.h0 = S.x, S.z, S.hdg, S.hdg
-    if X.caps.TW < C.minTW then H.refuse("TOO HEAVY: it lifts, but with no thrust to spare. Remove weight") end
+    if X.caps.TW < C.minTW and H.ov("takeoff") then msg("LITTLE THRUST TO SPARE: STAY LOW") elseif X.caps.TW < C.minTW then H.refuse("TOO HEAVY: it lifts, but with no thrust to spare. Remove weight") end
     return
   end
   local full = #SLOW > 0 and S.t - M.toT > 90 or #SLOW == 0 and (X.ramp > 1.02 * S.grav and S.short > 0.04 * S.grav or X.ramp > 1.95 * S.grav)
@@ -1831,12 +2077,13 @@ function H.runUp(T)      -- more and more lift until it lets go of the ground
 end
 function H.settle(T)      -- power off softly
   local x = (S.t - M.setT) / (M.refused and 2.5 or X.anyDead and 0.3 or 1.2); T.ramp = max(X.fz0 * (1 - x), 0); T.lvl = true; X.gp, X.gr = rad(S.pitch), rad(S.roll)
-  if x < 0.1 then X.setY = S.y elseif S.y < (X.setY or S.y) - 1.2 and S.vy < -1 and not M.refused then M.phase = "AIR"; H.holdHere(S.y); X.d = { 0, 0, 0 }; X.ad = { 0, 0, 0 }; msg("NOT ON THE GROUND: HOVER"); return end
+  if x < 0.1 then X.setY = S.y elseif S.y < (X.setY or S.y) - 1.2 and S.vy < -1 and not M.refused then M.phase = "AIR"; H.holdHere(S.y); M.route.on = nil; X.d = { 0, 0, 0 }; X.ad = { 0, 0, 0 }; msg("NOT ON THE GROUND: HOVER"); return end
   if #SLOW > 0 then T.slow = max(1 - 0.3 * x, 0) end
   X.offA = x >= 1      -- on the ground nothing may push any more: with a dead engine the levelling pushed it 74 m over the grass (in the real game)
   if (x >= 1 and S.V < 0.5 and (#SLOW == 0 or x > 3)) or x > 8 then
+    local i = M.route.on and not (M.refused or M.weak or M.em or X.anyDead or X.lowDone or X.fadeOn) and (M.idx or 0) + 1; M.stay = i and M.route[i] and { i = i, t = S.t + (C.wait or 30) } or nil; M.apt = nil; M.tx1 = nil; M.afterT = S.t + 1
     M.phase = "PARKED"; H.commit(true); M.mode = "HOLD"; M.land = nil; M.route.on = nil; X.gate = nil; X.tdN = 0; X.lift = nil; X.noYaw = nil; X.gy0 = S.y
-    msg(M.refused or "LANDED"); H.saveState(); H.save("/hover_tune.txt", K); return true
+    msg(M.refused or M.done or "LANDED"); M.done = nil; H.saveState(); H.save("/hover_tune.txt", K); return true
   end
 end
 function H.learn(ph)      -- the thrust scale is learned on the way: what the height control has to add all the time belongs into the numbers
@@ -1849,17 +2096,19 @@ function H.frame()
   local T = X.T; T.vx, T.vz, T.vy, T.hdg, T.ramp, T.lvl, T.slow = 0, 0, 0, nil, nil, nil, nil
   local ph = M.phase; X.offA = nil
   X.gndY = H.under(); if X.gndY and X.gndY > S.y + 1 then X.gndY = S.y end      -- lower than the ground it believed in: the belief is wrong, not the jets without air
-  X.ground = ph == "PARKED" or ph == "SETTLE" or (ph == "TAKEOFF" and not X.lift)
+  X.ground = ph == "PARKED" or ph == "TAXI" or ph == "SETTLE" or (ph == "TAKEOFF" and not X.lift)
   S.onGround = X.ground
   if ph == "PARKED" then X.gy0 = S.y; M.y0 = S.y end
   H.observe()
   if S.n % 40 == 0 and abs(S.press - X.capP) > 0.04 then H.recap(true) elseif S.n % 20 == 0 then H.tune() end
-  if ph == "PARKED" then H.commit(true); return end
+  if ph == "PARKED" then H.commit(true); if M.stay or M.after then H.staying() end; return end
   X.push = nil
   X.overT = S.tilt > 65 and S.V < 1.5 and ph ~= "SETTLE" and (X.overT or 0) + S.dt or 0; if X.overT > 1.5 then M.phase = "SETTLE"; H.refuse("TIPPED OVER: ENGINES OFF"); M.setT = S.t - 3; ph = "SETTLE" end
   X.lieT = S.tilt > 65 and ph ~= "SETTLE" and (X.lieT or 0) + S.dt or 0      -- on its side for seconds, also when it moves: its engines drive it over the ground (seen in the game: a helicopter slid 100 m through the grass)
   if X.lieT > 4 then M.phase = "SETTLE"; H.refuse("ON ITS SIDE: ENGINES OFF"); M.setT = S.t - 3; ph = "SETTLE"; X.lieT = 0 end
-  if ph == "TAKEOFF" and not X.lift then H.runUp(T)
+  if ph == "TAKEOFF" and M.rw and not X.lift then H.rollOut(T)
+  elseif ph == "TAXI" then H.taxi(T)
+  elseif ph == "TAKEOFF" and not X.lift then H.runUp(T)
   elseif ph == "TAKEOFF" then
     local top = M.y0 + (K.tuned and not M.again and M.toH or C.tuneH)
     M.mode = "HOLD"; M.hy = top; H.guide(T); T.vy = max(climbTo(top), S.y < M.y0 + 1 and min(0.8, X.up * 2) or 0)
@@ -1874,7 +2123,7 @@ function H.frame()
       if (not v or S.V < 3.5 and S.tilt < 20) and not M.tuneTry and M.x0 then M.tuneTry = true; M.phase = "TAKEOFF"; M.hx, M.hz, M.hh = M.x0, M.z0, M.h0 or S.hdg; X.toT, X.toY = S.t, S.y; msg("DRIFTED AWAY: TEST MOVEMENTS ONCE MORE"); return end      -- back to where it took off and again
       M.phase = "AIR"; M.again = nil; H.after(); if v then H.nozzlesOff("DRIFTED AWAY IN THE TEST MOVEMENTS") else msg("TEST MOVEMENTS STOPPED: LANDING") end; H.holdHere()
       if M.tuneTry and M.x0 then M.route.on = nil; H.goTo(M.x0, M.z0, { free = true, guess = M.y0 - X.gear }, nil, "HERE"); M.leg = "CRUISE"; M.cy = S.y end end      -- it hovered low in the gusts for minutes until it hit the ground
-  elseif ph == "AIR" then H.guide(T); if S.n % 20 == 7 then H.lowFuel() end; if S.n % 5 == 2 then H.fading() end
+  elseif ph == "AIR" then H.keyIn(); H.guide(T); if S.n % 20 == 7 then H.lowFuel() end; if M.apt and S.n % 40 == 13 then H.repick() end; if S.n % 5 == 2 then H.fading() end
   elseif ph == "EMERG" then      -- not enough left to hover: keep it as level as it goes and come down as slowly as it goes
     local h = M.y0 and S.y - M.y0 or 99; T.vy = -min(clamp(1.5 + max(h - 4, 0) * 0.12, 1.5, 4), 1.3 + sqrt(max(X.caps.TW - 1.05, 0) * S.grav * max(h - 3, 0)))      -- (not faster than what is left can stop: a coaxial helicopter on one rotor came down from 60 m at 4 m/s and could not brake)
     if abs(S.vy) < 0.25 and S.t - M.emT > 1.5 and X.ad[2] > 0 then X.tdN = (X.tdN or 0) + S.dt else X.tdN = 0 end
@@ -1891,16 +2140,21 @@ end
 -- ---------------------------------------------------------------- commands ---
 -- Measured before 3.5.18, by the real clock: the test movements once more, but only with somebody on board (the remote and the tower are not kept waiting for it)
 function H.old() return K.tuned and not K.ck or false end
-function H.takeoff(h, nxt)
+function H.takeoff(h, nxt, rw)      -- rw: a runway to roll on
   if M.phase ~= "PARKED" then return "ALREADY FLYING" end
   local g = H.gate and H.gate(); if g then return g end      -- (hoverlink.lua: somebody lands or takes off right here)
-  H.readMass(); M.refused = nil; M.weak = nil; X.fd, X.fadeOn = nil, nil; H.deadList = nil; X.anyDead = nil; X.flN = nil; X.wkOk = nil; X.wkT = 0; X.spin = nil; X.nose = nil; X.stuck = nil; X.stT = 0; for _, o in ipairs(A) do o.health = 1 end; X.noYaw = nil; X.lowDone = nil; X.abortT = nil; H.spare()
-  H.plan(); local r = H.check(); if not r.ok then msg(r.why); M.refused = r.why; return r.why end
+  H.readMass(); M.refused = nil; M.done = nil; M.stay = nil; M.after = nil; M.weak = nil; X.fd, X.fadeOn = nil, nil; H.deadList = nil; X.anyDead = nil; X.flN = nil; X.wkOk = nil; X.wkT = 0; X.rolled = nil; X.rwV = nil; X.spin = nil; X.nose = nil; X.stuck = nil; X.stT = 0; for _, o in ipairs(A) do o.health = 1 end; X.noYaw = nil; X.lowDone = nil; X.abortT = nil; H.spare()
+  H.plan(); local r = H.check(); local roll = rw and H.rolls(); if rw and not roll then return "IT CANNOT ROLL: THAT NEEDS WHEELS, ENOUGH WING AND ENGINES THAT PUSH" end
+  if roll and not K.tuned and (r.ok or X.caps.TW < 1.15) then return "FIRST FLIGHT: STRAIGHT UP, SO IT CAN MEASURE" end
+  if not r.ok and not (roll and (tostring(r.why):find("^TOO HEAVY") or tostring(r.why):find("^THE JETS NEED")) and X.caps.TW > 0.4) then local w = r.why; if H.rolls() and K.tuned and (tostring(w):find("^TOO HEAVY") or tostring(w):find("^THE JETS NEED")) then w = w .. ", or use a runway" end; if not H.bad and #A + #SLOW > 0 then w = H.ask("takeoff", "tko", w) end; if w then msg(w); M.refused = w; return w end end
   H.recap(true); X.noYaw = X.caps.yaw < 0.012 and "weak" or nil
   X.topY = nil; local hm = HM.id and HM.try(HM.before, h, nxt); if hm == "wait" then return elseif type(hm) == "string" then M.refused = hm; return hm end
-  local l = not hm and H.lineY(); local ce = l and H.ceiling(); if ce and l > ce then M.refused = fmt("AIR TOO THIN: it can hover up to Y %d, the terrain line asks for Y %d", ce, l); return M.refused end
+  M.cap = nil; local l = not hm and H.lineY(); local ce = l and H.ceiling(); if ce and l > ce then local e = H.ask("height", "thin", fmt("AIR TOO THIN: it can hover up to Y %d, the terrain line asks for Y %d", ce, l)); if e then M.refused = e; return e end; M.cap = ce - 5 end
   M.x0, M.z0, M.y0, M.h0 = S.x, S.z, S.y, S.hdg; M.toH = max(h or 8, 4); M.again = H.old() and os.epoch("utc") / 1000 - (H.touchT or -99) < 30 or nil; M.next = nxt; M.phase = "TAKEOFF"; M.toT = S.t; X.lift = nil; X.ramp = 0; X.shortT = 0; X.qn = nil; X.qe = { 0, 0, 0, 0, 0, 0 }; X.gate = nil; X.tdN = 0; X.toT = nil; X.toY = nil; X.cT = 0
   X.gp, X.gr = rad(S.pitch), rad(S.roll); X.park = { X.gp, X.gr }; X.gp0 = max(abs(X.gp), abs(X.gr)); X.att0 = nil; M.hh = S.hdg; X.sh = S.hdg; M.mode = "HOLD"; S.short = 0
+  M.rw = nil; M.rwStop = nil; M.rot = nil; if rw then M.rw = rw; M.vr = H.vRoll(0.9, X.jetTW); local u, e = H.rwAt(rw); local need = H.rwNeed(rw)
+    local no = abs(angDiff(S.hdg, rw.hdg)) > 12 and "TURN THE NOSE ALONG THE RUNWAY FIRST" or (abs(e) > 8 or u < -10) and "NOT ON THE RUNWAY" or rw.len - u < need and H.ask("runway", "rto", fmt("RUNWAY TOO SHORT: IT NEEDS %d M, %d ARE LEFT", round(need), round(rw.len - u)))
+    if no then M.phase = "PARKED"; M.rw = nil; M.next = nil; msg(no); return no end end
   if not H.pads.HOME then H.pads.HOME = { x = S.x, z = S.z, y = S.y - X.gear, hdg = S.hdg }; H.saveCfg() end
   msg(r.warn[1] or "TAKEOFF"); H.saveState()
 end
@@ -1914,12 +2168,32 @@ local function orFirst(s, f)      -- on the ground: take off first, then do it
   return "NOT NOW"
 end
 function CMD.takeoff(w) return H.takeoff(tonumber(w[2])) end
-function CMD.hover() if air() then H.holdHere(); M.route.on = nil; msg("HOVER") end end
+function CMD.rwy(w)      -- rwy NAME save LENGTH (here, along the nose) | rwy CITY add LENGTH | rwy NAME takeoff [then] | rwy NAME land [27] | rwy NAME slope 8 | rwy NAME way both, 09 or 27
+  local n = (w[2] or ""):upper(); local p = H.pads[n]
+  if w[3] == "save" or w[3] == "add" then local l = tonumber(w[4]); if n == "" or not l or l < 30 or l > 5000 then return "RWY NAME SAVE LENGTH" end; if M.phase ~= "PARKED" then return "STAND AT ITS BEGINNING FIRST" end
+    if w[3] == "add" then n = H.aptAdd(H.apt(n) or n, l) else H.pads[n] = { x = S.x, z = S.z, y = S.y - X.gear, hdg = S.hdg, len = l }; H.saveCfg() end; msg("RUNWAY " .. n .. " SAVED"); return end
+  if w[3] == "slope" or w[3] == "way" then if not (p and p.len) then return "NO RUNWAY " .. n end
+    if w[3] == "way" then local L = H.rwEnds(n, w[4] and w[4]:upper()); p.one = w[4] ~= "both" and L[1] and L[1].k or nil; H.saveCfg(); return end
+    local g = tonumber(w[4]); local top = H.ov("glide") and 45 or H.rwGmax(); if g and (g < 2 or g > top) then return fmt("GLIDESLOPE 2 TO %d DEGREES", top) end; if g and g > H.rwGmax() then local e = H.ask("glide", "gs" .. n, fmt("GLIDESLOPE: SAFE IS UP TO %d DEGREES", H.rwGmax())); if e then return e end end; p.gs = g; H.saveCfg(); return end
+  if w[3] == "takeoff" then local f = table.concat(w, " ", 4); f = f ~= "" and f or nil; local L, c = H.rwEnds(n); if c == 0 then return "NO RUNWAY " .. n end; local b, bc      -- the end it stands at, nose along it
+    for _, q in ipairs(L) do local u, e = H.rwAt(q); local d = abs(angDiff(S.hdg, q.hdg)) + abs(e) + max(-u, u - q.len, 0); if not bc or d < bc then b, bc = q, d end end; return H.takeoff(nil, f, b) end
+  if w[3] == "land" then if not air() then return "NOT FLYING" end; if not H.rolls() then return "IT CANNOT ROLL: THAT NEEDS WHEELS, ENOUGH WING AND ENGINES THAT PUSH" end
+    local q, e = H.rwPick(n, w[4] and w[4]:upper()); if not q then return e end; M.rwN = nil; return H.landRw(q) end
+  return "RWY NAME SAVE, TAKEOFF OR LAND" end
+function CMD.taxi(w)      -- taxi NAME: to a pad, the free pad of an airport, or the beginning of a runway | taxi NAME takeoff [then] | taxi X Z
+  local x, z = tonumber(w[2]), tonumber(w[3]); if x and z then return H.startTaxi({ x = x, z = z }) end; local n = (w[2] or ""):upper(); if n == "" then return "TAXI NAME" end
+  if w[3] == "takeoff" then local f = table.concat(w, " ", 4); return H.toRoll(n, f ~= "" and f or nil) end
+  local p = H.pads[n]; if p and p.len or not p and #H.aptL(n, false) == 0 then local q, u, ok = H.lineUp(n); if not q then return u end; if ok then return "IT STANDS READY ALREADY" end; local a = rad(q.hdg); return H.startTaxi({ x = q.x + u * sin(a), z = q.z - u * cos(a), y = q.y, hdg = q.hdg, rw = q }, nil, "RUNWAY " .. q.name) end
+  local q, m = H.place(n); return H.startTaxi({ x = q.x, z = q.z, y = q.y, hdg = q.hdg }, nil, m) end
+function CMD.stay(w)      -- at a stop of the route: stay go | stay off | stay 30 (seconds at each stop)
+  local v = tonumber(w[2]); if v then C.wait = clamp(v, 5, 3600); H.saveCfg(); if M.stay then M.stay.t = S.t + C.wait end; return end
+  if w[2] == "off" then if M.stay then M.stay = nil; msg("STAYS HERE") end elseif M.stay then M.stay.t = S.t else return "NO STOP" end end
+function CMD.hover() if M.phase == "TAXI" then return H.CMD.abort() end; if air() then H.holdHere(); M.route.on = nil; msg("HOVER") end end
 CMD.hold = CMD.hover; CMD.stop = CMD.hover
 CMD["goto"] = function(w, s) local x, z = tonumber(w[2]), tonumber(w[3]); if not x or not z then return "GOTO X Z" end
   return orFirst(s, function() M.route.on = nil; H.goTo(x, z, nil, tonumber(w[4])); msg(fmt("GOING TO %d %d", x, z)) end) end
 function CMD.land(w, s) local n = w[2] and w[2]:upper()
-  if n then if not H.pads[n] then return "NO PAD " .. n end; return orFirst(s, function() M.route.on = nil; H.landAt(n) end) end
+  if n then if not H.place(n) then return "NO PAD " .. n end; return orFirst(s, function() M.route.on = nil; H.landAt(n) end) end
   if not air() then return "NOT FLYING" end
   M.route.on = nil; local near, d = H.nearest(); if near and d < 6 then return H.landAt(near) end
   H.goTo(S.x + S.vx, S.z + S.vz, { free = true, guess = M.y0 and M.y0 - X.gear }, nil, "HERE"); M.leg = "CRUISE"; M.cy = S.y; msg("LANDING HERE") end
@@ -1927,8 +2201,9 @@ function CMD.landat(w, s) local x, z, y = tonumber(w[2]), tonumber(w[3]), tonumb
   return orFirst(s, function() M.route.on = nil; H.goTo(x, z, { guess = y or C.terr, unknown = not y or nil, said = HM.id and y and true or nil }, nil, w[5]);      -- (no height: at least down to the highest mountain it need not feel its way)
     if y then M.cy = max(M.cy, y + X.gear + 25) end; msg("LANDING AT " .. (w[5] or fmt("%d %d", x, z))) end) end
 function CMD.home(w, s) return CMD.land({ "land", "HOME" }, "land HOME") end
-function CMD.abort() X.gate = nil
+function CMD.abort() X.gate = nil; if M.phase == "TAXI" then return H.taxiEnd("TAXI STOPPED") end; if M.phase == "PARKED" and (M.stay or M.after) then M.stay, M.after = nil, nil; msg("STAYS HERE"); return end
   if M.phase == "TAKEOFF" and not X.lift then M.phase = "SETTLE"; M.setT = S.t; X.fz0 = min(X.got[6], S.grav); msg("TAKEOFF ABORTED"); return end
+  if air() and M.mode == "RWY" and M.rw and X.caps.TW < 1.08 then if M.leg ~= "OUT" then M.hy = S.y; return H.landRw(M.rw, true) end; return "IT CANNOT HOVER: IT CLIMBS OUT FIRST" end      -- (too heavy to stop in the air)
   if air() then local up = M.leg == "DESCEND" and M.mode == "GOTO" and max(S.y + 10, min(M.cy or S.y, S.y + 25)) or S.y; H.holdHere(up); M.route.on = nil; msg("GO AROUND") end end
 CMD.goaround = CMD.abort
 function CMD.circle(w) if not air() then return "NOT FLYING" end; M.route.on = nil; M.mode = "CIRCLE"; M.tx, M.tz = tonumber(w[4]) or S.x, tonumber(w[5]) or S.z; M.R = clamp(tonumber(w[2]) or 30, 8, 500); M.cv = tonumber(w[3]) or 6; M.hy = max(S.y, H.lineY() or S.y)
@@ -1938,28 +2213,67 @@ function CMD.hdg(w) local h = tonumber(w[2]); if not h then return "HDG 0-359" e
 function CMD.spd(w) local v = tonumber(w[2]); if not v then M.vsel = nil; return end; M.vsel = clamp(v, 0, max(X.lim.speed, X.vc or 0))
   if air() and w[3] == "go" and M.mode ~= "VEL" then M.vh = tonumber(w[4]) or M.hh or S.hdg; M.hy = S.y; M.mode = "VEL"; M.route.on = nil end end
 function CMD.alt(w) local y = tonumber(w[2]); if not y then C.cruise = nil; H.saveCfg(); return end
+  if H.ov("height") and not w[3] and air() and M.mode ~= "GOTO" then local q = HM.id and HM.try(HM.stay, y); local l0 = not q and H.lineY()
+    if q and q > y or l0 and y < l0 or not H.ground() and M.y0 and y < M.y0 + 4 or H.low(y, 4) > y then local e = H.ask("height", "alt", "LOWER THAN IS SAFE HERE"); if e then return e end; w[3] = "force"; w.low = 1 end end
   local l = H.lineY(); if HM.id then if M.phase == "PARKED" then if HM.map then l = nil end elseif M.phase == "AIR" and M.mode == "GOTO" then l = HM.try(HM.floor) elseif M.phase == "AIR" and w[3] ~= "force" then local q = HM.try(HM.stay, y); if q then l = nil; if q > y then y = q; msg(HM.map and "KEPT CLEAR OF THE GROUND ON THE MAP" or "KEPT ABOVE THE NO-FLY ZONE") end end end end
   if l and y < l and w[3] ~= "force" then y = l; msg(HM.id and HM.try(HM.trip) and "KEPT ABOVE THE HILLS ON THE WAY" or "KEPT ABOVE THE TERRAIN LINE") end
   if air() and not H.ground() and M.y0 and y < M.y0 + 4 and w[3] ~= "force" then return "THAT IS AS LOW AS THE START: ONLY WITH FORCE" end
-  local lo = M.phase == "PARKED" and not l and max(y, S.y + 4) or H.low(y, 4); if (M.phase == "PARKED" or air()) and lo > y then y = lo; msg("KEPT CLEAR OF THE GROUND") end
+  local lo = M.phase == "PARKED" and not l and max(y, S.y + 4) or H.low(y, w.low or 4); if (M.phase == "PARKED" or air()) and lo > y then y = lo; msg("KEPT CLEAR OF THE GROUND") end
   if air() and M.mode ~= "GOTO" then M.hy = y else C.cruise = y; H.saveCfg(); if air() then M.cy = y; if w[3] == "force" and HM.id and HM.try(HM.trip) then HM.p.force = true end end end end
+function CMD.man(w)      -- man on | man off | man u r v (climb, turn right, faster: -1..1)
+  if w[2] == "off" then M.manG = nil; H.manOff(); return end
+  if (w[2] == "spd" or w[2] == "turn" or w[2] == "up") and tonumber(w[3]) and M.mode == "MAN" then local s, n = M.man, tonumber(w[3])      -- by taps: a bit faster, a few degrees round, a few metres up
+    if w[2] == "spd" then s.sp = s.sp + n; if n > 0 and s.sp < 1.5 or n < 0 and s.sp < 1.5 and s.sp > -1 then s.sp = n > 0 and 2 or 0 end elseif w[2] == "turn" then s.hd = (s.hd + n) % 360 else M.hy = H.low((M.hy or S.y) + n, 2.5) end; return end
+  if w[2] == "on" then if X.ship then return "MANUAL: NOT FOR AIRSHIPS, USE STICK" end; if X.anyDead or X.weak then return "NOT WITH A FAILED ENGINE" end
+    M.manG = true; if air() then H.manOn() elseif M.phase == "PARKED" then msg("MANUAL ON: HOLD S TO TAKE OFF") end; return end
+  local u, r, v = tonumber(w[2]), tonumber(w[3]), tonumber(w[4]); if not u then return "MAN ON OR OFF" end
+  if M.phase == "PARKED" and M.manG and u > 0 then if not K.tuned then return "FIRST FLIGHT: TAP TAKE OFF" end; return H.takeoff(5, "man on") end
+  if M.mode ~= "MAN" then return "MANUAL IS OFF" end; local s = M.man; s.u, s.r, s.v = clamp(u, -1, 1), clamp(r or 0, -1, 1), clamp(v or 0, -1, 1) end
 function CMD.stick(w) if w[2] == "on" then if air() then M.route.on = nil; H.holdHere(); M.mode = "STICK"; X.yawT = nil; M.stick = { f = 0, r = 0, u = 0, y = 0 }; msg("STICK") else return "NOT FLYING" end; return end
   if w[2] == "off" then if M.mode == "STICK" then H.holdHere() end; return end
   if M.mode ~= "STICK" then return "STICK IS OFF" end
   local s = M.stick; s.f, s.r, s.u, s.y = clamp(tonumber(w[2]) or 0, -1, 1), clamp(tonumber(w[3]) or 0, -1, 1), clamp(tonumber(w[4]) or 0, -1, 1), clamp(tonumber(w[5]) or 0, -1, 1) end
 function CMD.pad(w) local n = (w[3] or ""):upper(); if n == "" then return "PAD NAME" end
   if w[2] == "save" then H.pads[n] = { x = tonumber(w[4]) or S.x, z = tonumber(w[5]) or S.z, y = tonumber(w[6]) or (not w[4] and M.phase == "PARKED" and S.y - X.gear) or nil, hdg = not w[4] and S.hdg or nil }; msg("PAD " .. n .. " SAVED")
-  elseif w[2] == "del" then H.pads[n] = nil; msg("PAD " .. n .. " REMOVED") end; H.saveCfg() end
+  elseif w[2] == "add" then n = H.aptAdd(H.apt(n) or n); msg("PAD " .. n .. " SAVED")
+  elseif w[2] == "all" then for _, m in ipairs(H.aptL(n)) do H.pads[m] = nil end; msg("AIRPORT " .. n .. " REMOVED")
+  elseif w[2] == "del" then local a = H.apt(n); local rw = H.pads[n] and H.pads[n].len; H.pads[n] = nil; if a and rw then H.rwNames(a) end; msg("PAD " .. n .. " REMOVED") end; H.saveCfg() end
 function CMD.wp(w) if w[2] == "clear" then M.route = {}; M.idx = 1 elseif w[2] == "add" then local x, z = tonumber(w[3]), tonumber(w[4]); if not x or not z then return "WP ADD X Z" end; M.route[#M.route + 1] = { x = x, z = z, y = tonumber(w[5]) }
-  elseif w[2] == "land" then local p = H.pads[(w[3] or ""):upper()]; if not p then return "NO PAD" end; M.route[#M.route + 1] = { x = p.x, z = p.z, name = w[3]:upper(), land = { y = p.y, hdg = p.hdg } } end end
-function CMD.route(w, s) if #M.route == 0 then return "NO WAYPOINTS" end; return orFirst(s, function() M.idx = 1; local p = M.route[1]; H.goTo(p.x, p.z, p.land, nil, p.name); M.route.on = true; msg("ROUTE") end) end
+  elseif w[2] == "land" then local n = (w[3] or ""):upper(); local p = H.place(n); if not p then return "NO PAD" end; M.route[#M.route + 1] = { x = p.x, z = p.z, name = n, land = { y = p.y, hdg = p.hdg } }
+  elseif w[2] == "roll" then local n = (w[3] or ""):upper(); local q = H.rwEnds(n)[1]; if not q then return "NO RUNWAY" end; M.route[#M.route + 1] = { x = q.x, z = q.z, name = n, roll = true } end end
+function CMD.route(w, s) if #M.route == 0 then return "NO WAYPOINTS" end; local i = clamp(tonumber(w[2]) or 1, 1, #M.route); return orFirst(s, function() local e = H.leg(i); if e then return e end; msg("ROUTE") end) end
 function CMD.terr(w) if w[2] == "off" then C.terr = nil else local y = tonumber(w[2]); if not y then return "TERR Y" end; C.terr = y end; if tonumber(w[3]) then C.terrMargin = tonumber(w[3]) end; H.saveCfg(); if air() and M.mode == "GOTO" then M.cy = H.cruiseY() end end
 function CMD.map(w)      -- map off: forget the terrain map
   if w[2] ~= "off" then return "MAP OFF" end; if M.phase ~= "PARKED" then return "ONLY ON THE GROUND" end; HM.off(); HM.sync(); HM.bad = nil; if fs.exists("/heights.dat") then fs.delete("/heights.dat") end; msg("TERRAIN MAP FORGOTTEN") end
 function CMD.zone(w) local t, ok = HM.zCmd(w); if not ok then return t end; msg(t) end
 function CMD.tune() if M.phase == "PARKED" then K.tuned = nil; msg("TEST MOVEMENTS AT THE NEXT TAKEOFF") elseif air() and M.mode == "HOLD" then H.tuneStart() else return "HOVER FIRST" end end
 function CMD.check() if M.phase == "PARKED" then H.plan() end; local r = H.check(); msg(r.why or r.warn[1] or "READY FOR TAKEOFF"); return r.why end
-function CMD.limit(w) local v = tonumber(w[3]); if w[2] and v then C.lim[w[2]] = v; local L = X.lim; if w[2] == "tilt" then L.tilt = rad(v) elseif w[2] == "yawRate" then L.yaw = rad(v) else L[w[2]] = v end; H.saveCfg(); H.recap() end end
+-- Override as on a plane: one switch, and topics that are FREE or SAFE. On and FREE: what it refuses becomes a warning, the same order again does it, and values may leave the safe range
+H.OV = { { "takeoff", "TAKEOFF REFUSED" }, { "runway", "RUNWAY REFUSED" }, { "speed", "SPEED" }, { "climb", "CLIMB, SINK" }, { "tilt", "TILT" }, { "height", "HEIGHT" }, { "glide", "GLIDESLOPE" } }
+H.SAFE = { speed = { 1, 60 }, climb = { 0.5, 15 }, sink = { 0.5, 8 }, tilt = { 5, 35 } }
+H.LIM = { speed = { 1, 200 }, climb = { 0.5, 40 }, sink = { 0.5, 20 }, tilt = { 5, 60 } }
+function H.ovOf(k) return k == "sink" and "climb" or k end
+function H.ov(k) return C.ov and C.ov.on and not (C.ov.safe and C.ov.safe[k]) or false end
+function H.ask(k, key, s)      -- may it do what it normally refuses? -> nil: yes, or what to say. By hand: said once, the same again within 20 s goes
+  if not H.ov(k) or H.far and H.far() then return s end      -- (never by radio)
+  if not X.hand then msg("OVERRIDE: " .. s); return end
+  local q, t = X.askQ, os.epoch("utc") / 1000; if q and q.k == key and t - q.t < q.d then q.t, q.d = t, 30; return end
+  X.askQ = { k = key, t = t, d = 20 }; return s .. ". AGAIN = GO" end
+function H.auto(s) local h = X.hand; X.hand = nil; X.auto = true; local ok, e = pcall(H.cmd, s); X.auto = nil; X.hand = h; if not ok then error(e, 0) end; return e end      -- an order that was given before and goes on by itself: nobody is asked again
+function H.ovTidy()      -- what is not free goes back into the safe range
+  for n, r in pairs(H.SAFE) do local v = C.lim[n]; if v and not H.ov(H.ovOf(n)) and (v < r[1] or v > r[2]) then H.setLim(n, clamp(v, r[1], r[2])) end end
+  if not H.ov("glide") then local g = H.rwGmax(); for _, p in pairs(H.pads) do if p.gs and p.gs > g then p.gs = g end end end end
+function CMD.override(w)      -- override on | off | all | none | TOPIC on, off
+  local k, v = tostring(w[2] or ""):lower(), w[3]; local o = { on = C.ov and C.ov.on, safe = {} }; for n in pairs(C.ov and C.ov.safe or {}) do o.safe[n] = true end; local ok, L = nil, {}
+  for i, q in ipairs(H.OV) do L[i] = q[1]:upper(); ok = ok or q[1] == k end
+  if k == "on" or k == "off" then o.on = k == "on" or nil elseif k == "all" or k == "none" then for _, q in ipairs(H.OV) do o.safe[q[1]] = k == "none" or nil end
+  elseif ok and (v == "on" or v == "off") then o.safe[k] = v == "off" or nil else return "OVERRIDE ON, OFF, ALL, NONE OR A TOPIC WITH ON, OFF: " .. table.concat(L, ", ") end
+  if not next(o.safe) then o.safe = nil end; C.ov = (o.on or o.safe) and o or nil; X.askQ = nil; H.ovTidy(); H.saveCfg()
+  msg(ok and k:upper() .. (o.safe and o.safe[k] and ": STAYS SAFE" or o.on and ": FREE, YOU ARE RESPONSIBLE" or ": FREE WHEN OVERRIDE IS ON") or o.on and "OVERRIDE ON: YOU ARE RESPONSIBLE" or "OVERRIDE OFF") end
+function H.setLim(k, v) C.lim[k] = v; local L = X.lim; if k == "tilt" then L.tilt = rad(v) elseif k == "yawRate" then L.yaw = rad(v) else L[k] = v end; H.recap() end
+function CMD.limit(w) local v, k = tonumber(w[3]), w[2]; if not k or not v then return end; local q = H.SAFE[k]
+  if q and (v < q[1] or v > q[2]) then local e = H.ask(H.ovOf(k), "lim" .. k, fmt("%s: SAFE IS %g TO %g", k:upper(), q[1], q[2])); if e then return e end; v = clamp(v, H.LIM[k][1], H.LIM[k][2]) end
+  H.setLim(k, v); H.saveCfg() end
 function CMD.engcheck(w)
   if w[2] == "off" then C.noEng = true; H.saveCfg(); H.engForget(); msg("ENGINE CHECK OFF: A STOPPED ENGINE IS NOT NOTICED")
   elseif w[2] == "on" then if C.noEng then C.noEng = nil; X.dslow, X.fc = nil, nil; X.fwT = S.t + 1.5 end; H.saveCfg(); msg("ENGINE CHECK ON")
@@ -1970,14 +2284,14 @@ function H.cmd(s)
   local w = {}; for x in tostring(s):gmatch("%S+") do w[#w + 1] = x end
   if HM.pend and w[1] ~= "check" then HM.pend, HM.job, HM.co = nil, nil, nil end
   local f = w[1] and CMD[w[1]:lower()]; if not f then return "UNKNOWN: " .. tostring(w[1]) end
-  local e = f(w, s); if type(e) == "string" and e ~= M.msg then msg(e) end
+  local h = X.hand; X.hand = not X.auto or nil; local ok, e = pcall(f, w, s); X.hand = h; if not ok then error(e, 0) end; if type(e) == "string" and e ~= M.msg then msg(e) end
   if M.phase ~= "PARKED" then H.saveState() end
   return e
 end
 
 -- ---------------------------------------------------------------- start, also in the middle of a flight ---
 function H.resume(r)      -- the computer came back while flying: go on with what was being done
-  for _, k in ipairs({ "tx", "tz", "land", "ty", "tname", "leg", "cx", "cz", "cy", "hx", "hz", "hy", "hh", "y0", "x0", "z0", "idx", "vh", "vsel", "R", "cv", "next", "em", "round", "legD" }) do M[k] = r[k] end
+  for _, k in ipairs({ "tx", "tz", "land", "ty", "tname", "leg", "cx", "cz", "cy", "hx", "hz", "hy", "hh", "y0", "x0", "z0", "idx", "vh", "vsel", "R", "cv", "next", "em", "cap", "round", "legD" }) do M[k] = r[k] end
   M.mode = r.mode or "HOLD"; M.route = r.route or {}; M.route.on = r.on; M.idx = M.idx or 1; K.kF = r.kF or K.kF; X.gy0 = r.gy
   if C.noEng then r.dead = nil end
   M.phase = r.phase == "EMERG" and not C.noEng and "EMERG" or "AIR"; M.emT = S.t; X.lift = true
@@ -1991,7 +2305,8 @@ function H.resume(r)      -- the computer came back while flying: go on with wha
     o.f = v; o.cmd = v; o.lvl = v == 0 and 0 or max(round(abs(v) * max(o.steps, 1)), 1) * (v < 0 and -1 or 1); h.u[k] = v; h.s[k] = {}; for j, t in ipairs(o.tl) do h.s[k][j] = t.s end end
   for k, o in ipairs(SLOW) do o.f = X.caps.slow or 0.5; o.cmd = o.was or o.f; h.w[k] = o.cmd end; for k, s in ipairs(SH) do s.f = 0.8; h.sh[k] = 0.8 end
   X.hist = { h }; X.vh = { S.vx, S.vy, S.vz }; X.vf = { S.vx, S.vy, S.vz }; X.fwT = S.t + 4; X.gp, X.gr = 0, 0
-  if r.phase == "TAKEOFF" or r.phase == "TUNE" or M.mode == "STICK" or M.mode == "HOLD" and not M.hx then local nx = M.next; H.holdHere(max(S.y, (M.y0 or S.y - 5) + 5)); if nx then H.cmd(nx) end end
+  if r.phase == "TAKEOFF" or r.phase == "TUNE" or M.mode == "STICK" or M.mode == "MAN" or M.mode == "HOLD" and not M.hx then local nx = M.next; H.holdHere(max(S.y, (M.y0 or S.y - 5) + 5)); if nx then H.auto(nx) end end
+  if M.mode == "RWY" then if r.rw and M.leg ~= "OUT" and M.leg ~= "ROLL" and S.y > (r.rw.y or 0) + X.gear + 12 then H.landRw(r.rw, true) else H.holdHere(max(S.y, (M.y0 or S.y - 5) + 5)) end end
   msg("COMPUTER RESTARTED: FLYING ON")
 end
 function H.craftSig(c)      -- a rebuilt aircraft must not fly with what the old one learned
@@ -2002,7 +2317,7 @@ function H.craftSig(c)      -- a rebuilt aircraft must not fly with what the old
 end
 function H.boot()
   C.lim = {}
-  local cf = H.load("/hover_cfg.txt", {}); for _, k in ipairs({ "terr", "terrMargin", "gt", "lim", "cruise", "noEng", "log", "tank", "mon" }) do if cf[k] ~= nil then C[k] = cf[k] end end; H.pads = cf.pads or {}
+  local cf = H.load("/hover_cfg.txt", {}); for _, k in ipairs({ "terr", "terrMargin", "gt", "lim", "cruise", "noEng", "log", "tank", "mon", "ov", "wait" }) do if cf[k] ~= nil then C[k] = cf[k] end end; H.pads = cf.pads or {}
   H.PR = peripheral.find and peripheral.find("peripheral_router"); H.RR = peripheral.find and peripheral.find("redstone_router")
   local c = H.load("/craft.txt"); if not c then error("no /craft.txt: run the setup first", 0) end
   if c.format and c.format > 1 then error("/craft.txt is newer than this program", 0) end
@@ -2031,10 +2346,12 @@ function H.boot()
   X.caps = H.caps(S.press); X.capP = S.press; X.nc = H.columns({ p = S.press, vf = 0, vb = { 0, 0, 0 }, ub = { 0, 0, 1 } }, X.ch); H.recap()
   local r = H.load("/hover_state.txt")
   local on = X.stat[1] and true or false; for _, l in ipairs({ A, SLOW }) do for _, o in ipairs(l) do if not o.was or abs(o.was) > 0.02 then on = true end end end      -- does an engine still run (or gas carry it)?
-  local flying = r and r.phase and r.phase ~= "PARKED" and r.phase ~= "SETTLE" and (S.V > 0.6 or not r.gy or S.y > r.gy + 0.8 or on and (S.y < r.gy - 0.8 or r.x0 and r.z0 and (S.x - r.x0) ^ 2 + (S.z - r.z0) ^ 2 > 25))      -- (hovering quite still at the height of the hill it had taken off from, with the valley below, it took itself for parked and fell)
-  if flying or S.V > 3 then H.resume(r or {}) else M.phase = "PARKED"; msg(X.rebuilt and "AIRCRAFT CHANGED: TEST MOVEMENTS AT THE NEXT TAKEOFF" or "Protopilot hover " .. VERSION .. " ready") end
+  local flying = r and r.phase and r.phase ~= "PARKED" and r.phase ~= "SETTLE" and r.phase ~= "TAXI" and (S.V > 0.6 or not r.gy or S.y > r.gy + 0.8 or on and (S.y < r.gy - 0.8 or r.x0 and r.z0 and (S.x - r.x0) ^ 2 + (S.z - r.z0) ^ 2 > 25))      -- (hovering quite still at the height of the hill it had taken off from, with the valley below, it took itself for parked and fell)
+  if flying or S.V > 3 and not (r and r.phase == "TAXI" and S.V < 9) then H.resume(r or {}) else M.phase = "PARKED"; msg(X.rebuilt and "AIRCRAFT CHANGED: TEST MOVEMENTS AT THE NEXT TAKEOFF" or "Protopilot hover " .. VERSION .. " ready") end
   M.booted = true; HM.try(HM.boot)
 end
+function H.frame0() for _ = 1, 2 do H.update() end end      -- (pp_vert.lua: it has been standing by, its last look is old)
+function H.wake() X.hist = X.hist or {}; X.ramp = 0; X.fd, X.fadeOn = nil, nil; H.deadList = nil; X.anyDead = nil; X.crip, X.weak, X.abortT = nil, nil, nil end
 function H.tick()      -- one round: read everything, hand over the last commands, think
   local fns = {}; H.reads(fns)
   local p = X.pending; X.pending = {}; for i = 1, #p do fns[#fns + 1] = p[i] end
@@ -2157,10 +2474,11 @@ function H.supervise(name, fn)
     msg(name .. " RESTART: " .. tostring(e)); sleep(0.2) end end
 end
 function H.run(...)      -- everything at once; more loops (a screen) can be given along
-  local L = { H.supervise("CONTROL", H.controlLoop), H.supervise("FUEL", H.fuelLoop), H.supervise("COMMANDS", H.cmdLoop) }
+  local L = { H.supervise("CONTROL", H.controlLoop), H.supervise("FUEL", H.fuelLoop), H.supervise("COMMANDS", H.cmdLoop), H.supervise("KEYS", H.keyLoop) }
   for _, f in ipairs({ H.fuelPrg, H.fuelEv, H.fuelNet, H.fuelOpen }) do L[#L + 1] = H.supervise("FUEL REPORT", f) end
   for _, f in ipairs({ ... }) do L[#L + 1] = H.supervise("SCREEN", f) end
   if H.link then L[#L + 1] = H.supervise("RADIO", H.link.run) end
+  if H.parts then L[#L + 1] = H.supervise("VOICE", H.parts.run) end
   parallel.waitForAny(unpk(L))
 end
 H._X = X

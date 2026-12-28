@@ -65,6 +65,7 @@ function Sim.new(c, o)
   local s = c.size; W.g0 = o.ground or 64; W.gear = c.gear or s.height / 2
   W.corner = {}; for _, sx in ipairs({ -1, 1 }) do for _, sy in ipairs({ -1, 1 }) do for _, h in ipairs({ -1, 1 }) do
     W.corner[#W.corner + 1] = { sx * s.length * 0.3 - (dc[1] - c0[1]), sy * s.span * 0.3 - (dc[2] - c0[2]), (h < 0 and -W.gear or s.height - W.gear) - (dc[3] - c0[3]), top = h > 0 } end end end
+  if c.feet then W.corner = {}; for i, p in ipairs(c.feet) do local q = pos(p); q.top, q.steer = p.top, p.steer; W.corner[i] = q end end      -- (its real wheels and the ends of the hull: tools/sim/vt_phys.lua)
   W.x, W.y, W.z = o.x or 0, W.g0 + W.gear + (dc[3] - c0[3]) + 0.02, o.z or 0; W.v = { 0, 0, 0 }; W.w = { 0, 0, 0 }
   local f = FW[c.forward or "north"]; local a = -(rad(o.hdg or 0) - atan2(f[1], -f[3])); W.q = { cos(a / 2), 0, sin(a / 2), 0 }
   W.wind = { 0, 0, 0 }; W.gust = { 0, 0, 0 }; W.gt = { 0, 0, 0 }
@@ -117,11 +118,14 @@ function Sim.contact(W, out)      -- ground: springs, damping, friction at the c
       local vh = sqrt(v[1] ^ 2 + v[3] ^ 2)
       if W.air then W.air = nil; W.td = { v = -v[2], tilt = W.tilt, x = W.x, z = W.z, h = vh, t = W.T }; W.tds = (W.tds or 0) + 1; W.tdWorst = max(W.tdWorst or 0, -v[2]) end
       if not W.crash then
-        if v[2] < -4 then W.crash = string.format("hit the ground at %.1f m/s", -v[2]) elseif W.tilt > 60 then W.crash = "turned over" elseif vh > 5 then W.crash = "hit something at speed" end
+        if v[2] < -4 then W.crash = string.format("hit the ground at %.1f m/s", -v[2]) elseif W.tilt > 60 then W.crash = "turned over" elseif vh > (W.c.feet and 120 or W.c.wheels and 40 or 5) or W.c.wheels and vh > 5 and abs(v[1] * L[1] + v[3] * L[3]) > 4 then W.crash = "hit something at speed" end
         if W.crash then W.crashT = W.T * 0.05 end
       end
       local kn = W.m * 11 / 4 / 0.06; local fn = max(kn * gd - uy * W.m * 1.2, 0); local us = sqrt(ux * ux + uz * uz); local ff = -min(0.6 * fn, W.m * 6 * us) / max(us, 1e-3)
       local ax, ay, az = ff * ux, fn, ff * uz
+      if W.c.wheels then      -- wheels: they roll, and grip sideways (each way by itself)
+        local hf = max(sqrt(F[1] ^ 2 + F[3] ^ 2), 1e-3); local gx, gz = F[1] / hf, F[3] / hf; if k.steer and W.steer then local c, s = cos(W.steer), sin(W.steer); gx, gz = gx * c - gz * s, gx * s + gz * c end; local uf, ul = ux * gx + uz * gz, uz * gx - ux * gz
+        local pf, pl = -min((W.brake or 0.02) * fn, W.m * 6 * abs(uf)) * (uf < 0 and -1 or 1), -min(0.6 * fn, W.m * 1.5 * abs(ul)) * (ul < 0 and -1 or 1); ax, az = pf * gx - pl * gz, pf * gz + pl * gx end
       out[1], out[2], out[3] = out[1] + ax, out[2] + ay, out[3] + az
       local mx, my, mz = py * az - pz * ay, pz * ax - px * az, px * ay - py * ax
       out[4] = out[4] + mx * F[1] + my * F[2] + mz * F[3]; out[5] = out[5] + mx * L[1] + my * L[2] + mz * L[3]; out[6] = out[6] + mx * U[1] + my * U[2] + mz * U[3]
@@ -159,6 +163,7 @@ function Sim.physics(W)
       end
       add(e.pos, d, f); local tq = (a.tq or 0) * f; tx, ty, tz = tx + d[1] * tq, ty + d[2] * tq, tz + d[3] * tq
     end end
+    for _, s in ipairs(W.flaps or O3) do if s ~= 0 then add(s[1], s[2], s[3] * p * max(ab[1], 0)) end end      -- flaps moved from outside (tools/sim/vt_phys.lua)
     for _, b in ipairs(W.B) do add(b.pos, ub, b.max * b.gas * p) end
     for _, s in ipairs(W.st) do add(s.pos, ub, min(s.f, s.pexp == 0 and W.m * 11 or 1e12) * p ^ s.pexp) end
     local wg = W.wing; if wg and ab[1] > 1 then local V = sqrt(ab[1] ^ 2 + ab[2] ^ 2 + ab[3] ^ 2); add(wg.pos, { 0, 0, 1 }, p * V * (wg.A + wg.B * clamp(-ab[3] / V, -0.4, 0.4))) end

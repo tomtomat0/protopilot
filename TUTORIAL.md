@@ -143,7 +143,7 @@ When you have a second runway, tap its name instead, and the plane flies there:
 2. On the page **TUNE**, set the **terrain line** to the height of the highest mountain around.
 3. On the page **FLY**, tap **TAKE OFF** twice. It climbs 3 blocks and makes small test movements for about 30 seconds. Let it finish.
 4. Tap **LAND HERE** twice, or **HOME** to fly back to where it started.
-5. To save a landing pad, stand on it, open **PLACES** and tap **SAVE THIS SPOT**. **FLY & LAND** takes you there from anywhere.
+5. To save a landing pad, stand on it, open **PLACES** and tap **SAVE SPOT**. **FLY & LAND** takes you there from anywhere.
 
 **That's it, your aircraft flies by itself.** The [manual](MCDU-GUIDE.md) shows the rest, with pictures. Which setting changes what on a plane: [questions and answers](FAQ.md).
 

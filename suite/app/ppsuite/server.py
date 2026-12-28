@@ -19,6 +19,7 @@ from ppimport import air, app_find, app_output
 from ppimport import app_server as base
 from ppimport.app_jobs import Job
 from ppimport.app_worker import explain
+from ppimport.slim import slim
 
 from . import APP, HERE, VERSION, after, bundle, example, flights, hoversim, install, landpage, settings, share, store, window
 
@@ -228,11 +229,13 @@ class App(landpage.Pages, base.App):
     def files(self, j):
         """{name: bytes} for the computer in the aircraft"""
         r = j.result
-        if r["program"] == "plane":
+        if r["program"] in ("plane", "both"):
             F = app_output.computer_files(r["files"])
             if "setup.lua" in F:      # (needed once, but it took 65 KB of the 1 MB for good: about 46 KB were left for all the aircraft learns and records, now 85)
                 F["setup.lua"] = bundle.packed("setup.lua", F["setup.lua"])
-            for n in ("clone.lua",) + bundle.PARTS:
+            if r["program"] == "both":      # both programs would not fit as they are
+                F.update({n: slim(p.read_bytes()) for n, p in hoversim.core().items()})
+            for n in ("clone.lua",) + bundle.PARTS + (bundle.BOTH if r["program"] == "both" else ()):
                 if n in F:
                     F[n] = bundle.packed(n, F[n])
             return F
@@ -252,11 +255,11 @@ class App(landpage.Pages, base.App):
     def do_plan(self, q):
         j = self.tuned(q)
         F = self.files(j)
-        p = install.plan(j.task["source"], j.result["view"].get("computer"), F)
+        p = install.plan(j.task["source"], j.result["view"].get("computer"), F, install.OLD + install.others(F))
         i = secrets.token_hex(8)
         self.plans = dict(list(self.plans.items())[-5:])
         self.plans[i] = (p, F, j)
-        run = install.OLD
+        run = install.OLD + install.others(F)
         return {"plan": i, "kb": round(sum(map(len, F.values())) / 1000), "forgetLine": "rm " + " ".join(run), **{k: p.get(k) for k in ("way", "why", "world", "computer", "folder", "files", "forget", "exists")}}
 
     def do_install(self, q):
@@ -286,7 +289,7 @@ class App(landpage.Pages, base.App):
         j = self.tuned(q)
         F = self.files(j)
         name = j.result["view"]["name"]
-        data = bundle.make(name, F, install.OLD)
+        data = bundle.make(name, F, install.OLD + install.others(F))
         if len(data) > app_output.UPLOAD_MAX:
             raise Say("The file is too big for the game (%d KB, it takes 512)." % (len(data) // 1000))
         store.save(j.task["source"], tuned={"numbers": j.result["raw"]})

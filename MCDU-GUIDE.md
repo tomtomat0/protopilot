@@ -488,7 +488,7 @@ Every other message is in the [reference](REFERENCE.md#what-the-message-row-says
 
 ## 14. Helicopters, multicopters, VTOLs and airships
 
-Install it as in chapter 2. These aircraft have their own screen.
+Install it as in chapter 2. These aircraft have their own screen. **Built something like a Harrier?** Go to [VTOLs that are also planes](#vtols-that-are-also-planes).
 
 ![Animation: TAKE OFF, test movements, hovering, then FLY & LAND at FARM](docs/guide/hover.gif)
 
@@ -497,7 +497,7 @@ Install it as in chapter 2. These aircraft have their own screen.
 
    ![Animation: on its first flight a helicopter climbs 3 blocks and makes small test movements](docs/guide/hover.svg)
 
-3. To save a landing pad, open **PLACES** and tap **SAVE THIS SPOT**. With many places, **SEARCH** finds one by its name.
+3. To save a landing pad, open **PLACES** and tap **SAVE SPOT**. With many places, **SEARCH** finds one by its name.
 4. **FLY & LAND** (two taps) goes there and lands.
 
 ![The FLY page of a hovering craft with numbers](docs/guide/hover-fly.png)
@@ -514,6 +514,85 @@ Install it as in chapter 2. These aircraft have their own screen.
 - **Hills:** set the terrain line on the **TUNE** page, or use the same `heights.dat` as in chapter 10.
 - **No-fly zones:** **MAP → NO-FLY ZONES**.
 - **If one engine fails,** many craft tip over. The computer works this out before every takeoff and says so. Six engines in a ring are the safest.
+
+### Fly a hovering craft yourself
+
+For helicopters, multicopters and VTOLs, after the first automatic flight. Not for airships.
+
+1. Tap **MANUAL** on the FLY page. Parked, hold **S** to lift off. In the air, holding W, A, S or D for half a second takes over too.
+2. Let go of all keys and it keeps its height, speed and direction.
+3. Tap **MANUAL ON** to give it back. It goes on with the trip.
+
+| Key | |
+|---|---|
+| **S** / **W** | up / down |
+| **A** / **D** | turn left / right |
+| **R** / **F** | faster / slower |
+| **SPACE** | stop and hover |
+
+It warns you about hills on the terrain map, but it doesn't steer away from them.
+
+### VTOLs that are also planes
+
+A VTOL like a Harrier gets the whole plane autopilot, with the plane's screens and everything in chapters 3 to 13. It only takes off and lands differently. The desktop program chooses this by itself when your VTOL has:
+
+- **wings**, an **elevator** and **ailerons**
+- engines that **push forward**, and other engines that **lift** it. Neither of them swivel
+- **at least 3 wheels**
+
+If one of these is missing, it gets the hovering screen of this chapter instead.
+
+1. Park where it should land later. Tap **SAVE LANDING PAD** and type a name.
+2. Pick another airport with a pad and tap **TAKE OFF** twice, as in a plane. On the first flight, leave 15 blocks free on every side for the test movements, and about 2 km of open land ahead.
+3. It climbs straight up, turns, gets faster and flies on its wings. Before the pad the lift engines take over and it lands straight down.
+
+- **Pad or runway:** on a pad it takes off straight up, on a runway it rolls. To choose yourself, tap **Takes off straight up** on the page before takeoff. An airport can have both. Taking off and landing on a runway works like in any plane.
+- **Hover:** tap **HOLD HERE**, then **HOVER**. It slows down and stands still in the air. **FLY ON** continues the trip, **LAND HERE** comes down.
+- **MANUAL** works on the wings as in a plane. While it hovers, the keys are the ones in the table above. Hold **R** until it is fast enough, and it goes over to its wings by itself.
+- Several landings, restarts in the air and go-arounds work on pads too.
+- **Don't switch off the computer while it changes between hovering and flying.** Even three seconds can make it crash.
+
+### Use a VTOL like a plane
+
+This is for the other VTOLs, the ones with the hovering screen.
+
+
+A VTOL with enough wing flies on its wings by itself as soon as it is fast enough. With wheels it can also use runways. That saves lift power, so it can take off heavier.
+
+It needs **at least 3 wheels**, **enough wing**, and **engines that push forward**. Engines that swivel don't count, those craft keep taking off straight up.
+
+1. Stand at the beginning of the runway, with the nose along it.
+2. **PLACES → + AIRPORT**, type a name, then **+ RUNWAY** and its length. The runway names itself after its direction, like `09/27`.
+3. Tap the runway. **ROLL + TAKE OFF** starts on the wheels, **LAND ON WHEELS** lands on them (two taps each).
+
+On the same page you can set the **glideslope** (− and +) and use the runway in one direction only (tap **BOTH WAYS**).
+
+**Taxiing:** tap a pad or runway of the airport while parked, then **TAXI THERE**. ROLL + TAKE OFF also taxis to the runway first. **It rolls in a straight line and doesn't see buildings**, so look at the way first. **STOP** on the FLY page stops it.
+
+### Airports with several pads and runways
+
+This works for every hovering craft, runways only for the VTOLs above.
+
+1. **PLACES → + AIRPORT**, and type a name.
+2. Stand on a pad and tap **+ PAD**. Do the same on the next pad. They are called P1, P2 and so on.
+3. **FLY & LAND** at the airport takes the nearest free pad. To choose one yourself, tap it.
+
+A pad counts as taken when another aircraft with the [radio link](#12-other-aircraft) stands on it or flies there.
+
+### Several landings in a row
+
+1. Tap **+ ROUTE: LAND** at every airport you want to visit, or **ADD TO ROUTE** at a single place. **+ ROUTE: ROLL** lands on the runway.
+2. **PLACES → ROUTE → FLY ROUTE.**
+
+It lands, waits 30 seconds and flies on. You set the waiting time on the ROUTE page. While it waits, the FLY page has **DON'T GO** and **GO NOW**.
+
+### When it says no
+
+**PLANE → MORE → OVERRIDE**, then tap the switch twice. A refusal then becomes a warning, and the same order again does it. Limits on the TUNE page can go past the safe range too: the safe range is green, values past it are red. Tap a topic so that it says **SAFE**, and Override leaves it alone. **Your craft can crash with it.**
+
+### Voice, display, logbook
+
+**PLANE → MORE** has the cockpit voice, the head-up display, a logbook of the last 30 flights and Override. Voice and display need the same blocks as on a plane, see [chapter 15](#15-extras).
 
 More: [hovering craft in the reference](REFERENCE.md#helicopters-multicopters-vtols-airships).
 

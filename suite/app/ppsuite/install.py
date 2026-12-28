@@ -100,6 +100,14 @@ def folder(world, computer):
     return Path(world) / "computercraft" / "computer" / str(int(computer))
 
 
+OURS = ("fms.lua", "mcdu.lua", "setup.lua", "hover.lua", "hoverui.lua", "hoverlink.lua", "hoverparts.lua", "pp_vert.lua", "pp_airline.lua")
+
+
+def others(files):
+    """Programs of Protopilot that this aircraft does not need: they go when it was built into another kind, for the room. (Never pp_fuel.lua: that one is the player's own.)"""
+    return tuple(n for n in OURS if n not in files)
+
+
 def matches(name, patterns=OLD):
     import fnmatch
     return any(fnmatch.fnmatchcase(name, p) for p in patterns)

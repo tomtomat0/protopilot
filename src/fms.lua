@@ -543,7 +543,7 @@ local function updateState()
   S.alphaM = S.alphaFor and S.alphaFor(0) or 4
   -- learn the lift constant only in steady, wings-level flight well above ground
   -- full vertical equation: L = m (g cos(fpa) + V dfpa/dt) / cos(bank)
-  if not S.onGround and S.ra > 15 and S.V > 40 * (FR.sv or 1) and abs(S.roll) < 30 and abs(S.q) < 3 and not FR.lfT then
+  if not S.onGround and S.ra > 15 and S.V > 40 * (FR.sv or 1) and abs(S.roll) < 30 and abs(S.q) < 3 and not FR.lfT and not (FR.vt and FR.vt.on) then
     local cb = cos(rad(S.roll))
     local alphaB = S.alpha / max(cb, 0.5)             -- body AoA: pitch-fpa = alpha*cos(bank)
     local sa = CFG.liftA + CFG.liftB * sin(rad(alphaB))
@@ -1941,6 +1941,7 @@ function buildRoute(fromX, fromZ, startIdx)
     if r.ar or r.kind ~= "wp" then r = { name = w.name, x = w.x, z = w.z, alt = w.alt, altType = w.altType or "@", spd = w.spd, kind = "wp", id = w.id, pi = #PLAN.wps }; ROUTE[#ROUTE + 1] = r end
     if not r.hold then r.hold = { crs = 0, orb = 1 }; r.own = true; r.x, r.z = FR.orbSpot(r); FR.orbPut(ROUTE) end end
   if rw then
+    if rw.pad and FR.vt then FR.vt.aim(rw, ROUTE[#ROUTE]) end
     local dx, dz = rwyDir(rw)
     local q = ROUTE[#ROUTE]; FR.near = q and not CFG.profile and (rw.x - q.x) ^ 2 + (rw.z - q.z) ^ 2 < 9000 ^ 2 and rw or nil
     local A = APP(rw); local rw0 = rw; if A.vr then rw = A.vr; dx, dz = rwyDir(rw) end      -- (a curved final: up to its bend everything is as if the runway lay straight ahead)
@@ -2167,6 +2168,7 @@ function FR.spdLo() return floor(max(FR.vSlow() + (FR.first and 3 or 1), 5)) end
 function FR.noUse(id)
   FR.hmDo(id)
   local r = AIRPORTS[id]; if not r then return "NO RUNWAY " .. tostring(id) end
+  if r.pad and not FR.vt then return id .. " IS A PAD: ONLY FOR CRAFT THAT LAND STRAIGHT DOWN" end
   if FR.rkOn(r) then return end
   local A = APP(r)
   if r.app and r.app.noLdg then return "NO LANDING ALLOWED ON " .. id .. (r.app.note and (": " .. r.app.note) or "") end
@@ -4404,7 +4406,7 @@ local function rwyUnder(latMax, hdgMax)
   return bi, br, brem
 end; FR.rwyUnder = rwyUnder
 local function startTakeoff(force, dry)      -- dry: only look, change nothing: gives back what a takeoff now would be refused or warned with
-  local function no(s) if dry then return s end; msg(s) end
+  local function no(s) if dry then return s end; if s then msg(s) end end
   if not FUEL.hydOk then if dry or not FR.ov("hyd") then return no("NO CONTROL POWER - takeoff refused") end; local e = FR.ask("hyd", "CONTROLS HAVE NO POWER: IT WILL CRASH"); if e then return no(e) end end
   if FR.prop then for i, e in ipairs(ENG) do if not e.w and not e.find() then return no("SPEED CONTROL OF PROPELLER " .. i .. " NOT FOUND") end end end
   if not S.onGround then return no("not on ground") end
@@ -4419,6 +4421,7 @@ local function startTakeoff(force, dry)      -- dry: only look, change nothing: 
   if not dry then FR.keepY = nil end
   if thin and not force and not (FR.thinT and now() - FR.thinT < 20) then FR.thinT = now(); msg(thin .. " (AGAIN = GO)"); return end
   if not dry then M.roRw = nil end
+  if FR.vt and FR.vt.wants() then return no(FR.vt.go(force, dry)) end
   local rid, rrw, rem = rwyUnder(15, 30)   -- beside it (taxiway, apron) = not on it: roll straight ahead. Askew on it = line up first
   local tox = FR.toPick(rid and rem or nil)
   if rid and not tox and dry then return "T/O RWY SHORT" end
@@ -4607,7 +4610,7 @@ function FR.startAuto(force)
   M.auto = true; if r0 and S.onGround then FR.tsK = APP(r0).tooShort and PLAN.dest or nil end
   if S.onGround then
     startTakeoff(force)
-    if M.phase ~= "TAKEOFF" then M.auto = false end
+    if M.phase ~= "TAKEOFF" and M.phase ~= "VERT" then M.auto = false end
   else
     if M.lat ~= "LNAV" then resumeRoute() end
     if M.phase ~= "APPROACH" then M.phase = "AIR" end
@@ -7907,8 +7910,9 @@ function FR.legWhy()
   if FR.noUse(id) then return "CANNOT LAND AT " .. apt end
   if not (FR.terr and FR.terr.kind) then return "SAY HOW HIGH THE LAND IS" end
   local rid, _, rem = rwyUnder(15, 15)      -- on a runway of known length, and along it
-  if not rid then return "RUNWAY AHEAD IS NOT KNOWN" end
-  if not FR.toPick(rem) then return "RUNWAY AHEAD TOO SHORT" end
+  if FR.vt and FR.vt.wants() then      -- (straight up: no runway needed)
+  elseif not rid then return "RUNWAY AHEAD IS NOT KNOWN"
+  elseif not FR.toPick(rem) then return "RUNWAY AHEAD TOO SHORT" end
   local tot, burn = FR.fuelAll(), FR.fuelB()
   if tot and burn and burn > 0 then
     local d, x, z = 0, S.x, S.z
@@ -7936,7 +7940,7 @@ function FR.legGo()      -- the takeoff itself: at zero, or by GO NOW
   local why, soon = FR.legWhy()
   if why then if not soon then FR.legWait(why) end; return why end
   FR.startAuto()
-  if M.phase == "TAKEOFF" then FR.lgAuto = true else FR.legWait(tostring(M.msg):gsub("[:.].*", ""):sub(1, 31)) end
+  if M.phase == "TAKEOFF" or FR.vt and FR.vt.on then FR.lgAuto = true else FR.legWait(tostring(M.msg):gsub("[:.].*", ""):sub(1, 31)) end
 end
 function FR.legTick()
   if PLAN.legs and #FR.legs() == 0 then PLAN.legs = nil; savePlan() end
@@ -7990,6 +7994,7 @@ local function cmd(line)
   -- coming down with too little thrust there is no other place to go to: a new route turned the last hundred metres into a bank
   if FR.em and not S.onGround and FR.emNo[c] and (c ~= "ga" or not FR.emOk or FR.emOk == 0) then msg("NOT NOW: LANDING STRAIGHT AHEAD"); return end
   if FR.ao and #FR.ao.list > 0 and FR.aoAll("cmd", c, a, line) then return end
+  if FR.vt and FR.vt.cmd(c, a) then return end
   if c == "auto" then FR.startAuto(a[2] == "force")
   elseif c == "to" or c == "takeoff" then
     if S.onGround then M.auto = false end      -- (in flight it only answers "not on ground": it must not call off the landing)
@@ -8629,7 +8634,7 @@ function FR.resumeTick()
   local on, cur = false, nil
   if FR.wasAir then return end
   if M.phase == "APPROACH" or M.phase == "PARKED" then FR.ifN = 0; if M.phase == "PARKED" then FR.ifX = nil end end
-  if M.phase == "PARKED" or S.onGround or M.phase == "ROLLOUT" then
+  if M.phase == "PARKED" or S.onGround and not (FR.vt and FR.vt.on) or M.phase == "ROLLOUT" then
     -- a takeoff roll, a controls check and the countdown between two landings are written down too (to, chk, lg: see FR.rollStart)
     local w = M.phase == "TAKEOFF" and "to" or M.phase == "CHECK" and "chk" or (M.phase == "ROLLOUT" or M.phase == "FLARE") and "ro" or M.phase == "PARKED" and FR.lg and FR.lg.left and "lg" or nil
     if w and w == FR.rsKey and t - (FR.rsT or 0) < 20 then return end
@@ -8637,7 +8642,7 @@ function FR.resumeTick()
     elseif FR.rsKey ~= "" then FR.rsKey = ""; FR.del("/resume.txt") end
     return
   end
-  if M.ap and (M.lat == "LNAV" or M.lat == "LOC" or M.lat == "RWY" or FR.esc) then on = true; cur = curLeg() end
+  if M.ap and (M.lat == "LNAV" or M.lat == "LOC" or M.lat == "RWY" or FR.esc) then on = true; cur = curLeg() elseif FR.vt and FR.vt.on then on = M.auto and true or false end
   local h = on and M.lat == "LNAV" and ROUTE[legIdx]; h = h and h.kind == "hold" and h.hold and not h.clb and not h.link and ((h.hold.turn == "L") and "L" or "R") or nil
   local fld = PLAN.dest == "FIELD" and AIRPORTS.FIELD or nil
   local key = tostring(on) .. "/" .. tostring(cur and cur.kind) .. "/" .. tostring(cur and (cur.pi or cur.name)) .. "/" .. tostring(PLAN.dest) .. "/" .. tostring(h) .. tostring(FR.short ~= nil) .. tostring(FR.hmHeld ~= nil) .. (FR.arAt and FR.arAt.k + (FR.arAt.nd or 0) .. tostring(FR.arAt.done) or "")
@@ -8706,6 +8711,15 @@ function FR.frozenTick()
   updateState(); updateState(); FR.airStart()
 end
 FR.cmd = cmd
+-- ===== aircraft that can also take off and land straight up =====  (pp_vert.lua and hover.lua; without them FR.vt is nil and none of this is ever called)
+function FR.vtLoad()
+  if not (CFG.profile and fs.exists("/craft.txt") and fs.exists("/pp_vert.lua") and fs.exists("/hover.lua")) then return end
+  -- (what pp_vert.lua needs of here and cannot reach otherwise; set changes: g = height of the ground, t = thrust, d = where it took off)
+  local U = { rs = outRS, thr = thrOut, I = I, zero = resetI, brk = setBrake, surf = setSurface, push = setThrust, save = saveT, load = loadT, THRS = THRS, ENG = ENG,
+    set = function(k, v) if k == "g" then groundY = v elseif k == "t" then thrCmd = v elseif k == "d" then rwyDep = v end; return groundY end }
+  local ok, e = pcall(function() assert(loadfile("/pp_vert.lua", nil, _ENV))(FR, _G.FMS, U).start(assert(loadfile("/hover.lua", nil, _ENV))()) end)
+  if not ok then FR.vt = nil; msg("NO VERTICAL TAKEOFF: " .. tostring(e)) end
+end
 -- ===== how far the fuel goes =====
 -- Other programs may tell how much there is (owner, 2026-12-26: "something like an api"). Whoever is told nothing assumes that there is enough: no warning, no refusal, no way to another runway.
 -- A report is a table: amount (in any unit), capacity (the same unit: for the percentage), burn (the same unit per second), minutes (how long it lasts). One of amount and minutes is needed.
@@ -9190,7 +9204,7 @@ local function controlLoop()
     FR.airStart()
   elseif bnc and S.ra > 0.3 and FR.wow.raw ~= true and FR.bootLand(rs) then      -- (as a roll it did not hold the nose, and came down on it)
   else
-    RR.clearAll()
+    if not (FR.vt and FR.vt.on) then RR.clearAll() end
     if S.V > max(12 * min(FR.sv, 1), 8) then FR.rollStart(rs)
     else
       if S.V > 0.5 then msg("GROUND RESTART") end
@@ -9198,6 +9212,7 @@ local function controlLoop()
       if rs and rs.gnd == "lg" then FR.legWait("THE COMPUTER RESTARTED") end
     end
   end
+  if FR.vt then FR.vt.wake() end
   M.booted = true
   local n = 0
   while true do
@@ -9208,6 +9223,7 @@ local function controlLoop()
       local tt = now(); for _, r in pairs(rawDist) do r.t = tt end
     end
     for i = 1, #pending do fns[#fns + 1] = pending[i] end
+    if FR.vt then FR.vt.reads(fns) end
     pending = {}; FR.appC = nil
     parallel.waitForAll(table.unpack(fns))
     FR.appC = {}
@@ -9223,7 +9239,7 @@ local function controlLoop()
     end
     FR.destCheck()
     updateFlap(S.dt)
-    local ok, err = pcall(control)
+    local ok, err; if FR.vt then ok, err = pcall(FR.vt.step, control) else ok, err = pcall(control) end
     pcall(FR.bug, not ok and tostring(err) or nil)
     pcall(FR.tailWatch); pcall(FR.stTick)
     n = n + 1
@@ -9297,6 +9313,7 @@ function FR.aoLoop()
   parallel.waitForAll(table.unpack(L))
 end
 pcall(FR.aoLoad)
+FR.vtLoad()
 local function supervise(name, fn)
   return function()
     while true do
