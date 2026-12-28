@@ -17,7 +17,7 @@ function S.every(F, SIM, P, el)
   elseif st == 3 then film(el, M.phase == "TAKEOFF" and 1 or 6)
     if M.phase == "TAKEOFF" and S1.V > 40 and not S.r then S.r = true; shot("rolling"); b() end
     if M.phase == "AIR" and S1.y > 150 and math.abs(S1.vs) < 1 and not S.c then S.c = true; shot("cruise"); b(); other({ "MAP", "FPLN", "AIRPORTS", "PERF" }); tap("ALT"); shot("alt page"); tap("BACK"); tap("HDG"); shot("hdg page"); tap("BACK"); tap("DIVERT"); shot("divert"); b(); tap("BACK"); tap("LAND NEAREST"); shot("nearest asks"); S.w = el end
-    if S.w and el > S.w + 12 and not S.h then S.h = true; tap("AP OFF"); shot("ap off asks") end
+    if S.w and el > S.w + 12 and not S.h then S.h = true; tap("MANUAL"); shot("ap off asks") end
     if M.phase == "APPROACH" and S1.ra < 200 and not S.a then S.a = true; shot("final"); b() end
     if M.phase == "FLARE" and not S.fl then S.fl = true; shot("flare") end
     if S.a and M.phase == "PARKED" then st = 4; L = el; print("landed " .. tostring(M.msg)) end

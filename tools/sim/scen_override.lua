@@ -13,10 +13,10 @@ function S.every(F, SIM, P, el)
     -- off: as always
     chk("off by itself", not FR.set.risk); tap("FLY TO CITY"); say("off: too short is refused", "TOO SHORT"); tap("FLY TO CITY"); chk("off: the second time too", PLAN.dest == nil, PLAN.dest)
     F.cmd("bank 50"); chk("off: bank stays inside", F.CFG.maxBank <= 30, F.CFG.maxBank); chk("off: speed", FR.setFly("vCrz", 20):find("SPEED") and FR.set.vCrz >= FR.spdLo(), FR.set.vCrz); FR.setFly("vCrz", nil); F.cmd("bank auto")
-    tap("MORE"); tap("MORE"); if not T.has("Override") then tap("EXTRAS") end; look("extras"); tap("OVERRIDE"); say("asks first", "TAP AGAIN"); chk("still off", not FR.set.risk); tap("OVERRIDE"); say("on", "OVERRIDE ON"); chk("is on", FR.set.risk); look("extras on")
+    tap("MORE"); tap("MORE"); if not T.has("Override") then tap("EXTRAS") end; look("extras"); tap("OVERRIDE"); look("override page"); tap("OVERRIDE SWITCH"); say("asks first", "TAP AGAIN"); chk("still off", not FR.set.risk); tap("OVERRIDE SWITCH"); say("on", "OVERRIDE ON"); chk("is on", FR.set.risk); look("extras on")
     nxt(1, el)
   elseif st == 1 then
-    tap("BACK"); tap("FLY"); if T.has("CHANGE") then tap("CHANGE") end
+    tap("BACK"); tap("BACK"); tap("FLY"); if T.has("CHANGE") then tap("CHANGE") end
     tap("FLY TO CITY"); say("on: warns", "AGAIN = GO"); chk("not yet", PLAN.dest == nil, PLAN.dest); look("warned"); tap("FLY TO CITY"); chk("second tap: goes there", tostring(PLAN.dest):find("^CITY"), PLAN.dest); chk("counts as landable", not F.api.APP(F.AIRPORTS[PLAN.dest]).tooShort)
     -- values: one warning, then as far as wanted
     tap("PERF"); look("perf"); F.cmd("bank 40"); chk("bank: warns", tostring(M.msg):find("AGAIN = GO"), M.msg); F.cmd("bank 40"); chk("bank: done", F.CFG.maxBank == 40, F.CFG.maxBank)

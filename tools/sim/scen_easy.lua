@@ -25,8 +25,8 @@ function S.every(F, SIM, P, el)
   if os.getenv("EZ2") then
     -- in flight: change destination back to SIM, then fly by hand for 25 s, then autopilot on again
     if F.M.phase == "AIR" and SIM.y > 105 and not did.n and el > 120 then did.n = el; tap("DIVERT"); shot("pick in flight"); tap("") end
-    if did.n and not did.m and el > did.n + 30 then did.m = el; tap("AP OFF"); tap("TAP AGAIN"); shot("manual") end
-    if did.m and not did.o and el > did.m + 25 then did.o = el; tap("AP ON"); log[#log + 1] = "AP back: lat=" .. F.M.lat .. " vert=" .. F.M.vert .. " dest=" .. tostring(F.PLAN.dest) end
+    if did.n and not did.m and el > did.n + 30 then did.m = el; tap("MANUAL"); tap("TAP AGAIN"); shot("manual") end
+    if did.m and not did.o and el > did.m + 25 then did.o = el; tap("MANUAL ON"); log[#log + 1] = "AP back: lat=" .. F.M.lat .. " vert=" .. F.M.vert .. " dest=" .. tostring(F.PLAN.dest) end
     if F.M.phase == "APPROACH" and not did.a then did.a = el; shot("landing") end
     return
   end

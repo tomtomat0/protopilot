@@ -1226,7 +1226,7 @@ function FR.vapLim(gs) local b = FR.nrm.Vapp; return -round(b * ((gs or 0) > 4.0
 function FR.vapD(rw, gs)
   if not FR.nrm then return 0 end
   local lo, hi = FR.vapLim(gs); local own = rw and rw.app and tonumber(rw.app.dV)
-  local lo1, hi1 = lo, hi; if FR.set.risk then lo1, hi1 = -round(0.4 * FR.nrm.Vapp), round(0.6 * FR.nrm.Vapp) end
+  local lo1, hi1 = lo, hi; if FR.ov("dV") then lo1, hi1 = -round(0.4 * FR.nrm.Vapp), round(0.6 * FR.nrm.Vapp) end
   if own then return clamp(own, lo1, hi1) end
   local d = clamp(tonumber(FR.set.dVapp) or 0, lo1, hi1); if not (rw and rw.len) then return d end
   local d0 = d
@@ -1562,7 +1562,7 @@ function FR.APP0(rw)
   end
   for k, v in pairs(rw.app or {}) do a[k] = v end
   if rw.app and rw.app.gs then a.gsWhy = "SET" end
-  if FR.set.risk and (a.gsWhy == "SET" or a.gsWhy == "STD") then a.gs = clamp(a.gs, 1, 20) else a.gs = clamp(a.gs, APPLIM.gs[1], APPLIM.gs[2]) end
+  if FR.ov("gs") and (a.gsWhy == "SET" or a.gsWhy == "STD") then a.gs = clamp(a.gs, 1, 20) else a.gs = clamp(a.gs, APPLIM.gs[1], APPLIM.gs[2]) end
   -- runway length: switch to a short-field landing (aim at the threshold, firm flare, full brakes)
   if FR.short == rw then a.gs = max(a.gs, 3) end
   -- the usual glideslope of the pilot is steeper than normal, and the runway is too short for that: as much flatter as it takes
@@ -1715,9 +1715,9 @@ function FR.APP0(rw)
     FR.cvSet(rw, a); a.Rn = nil; a.ifDist = max(a.ifDist, a.cvD + 6500 * (FR.sv or 1) ^ 2 * max(1, a.wide), a.fafDist + 3000)      -- (lined up before the bend begins: 4.5 km before it were too short for the real plane)
   else a.cv = nil end
   -- the final as short as the pilot said (a.ifN: how long it would be; with a bend or a very steep way in only with OVERRIDE). Missed it: the same again, or with FR.set.ifG half way back to that, then all the way
-  local own = not FR.ifQ and (FR.set.risk or not a.vr and not a.stp) and rw.app and tonumber(rw.app.ifDist)
+  local own = not FR.ifQ and (FR.ov("ifDist") or not a.vr and not a.stp) and rw.app and tonumber(rw.app.ifDist)
   if own and own < a.ifDist - 1 and FR.short ~= rw then
-    a.ifN = a.ifDist; own = max(own, FR.ifLO(a, FR.set.risk)); a.ifDist = min(a.ifN, own + (a.ifN - own) * 0.5 * (FR.set.ifG and clamp((FR.missN or 0) - (FR.miss0 or 0), 0, 2) or 0))
+    a.ifN = a.ifDist; own = max(own, FR.ifLO(a, FR.ov("ifDist"))); a.ifDist = min(a.ifN, own + (a.ifN - own) * 0.5 * (FR.set.ifG and clamp((FR.missN or 0) - (FR.miss0 or 0), 0, 2) or 0))
     if not a.vr and not a.stp and a.fafDist > a.ifDist - 300 then      -- shorter than the way down from the usual height: it starts down from lower (after a miss higher again)
       a.fafDist = a.ifDist - 300; a.fafAgl = (a.fafDist + a.aim) * a.tan + a.tch; a.fafAlt = rw.elev + CFG.gearOffset + a.fafAgl; a.hiAlt, a.hiAgl, a.hiL, a.fafLow = a.fafAlt, nil, nil, true end
     if not a.vr then a.legBad = FR.hmLeg(rw, a) end end
@@ -1729,7 +1729,7 @@ function FR.APP0(rw)
 end
 -- The approach to a runway is asked for up to thirty times in one step of the control loop, and working it out took half of all computing time. Within a
 -- step nothing changes that it depends on, except what FR.appKey lists: worked out once, then copied. FR.appC = nil: always worked out anew (screens, commands).
-function FR.rkOn(rw) local q, d = FR.set and FR.set.risk and FR.set.rk, PLAN and PLAN.dest; return q and d and q[d] and AIRPORTS[d] == rw or false end      -- OVERRIDE: he lands there whatever speaks against it
+function FR.rkOn(rw) local q, d = FR.set and FR.ov and FR.ov("land") and FR.set.rk, PLAN and PLAN.dest; return q and d and q[d] and AIRPORTS[d] == rw or false end      -- OVERRIDE: he lands there whatever speaks against it
 function FR.appKey(rw) return rw.app, rw.elev, rw.len, rw.clr, rw.tops, FR.syUse, FR.short, FR.deadN, FR.M and FR.M.phase, FR.first, CFG.Vapp, FR.hfNo, FR.set.gs, CFG.ceiling, FR.syNew, FR.syJob,
   FR.near, FR.nearNo, FR.missN, FR.ifX, FR.ifX and FR.ifX.d, FR.capOn, PLAN.dest, CFG.maxBank, FR.set.maxBank, FR.set.ext, FR.rkOn(rw), (FR.set.risk and 1 or 0) + (FR.set.ifG and 2 or 0), FR.flFit() or false end
 local function APP(rw)
@@ -2041,7 +2041,7 @@ FR.WORDS = {
   { "^NO DRILL", 1, "NO PRACTICE WITH PROPELLERS" }, { "^DRILL ENDED", 2, "PRACTICE ENDED: TOO WEAK TO STAY UP" }, { "^DRILL: ENGINE (%d+) OFF", 1, "PRACTICE: ENGINE %1 IS OFF" },
   { "TAKE OFF AGAIN = GO ANYWAY$", 0, nil, nil, "warn" }, { " MISSING: ", 2 }, { "^PLANE WAS CHANGED", 2 }, { "^STILL CHECKING", 0 }, { "^NOTED: ", 0 }, { "^PARTS OK", 0 },
   { "^ENGINE THRUST IS", 0 }, { "^ENGINES WEIGHED", 0 },
-  { "^PULL UP", 3, "PULL UP: TOO LOW", function() return M.pullUp end }, { "^GROUND! AUTO", 3, "TOO LOW: THE AUTOPILOT TOOK OVER" },
+  { "^PULL UP$", 3, "PULL UP: TOO LOW", function() return M.pullUp end }, { "^HILL AHEAD", 3, "HILL AHEAD", function() return M.pullUp end }, { "^PULL UP O", 0 }, { "^GROUND! AUTO", 3, "TOO LOW: THE AUTOPILOT TOOK OVER" },
   { "^MOUNTAIN AHEAD", 3, "TERRAIN AHEAD: PULLING UP", function() return FR.mtn and S.clk - FR.mtn < 3 end },
   { "^PEAK AHEAD", 3, "TERRAIN AHEAD: TURNING AWAY", function() return FR.back ~= nil end }, { "^NO%-FLY ZONE AHEAD", 3, "NO-FLY ZONE AHEAD: TURNING AWAY", function() return FR.back ~= nil end }, { "^PEAK OR ZONE AHEAD", 3, "PEAK OR ZONE AHEAD: TURNING AWAY", function() return FR.back ~= nil end }, { "^CLEAR OF ", 1 },
   { "^NO%-FLY ZONE (%S+) IN (%d+)", 3, "NO-FLY ZONE %1 IN %2 SECONDS: TURN AWAY", function() return S.clk - (FR.nfW or -99) < 12 end }, { "^IN NO%-FLY ZONE (%S+): SH", 3, "IN NO-FLY ZONE %1: TAKING THE SHORTEST WAY OUT", function() return FR.nfSay ~= nil end }, { "^IN NO%-FLY ZONE", 3, nil, function() return FR.nfSay ~= nil end }, { "^OUT OF NO%-FLY", 1 }, { "^FLIES THROUGH NO", 2 }, { "^NO%-FLY ZONE", 2 }, { "^ZONE", 0 }, { "^NO ZONE", 0 }, { "^ALL ZONES", 0 }, { "^CLEAR OF THE PEAKS", 1 },
@@ -2084,7 +2084,8 @@ FR.WORDS = {
   { "^HOLD EXIT", 0 }, { "^HOLD HERE", 0 }, { "^HOLD CANC", 0 }, { "^HOLD CHANGED", 0 }, { "^VMO", 0 }, { "GLIDESLOPE", 0 }, { "VAPP", 0 }, { "ARRIVAL: ", 0 }, { " SPEED: ", 0 }, { " ANGLE: ", 0 }, { "^HOLD ", 1, "HOLDING" }, { "^MANUAL THRUST", 1, "MANUAL THRUST: AUTO AT SPEED = AUTOTHRUST" },
   { "^THRUST LEVER DOES", 2, "THE THRUST LEVER DOES NOT MOVE" }, { "^AUTOPILOT OFF", 2, "AUTOPILOT OFF: YOU ARE FLYING", nil, "off" },
   { "^GETTING TO KNOW", 1, "TESTING THE CONTROLS: SMALL MOVEMENTS FOR 30 S", 15 }, { "^TUNED", 1, "THE CONTROLS ARE TUNED TO THIS PLANE" },
-  { "^NO TYPEWRITER", 2, "NO TYPEWRITER: NOBODY COULD STEER THE PLANE" }, { "^GROUND RESTART", 2, "THE COMPUTER RESTARTED: ROLLING TO A STOP" },
+  { "^NO TYPEWRITER", 2, "NO TYPEWRITER OR JOYSTICK: NOBODY COULD STEER THE PLANE" }, { "^JOYSTICK LOST", 3, nil, function() return FR.jyG and true or false end }, { "^JOYSTICK", 0 },
+  { "^YOU ARE FLYING", 1, "YOU ARE FLYING", nil, "off" }, { "^GROUND PROTECTION: PULL", 3, "TOO LOW: PULLING UP. TO LAND THERE: LAND HERE" }, { "^TOO SLOW: FULL", 3, "TOO SLOW: FULL THRUST FOR A MOMENT" }, { "^LAND HERE", 1 }, { "^OPEN GROUND", 2 }, { "^YOUR THRUST AGAIN", 1 }, { "^LANDED BY HAND", 1 }, { "^TAKEOFF BY HAND", 1 }, { "^MANUAL O", 1 }, { "^TOUCH AND GO", 1 }, { "^NEVER FLOWN", 2 }, { "PROTECTION OFF", 2 }, { "PROTECTIONS? ", 0 }, { "^GROUND RESTART", 2, "THE COMPUTER RESTARTED: ROLLING TO A STOP" },
   { "^RESTARTED: STILL LANDING", 2, "THE COMPUTER RESTARTED: LANDING GOES ON" }, { "^(%S+) IS TOO SHORT: (%d+) m, NEEDS (%d+) m", 2, "%1 IS TOO SHORT FOR THIS PLANE (%2 m, NEEDS %3 m): PICK ANOTHER" }, { "^%S+ IS TOO SHORT: GOING TO (%S+)", 2, "THAT RUNWAY IS TOO SHORT: GOING TO %1" }, { "^RWY TOO SHORT: CIRC", 2, "THIS RUNWAY IS TOO SHORT: HOLDING, PICK ANOTHER", function() local r = PLAN.dest and AIRPORTS[PLAN.dest]; return M.phase == "AIR" and r and APP(r).tooShort end },
   { "^RESTARTED: HOLDING ON", 2, "THE COMPUTER RESTARTED: HOLDING ON" }, { "^RESTARTED: NO TRIP", 2, "HOLDING HEADING: PICK A DESTINATION", function() return M.phase == "AIR" and M.ap and M.lat == "HDG" and M.hdgSel == FR.rsHdg end },
   { "^FILE DAMAGED: (.+)", 2 }, { "^AIR CURVE (%S+): ", 2, "AIR CURVE %1 CANNOT BE READ: USING DEFAULT" },
@@ -2138,7 +2139,7 @@ function FR.play(k)
   for _, n in ipairs(d[3]) do if not pcall(FR.spk.playNote, d[1], d[2], n) then FR.spk = nil; return end end
 end
 function FR.callouts()
-  if (M.phase == "APPROACH" or M.phase == "FLARE") and S.ra then
+  if (M.phase == "APPROACH" or M.phase == "FLARE" or FR.mlOn() and FR.ml and FR.ml.ldg) and S.ra then
     for _, h in ipairs({ 100, 50, 40, 30, 20, 10 }) do if FR.raOld and FR.raOld > h and S.ra <= h then FR.play("h" .. h) end end
   end
   FR.raOld = S.ra
@@ -2251,7 +2252,8 @@ local TAIL = loadT("/tail.txt", nil) or {}
 if TAIL.v ~= 2 then TAIL = { v = 2 } end
 function FR.tailWatch()
   local ph = M.phase
-  local k = ((ph == "TAKEOFF" and S.V > 30) or (ph == "AIR" and (S.ra or 99) < 6 and (S.vs or 0) > 0)) and "to"
+  local hl = ph == "AIR" and FR.mlOn() and FR.ml and FR.ml.ldg      -- (coming down by hand is a landing, also where it floats up a little)
+  local k = hl and ((S.ra or 99) < 6 and "ldg" or nil) or ((ph == "TAKEOFF" or FR.mlR) and S.V > 30 or not hl and (ph == "AIR" and (S.ra or 99) < 6 and (S.vs or 0) > 0)) and "to"
     or ((ph == "FLARE" or (ph == "ROLLOUT" and S.V > 30)) and "ldg") or nil
   if not k then
     if TAIL.dirty and (ph == "PARKED" or (ph == "AIR" and (S.ra or 0) > 30)) then TAIL.dirty = nil; TAIL.cur = nil; saveT("/tail.txt", { v = 2, to = TAIL.to, ldg = TAIL.ldg }) end
@@ -2856,7 +2858,7 @@ local PROT = {}     -- when each strike protection last held the controls back (
 FR.nf = 2
 local function pitchLaw(pitchT, alphaCmd)
   if FR.tune then pitchT = pitchT + (FR.tune.e or 0) end
-  local pmax = FR.syOn and 50 or FR.mtn and max(CFG.maxPitch, 32) or CFG.maxPitch
+  local mp = FR.mlOn() and FR.mlP; local pmax = mp and mp[2] or FR.syOn and 50 or FR.mtn and max(CFG.maxPitch, 32) or CFG.maxPitch
   if S.optOk and S.ra < 10 and not FR.em and not (FR.tw and S.onGround) then
     -- room left under the tail end (keeping 1.2 m), turned into how much further the nose may come up; the nose is
     -- still swinging when the limit is reached, so count where it will be in 0.7 s (the real plane swung to 0.6 m with 0.3 s)
@@ -2866,7 +2868,7 @@ local function pitchLaw(pitchT, alphaCmd)
     pmax = min(pmax, S.pitch + deg(room / arm)) - clamp(S.q * 0.7, 0, 5)
     if pitchT > pmax then PROT.tail = now() end
   end
-  local pmin = FR.em and -35 or FR.syOn and -60 or CFG.minPitch
+  local pmin = FR.em and -35 or FR.syOn and -60 or mp and mp[1] or CFG.minPitch
   if S.optOk and not S.onGround and S.dnose < CFG.distPark.nose + 1.5 then
     pmin = max(pmin, 1.0)                    -- nose wheel within 1.5 m of the ground in the air: never nose-down
     if pitchT < pmin then PROT.nose = now() end
@@ -2891,10 +2893,10 @@ local function pitchLaw(pitchT, alphaCmd)
   if FR.emO() and FR.em then setSurface("pitch", FR.emEl(pitchT)); return end
   local qm = FR.em and FR.emP.q or FR.syOn and not FR.syLv and 18 or (FR.mtn or S.fpa < -11 and M.phase == "AIR") and 14 or G.qmax
   -- (another aircraft: only as fast as its elevator can stop the nose again, as with the ailerons. Without it a weak one went from stop to stop)
-  if CFG.profile then qm = min(qm, sqrt(2 * max(0.05, 0.3 * CFG.elEff * max(S.V, 20) * S.press) * abs(pitchT - S.pitch))) end
+  if CFG.profile or FR.mlOn() and not FR.mtn then qm = min(qm, sqrt(2 * max(0.05, (CFG.profile and 0.3 or 0.15) * CFG.elEff * max(S.V, 20) * S.press) * abs(pitchT - S.pitch))) end
   -- (the same in the hard bends of a very steep approach: at 14 degrees a second the nose swung past, up and down four times; real flight 2026-12-22)
   if FR.syOn and not FR.syLv then qm = min(qm, sqrt(2 * FR.syT.br * 0.1 * max(S.V, 20) * S.press * abs(pitchT - S.pitch))) end
-  local qCmd = clamp(G.Kth * (pitchT - S.pitch), -qm, qm)
+  local qCmd = clamp((FR.mlOn() and not CFG.profile and not FR.mtn and 0.65 or 1) * G.Kth * (pitchT - S.pitch), -qm, qm)
   -- turn compensation
   qCmd = qCmd + clamp(11 / max(S.V, 10) * math.tan(rad(S.roll)) * sin(rad(abs(S.roll))) * 57.3, 0, 4)
   local e = qCmd - S.q
@@ -2917,6 +2919,7 @@ local function pitchLaw(pitchT, alphaCmd)
   end
   -- landing ahead on one engine: hard and exact. With the usual gain the nose follows a big change late and swings 8 degrees too far
   local kq = FR.em and FR.em.th and FR.emP.kq or FR.syOn and not FR.syLv and FR.syT.kq or G.Kq
+  if FR.mlOn() and not CFG.profile then kq = 1.5 * kq end
   local u = ff + kq * e * sched + I.q.i
   if abs(u) < 1 or u * e < 0 then I.q.i = clamp(I.q.i + e * S.dt * G.Kqi * sched, -0.6, ((FR.prop or M.hard or M.soft) and M.phase == "TAKEOFF" and S.onGround) and 0.95 or M.soft and max(0.6, I.q.i - 0.3 * S.dt) or 0.6) end
   local el = ff + kq * e * sched + I.q.i
@@ -3165,12 +3168,13 @@ local function yawLaw(extra)
 end
 local function fpaLaw(fpaT, kgam, rate)      -- rate: the wanted angle itself changes by so many degrees a second
   -- commanded flight-path rate -> required lift -> angle of attack (inverse of the Sable wing model)
-  local e = fpaT - S.fpa
+  local e, mh = fpaT - S.fpa, FR.mlOn() and FR.ml      -- (mh: flown by hand)
   local R = FR.fpaR or { t = S.clk, f = S.fpa, r = 0 }; FR.fpaR = R      -- how fast the climb angle is changing now (degrees a second)
   if S.clk - R.t > 0.3 then R.r = (S.clk - R.t < 1) and clamp((S.fpa - R.f) / (S.clk - R.t), -15, 15) or 0; R.t = S.clk; R.f = S.fpa end
+  if mh then kgam = mh.k or FR.mlK[1]; rate = nil; if not S.onGround then I.gam.i = clamp(I.gam.i + clamp(e, -3, 3) * S.dt * FR.mlK[6], -5, 5) end; e = e - (R.r - mh.r1) * (mh.k == 0.5 and 0.8 or FR.mlK[5]) end
   if FR.mtn or S.clk - (FR.mtnEnd or -99) < 4 then e = e - R.r * 0.8 end      -- a hard pull has momentum: ease off before the target
   if FR.mtn then FR.mtnEnd = S.clk end
-  if not S.onGround and S.ra > 3 and M.phase ~= "FLARE" and abs(e) < 4 and (not FR.syOn or FR.syLv) then
+  if not S.onGround and S.ra > 3 and M.phase ~= "FLARE" and abs(e) < 4 and (not FR.syOn or FR.syLv) and not mh then
     I.gam.i = clamp(I.gam.i + e * S.dt * G.Kgami, -4, 4)
   end
   if FR.syOn and not FR.syLv then kgam = FR.syT.kg end
@@ -3180,7 +3184,7 @@ local function fpaLaw(fpaT, kgam, rate)      -- rate: the wanted angle itself ch
   -- a tenth less lift than expected it sank 0.8 degrees too steeply and touched 200 m early (real landing, 2026-12-23)
   if rate and S.ra > 1 then local b = S.pitch - S.fpa - S.alphaFor(rad(R.r)) * cos(rad(clamp(S.roll, -60, 60))); I.gam.i = clamp(I.gam.i + (b - I.gam.i) * min(S.dt / (FR.fl.b * (1 + clamp(-(M.flareV or 0) - 5, 0, 4))), 1), -5, 5) end
   if rate then e = e - (R.r - rate) * FR.fl.p end      -- (what it is already doing counts: the plane answers a second late)
-  local gdot = rad(FR.syOn and not FR.syLv and clamp(kgam * (e - (FR.syG or 0) - R.r * FR.syT.tp) + FR.syR, -10, 10) or clamp((kgam or G.Kgam) * e + (rate or 0), -2.5, (FR.mtn or hard) and 8 or M.phase == "FLARE" and 2.5 + 2 * (M.flF or 0) or 2.5))
+  local gdot = rad(FR.syOn and not FR.syLv and clamp(kgam * (e - (FR.syG or 0) - R.r * FR.syT.tp) + FR.syR, -10, 10) or clamp((kgam or G.Kgam) * e + (rate or mh and mh.ff or 0), FR.mlOn() and FR.mlP and (FR.mlP[3] and -10 or -4) or -2.5, FR.mlOn() and FR.mlP and (FR.mlP[3] and 10 or 4) or (FR.mtn or hard) and 8 or M.phase == "FLARE" and 2.5 + 2 * (M.flF or 0) or 2.5))
   T.alpha = S.alphaFor(gdot)
   if FR.syOn and FR.syA then      -- in the bends of a very steep approach: the angle of attack straight from the plan, corrected by how far the path is off
     T.alpha = clamp(FR.syA + (FR.syH1 or 0) + FR.syT.ka * clamp(e, -8, 8), FR.sy.amin, FR.sy.amax); pitchLaw(S.fpa + R.r * FR.syT.td + T.alpha, T.alpha); return
@@ -3814,44 +3818,62 @@ function FR.lim(k, id)
     if k == "fpa" then return -g1, g, -30, 30, a, b end; return -v1, v, -floor(V / 2), floor(V / 2), a, b
   elseif FR.SPD[k] or k == "spd" then return FR.spdLo(), min(CFG.Vmo or 130, 250), 3, 400, "SLOWER THAN IT FLIES: MAY STALL", "FASTER THAN ITS LIMIT (VMO)" end
 end
+-- OVERRIDE by topics: FR.set.risk = the main switch, FR.set.ovN[topic] = stays inside its limits all the same
+FR.OVL = { { "land", "RUNWAY REFUSED" }, { "takeoff", "TAKEOFF REFUSED" }, { "speed", "SPEEDS" }, { "vapp", "APPROACH SPEED" }, { "bank", "BANK" }, { "climb", "CLIMB AND DESCENT" }, { "alt", "ALTITUDE" }, { "gs", "GLIDESLOPE" }, { "final", "FINAL AND TOUCHDOWN" } }
+FR.OVN = {}; for _, v in ipairs(FR.OVL) do FR.OVN[v[1]] = v[2] end
+FR.OVK = { hyd = "takeoff", spd = "speed", vClb = "speed", vCrz = "speed", vDes = "speed", vmo = "speed", vT = "speed", Vr = "speed", V2 = "speed", flap = "speed", dV = "vapp", dVapp = "vapp", maxBank = "bank",
+  climbFpa = "climb", descFpa = "climb", rate = "climb", rfpa = "climb", vs = "climb", fpa = "climb", alt = "alt", gs = "gs", ifDist = "final", fafAgl = "final", aim = "final", tch = "final", patW = "final", land = "land" }
+function FR.ov(k)      -- may this value (or refusal) be overridden now? k: a name from FR.OVK, also as FR.ask gets it: "gs+CITY/36", "landCITY/36"
+  local q = FR.set; if not q.risk then return false end; local n = q.ovN; if not n then return true end
+  return not n[FR.OVK[k] or k:find("^land") and "land" or FR.OVK[k:match("^(%w+)[-+]") or ""] or k]
+end
 function FR.ask(k, s)      -- nil: go on (OVERRIDE is on, and this was ordered twice), else what to say
-  if not FR.set.risk then return s end
+  if not FR.ov(k) then return s end
   local q, t = FR.rkQ, now()
   if q and q.k == k and t >= q.t and t - q.t < (q.ok and 30 or 20) then q.ok, q.t = true, t; return end
   FR.rkQ = { k = k, t = t }; return s .. ". AGAIN = GO"
 end
 function FR.over(k, v, id, no)      -- the same for a value; no = what to say without OVERRIDE
   local lo, hi, LO, HI, a, b = FR.lim(k, id); if v >= lo - 0.001 and v <= hi + 0.001 then return end
-  if not FR.set.risk then return no or "THAT IS THE LIMIT FOR THIS PLANE" end
+  if not FR.ov(k) then return no or "THAT IS THE LIMIT FOR THIS PLANE" end
   if v < LO - 0.001 or v > HI + 0.001 then return ("NOT EVEN WITH OVERRIDE: %g TO %g"):format(LO, HI) end
   return FR.ask(k .. (v < lo and "-" or "+") .. (id or ""), v < lo and a or b)
 end
-function FR.rkClamp(k, v, id) local lo, hi, LO, HI = FR.lim(k, id); if FR.set.risk then lo, hi = min(lo, LO), max(hi, HI) end; return clamp(v, lo, hi) end
+function FR.rkClamp(k, v, id) local lo, hi, LO, HI = FR.lim(k, id); if FR.ov(k) then lo, hi = min(lo, LO), max(hi, HI) end; return clamp(v, lo, hi) end
 function FR.rkAdd(id)      -- this runway is landed on whatever speaks against it
   local z = FR.nfBad(id); if z then FR.nfSkip[z] = true; FR.nfUse(); for _, r in pairs(AIRPORTS) do r.hmK = nil end end
   FR.set.rk = FR.set.rk or {}; FR.set.rk[id] = true; saveT("/apset.txt", FR.set); FR.appC = nil
 end
+function FR.ovTidy()      -- everything that may not be overridden (any more) goes back inside the normal limits
+  local q, M = FR.set, FR.M; local function c(k, s, id) if not s or FR.ov(k) then return s end; local lo, hi = FR.lim(k, id); return clamp(s, lo, hi) end
+  M.rate, M.rateA = c("rate", M.rate), c("rfpa", M.rateA); if M.vert == "VS" then M.vsSel = c("vs", M.vsSel) elseif M.vert == "FPA" and not M.liftT then M.fpaSel = c("fpa", M.fpaSel) end
+  if not FR.ov("land") then q.rk = nil end
+  if q.Vmo then q.Vmo = c("vmo", q.Vmo); CFG.Vmo = q.Vmo end
+  if q.maxBank and not FR.ov("maxBank") then q.maxBank = c("maxBank", q.maxBank); CFG.maxBank = q.maxBank; if CFG.profile then CFG.maxBank0 = max(FR.nrm.bank, CFG.maxBank) end end
+  for _, k in ipairs({ "vClb", "vCrz", "vDes", "Vr", "V2", "climbFpa", "descFpa", "gs", "dVapp" }) do q[k] = c(k, tonumber(q[k])) end
+  for k in pairs(FR.ANG) do CFG[k] = q[k] or FR.nrm[k] end; FR.tosPut()
+  if M.spdSelMode then M.spdSel = c("spd", M.spdSel) end
+  for id, r in pairs(AIRPORTS) do if r.app then for k in pairs(FR.RKA) do r.app[k] = c(k, tonumber(r.app[k]), id) end end end; saveApts()
+end
+function FR.ovPut() FR.appC = nil; saveT("/apset.txt", FR.set); FR.vapSync(); if FR.M.phase == "AIR" and PLAN.dest then FR.destNew = true end end
 function FR.setRisk(on)
   if FR.late() then return "TOO LATE: ON FINAL APPROACH" end
-  local q = FR.set; q.risk = on or nil; FR.rkQ = nil
-  if not on then      -- back inside the normal limits, all of it
-    do local M = FR.M; local function v(k, x) if not x then return x end; local lo, hi = FR.lim(k); return clamp(x, lo, hi) end
-      M.rate, M.rateA = v("rate", M.rate), v("rfpa", M.rateA); if M.vert == "VS" then M.vsSel = v("vs", M.vsSel) elseif M.vert == "FPA" and not M.liftT then M.fpaSel = v("fpa", M.fpaSel) end end
-    q.rk = nil; local function c(k, s, id) if s then local lo, hi = FR.lim(k, id); return clamp(s, lo, hi) end end
-    if q.Vmo then q.Vmo = c("vmo", q.Vmo); CFG.Vmo = q.Vmo end
-    if q.maxBank then q.maxBank = c("maxBank", q.maxBank); CFG.maxBank = q.maxBank; if CFG.profile then CFG.maxBank0 = max(FR.nrm.bank, CFG.maxBank) end end
-    for _, k in ipairs({ "vClb", "vCrz", "vDes", "Vr", "V2", "climbFpa", "descFpa", "gs", "dVapp" }) do q[k] = c(k, tonumber(q[k])) end
-    for k in pairs(FR.ANG) do CFG[k] = q[k] or FR.nrm[k] end; FR.tosPut()
-    if M.spdSelMode then M.spdSel = c("spd", M.spdSel) end
-    for id, r in pairs(AIRPORTS) do if r.app then for k in pairs(FR.RKA) do r.app[k] = c(k, tonumber(r.app[k]), id) end end end; saveApts()
-  end
-  FR.appC = nil; saveT("/apset.txt", q); FR.vapSync(); if M.phase == "AIR" and PLAN.dest then FR.destNew = true end
-  return on and "OVERRIDE ON: WARNINGS CAN BE IGNORED" or "OVERRIDE OFF: NORMAL LIMITS AGAIN"
+  FR.set.risk = on or nil; FR.rkQ = nil; FR.ovTidy(); FR.ovPut()
+  return on and (FR.set.ovN and FR.ovSay() or "OVERRIDE ON: WARNINGS CAN BE IGNORED") or "OVERRIDE OFF: NORMAL LIMITS AGAIN"
 end
+function FR.setOv(g, on)      -- one topic (nil = all of them): may OVERRIDE touch it?
+  if FR.late() then return "TOO LATE: ON FINAL APPROACH" end
+  local q = {}; for _, v in ipairs(FR.OVL) do local x = v[1]; if g == nil or g == x then q[x] = not on or nil else q[x] = FR.set.ovN and FR.set.ovN[x] or nil end end
+  FR.set.ovN = next(q) and q or nil; FR.rkQ = nil; FR.ovTidy(); FR.ovPut()
+  if not g then return on and "OVERRIDE MAY CHANGE EVERYTHING" or "EVERYTHING STAYS SAFE. NOW CHOOSE WHAT NOT" end
+  return FR.OVN[g] .. (on and (FR.set.risk and ": LIMITS CAN BE IGNORED" or ": FREE WHEN OVERRIDE IS ON") or ": NORMAL LIMITS")
+end
+function FR.ovN() local n = 0; for _, v in ipairs(FR.OVL) do if not (FR.set.ovN and FR.set.ovN[v[1]]) then n = n + 1 end end; return n, #FR.OVL end
+function FR.ovSay() local n, m = FR.ovN(); return "OVERRIDE IS " .. (FR.set.risk and "ON" or "OFF") .. (n < m and (", FOR %d OF %d"):format(n, m) or "") end
 function FR.tosPut() for k, q in pairs(FR.TOS) do local n, v = FR.nrm[k], FR.set[k]; CFG[k] = v and round(FR.rkClamp(k, v)) or n end end
 FR.tosPut()
 function FR.spdOf(k)      -- the speed chosen for a part of the flight; nil = automatic
-  local v = tonumber(FR.set[k]); if v and FR.set.risk then return clamp(v, 3, 400) end; return v and clamp(v, FR.spdLo(), max(CFG.Vmo, FR.spdLo())) or nil
+  local v = tonumber(FR.set[k]); if v and FR.ov(k) then return clamp(v, 3, 400) end; return v and clamp(v, FR.spdLo(), max(CFG.Vmo, FR.spdLo())) or nil
 end
 function FR.spdAuto(k) return (k == "vClb") and max(CFG.Vclb, FR.vMin()) or (k == "vDes") and FR.spdOf("vCrz") or FR.vCrzAuto() end
 function FR.vCrzAuto()      -- what the computer would cruise at, in the air of the cruise altitude
@@ -3865,7 +3887,7 @@ end
 function FR.vCrzTop() local p = pressAt(clamp(PLAN and PLAN.crz or CFG.crzAlt or 140, 0, CFG.ceiling)); return max(min(FR.vAt(CFG.alphaCrz or -2, p), FR.prop and 0.96 * (FR.propV(p) or 0) or 1e9), CFG.Vcrz, FR.vAt(FR.aLim(), p)) end
 function FR.setFly(k, v)
   local S1, A1 = FR.SPD[k], FR.ANG[k]
-  if v and FR.set.risk and (S1 or A1 or FR.TOS[k] or k == "gs" or k == "dVapp") then local e = FR.over(k, v); if e then return e end end
+  if v and FR.ov(k) and (S1 or A1 or FR.TOS[k] or k == "gs" or k == "dVapp") then local e = FR.over(k, v); if e then return e end end
   if FR.TOS[k] then
     if FR.first then return "FIRST FLIGHT: IT FINDS THIS SPEED BY ITSELF" end
     if not S.onGround or M.phase == "TAKEOFF" or M.phase == "ROLLOUT" then return "ONLY BEFORE THE TAKEOFF" end
@@ -3892,7 +3914,7 @@ function FR.setFly(k, v)
   elseif k == "dVapp" then      -- the usual approach speed, as a difference from what the computer takes for the weight
     if FR.late() then return "TOO LATE: ON FINAL APPROACH" end
     local lo, hi = FR.vapLim(); if v == 0 then v = nil end
-    if FR.set.risk then lo, hi = -1e9, 1e9 end
+    if FR.ov(k) then lo, hi = -1e9, 1e9 end
     if v and v < lo then return "SLOWER IS NOT SAFE FOR THIS PLANE" elseif v and v > hi then return "FASTER IT WOULD LAND ON THE NOSE WHEEL" end
     FR.set.dVapp = v; saveT("/apset.txt", FR.set); FR.vapSync()
     return ("VAPP %d m/s%s"):format(round(FR.nrm.Vapp - (FR.lfSub or 0) + (v or 0)), not v and " (AUTO)" or v < 0 and ": SHORTER LANDING, A LITTLE HARDER" or ": NEEDS A LONGER RUNWAY")
@@ -3909,13 +3931,13 @@ function FR.appSet(id, k, v)
   local r = AIRPORTS[id]; if not r then return id and "NO RUNWAY " .. id or "NO DESTINATION CHOSEN" end
   if PLAN.dest == id and k ~= "maAlt" and FR.late() then return "TOO LATE: ON FINAL APPROACH" end      -- (that height is only used at a go-around)
   local L = APPLIM[k]; r.app = r.app or {}
-  if v and FR.set.risk and FR.RKA[k] and not (k == "gs" and v > L[2] and FR.set.ext) then local e = FR.over(k, v, id); if e then return e end end
+  if v and FR.ov(k) and FR.RKA[k] and not (k == "gs" and v > L[2] and FR.set.ext) then local e = FR.over(k, v, id); if e then return e end end
   FR.appC = nil; if k == "gs" then r.app.sd = nil end
   if k == "gs" and v and v > L[2] and FR.set.ext then r.app.sd = round(clamp(v, 12, 45)); v = nil      -- a very steep one
   elseif k == "gs" and v then v = FR.rkClamp(k, round(v * 10) / 10)
-  elseif k == "dV" and v then local lo, hi = FR.vapLim(); v = FR.set.risk and FR.rkClamp(k, round(v)) or clamp(round(v), lo, hi)
+  elseif k == "dV" and v then local lo, hi = FR.vapLim(); v = FR.ov(k) and FR.rkClamp(k, round(v)) or clamp(round(v), lo, hi)
   elseif k == "vT" and v then v = FR.rkClamp(k, round(v))
-  elseif v and (k == "aim" or FR.set.risk and FR.RKA[k]) then v = FR.rkClamp(k, v, id)
+  elseif v and (k == "aim" or FR.ov(k) and FR.RKA[k]) then v = FR.rkClamp(k, v, id)
   elseif k == "maAlt" and v then v = round(clamp(v, r.elev + CFG.gearOffset + 50, CFG.ceiling - 10))
   elseif k == "ifDist" and v then local lo = FR.lim(k, id); v = clamp(v, lo, max(lo, L[2]))
   elseif L and v then v = clamp(v, L[1], L[2]) end
@@ -4022,7 +4044,7 @@ end
 function FR.vMin() return min(FR.vAt(FR.aLim()), 160 * (FR.sv or 1)) end
 -- the same in a turn: the wings carry 1/cos(bank) of the weight
 function FR.vTurn(b) return min(FR.vAt(FR.aLim() + ((FR.aLim() >= 9) and (FR.set.ext and FR.ext.a or 2) or 0)) / cos(rad(min(abs(b or 0), 45))), 170 * (FR.sv or 1)) end
-function FR.vMaxLevel() local lo = max(CFG.Vcrz, FR.vMin()); return max(clamp(min(FR.vAt(CFG.alphaCrz or -2), FR.prop and FR.propV() or 1e9), lo, max(CFG.Vmo, lo)), FR.set.risk and max(FR.spdOf("vCrz") or 0, FR.spdOf("vDes") or 0) or 0) end
+function FR.vMaxLevel() local lo = max(CFG.Vcrz, FR.vMin()); return max(clamp(min(FR.vAt(CFG.alphaCrz or -2), FR.prop and FR.propV() or 1e9), lo, max(CFG.Vmo, lo)), FR.ov("spd") and max(FR.spdOf("vCrz") or 0, FR.spdOf("vDes") or 0) or 0) end
 -- ===== what propellers can do =====
 -- Their thrust gets less the faster they fly and the thinner the air is, so they have a top speed, a steepest climb and a top height of their own.
 function FR.propK0() local p = pressAt(CFG.groundY + CFG.gearOffset); local s = FR.propGive(0, p, true); return 43200 * (S.mass or CFG.mass or 2106) / CFG.ref.mass / s end      -- CFG.thrK standing on the ground
@@ -4113,7 +4135,7 @@ function FR.fit()
   if not ac.Vapp then FR.nrm.Vapp = CFG.Vapp end; FR.vapWas = nil; FR.vapSync()
   if not ac.flareH then CFG.flareH = max(20 * FR.sv, 8) end
   if not ac.Vmo and not FR.set.Vmo then CFG.Vmo = round(clamp(130 * FR.sv, 1.5 * CFG.Vclb, 220)) end
-  CFG.maxBank0 = CFG.maxBank0 or CFG.maxBank; CFG.maxBank = FR.set.risk and FR.set.maxBank or min(FR.set.maxBank or CFG.maxBank0, FR.bankLim()); CFG.maxBankApp = min(20, CFG.maxBank)
+  CFG.maxBank0 = CFG.maxBank0 or CFG.maxBank; CFG.maxBank = FR.ov("maxBank") and FR.set.maxBank or min(FR.set.maxBank or CFG.maxBank0, FR.bankLim()); CFG.maxBankApp = min(20, CFG.maxBank)
   -- weak elevators: normal speed must leave them some travel
   local va = v9 * 0.592 / (FR.A0 + CFG.liftB * sin(rad(max(FR.aLim() - 2, 1)))); if not ac.Vcrz then CFG.Vcrz = max(CFG.Vcrz, round(va)); CFG.Vclb = max(CFG.Vclb, CFG.Vcrz); CFG.Vdes = max(CFG.Vdes, CFG.Vcrz) end
   CFG.Vref = 65 * FR.sv; CFG.massG = S.mass * S.grav
@@ -4383,14 +4405,14 @@ local function rwyUnder(latMax, hdgMax)
 end; FR.rwyUnder = rwyUnder
 local function startTakeoff(force, dry)      -- dry: only look, change nothing: gives back what a takeoff now would be refused or warned with
   local function no(s) if dry then return s end; msg(s) end
-  if not FUEL.hydOk then if dry or not FR.set.risk then return no("NO CONTROL POWER - takeoff refused") end; local e = FR.ask("hyd", "CONTROLS HAVE NO POWER: IT WILL CRASH"); if e then return no(e) end end
+  if not FUEL.hydOk then if dry or not FR.ov("hyd") then return no("NO CONTROL POWER - takeoff refused") end; local e = FR.ask("hyd", "CONTROLS HAVE NO POWER: IT WILL CRASH"); if e then return no(e) end end
   if FR.prop then for i, e in ipairs(ENG) do if not e.w and not e.find() then return no("SPEED CONTROL OF PROPELLER " .. i .. " NOT FOUND") end end end
   if not S.onGround then return no("not on ground") end
   local vt = not force and FR.ao and FR.aoAll("veto", "takeoff"); if vt then return no(vt) end
   -- what the self-test found: said once, the same command again within 20 s goes. Only a missing control surface refuses
   local sw, never = FR.stWarn()
   if sw and dry then return sw end
-  if never and FR.set.risk then never = nil; sw = sw .. ". AGAIN = GO" end
+  if never and FR.ov("hyd") then never = nil; sw = sw .. ". AGAIN = GO" end
   if sw and not force and (never or FR.stW ~= sw or now() - (FR.stT or 0) > 20) then FR.stW, FR.stT = sw, now(); msg(sw); return end
   FR.hmPre(); local thin = FR.thin(PLAN.dest and AIRPORTS[PLAN.dest])
   if thin and dry then return thin end
@@ -4559,7 +4581,7 @@ function FR.othEnd(id)      -- " (TRY LAKE/22)", if the other end of this runway
   local n = id:match("^(.-)/"); if n then for k in pairs(AIRPORTS) do if k ~= id and k:match("^(.-)/") == n and not FR.noUse(k) then return " (TRY " .. k .. ")" end end end
   return "" end
 function FR.hmWall(id)      -- a hill of the map (not one typed in) that no way in passes; true, and the message, if so
-  if FR.set.risk and FR.set.rk and FR.set.rk[id] then return false end
+  if FR.ov("land") and FR.set.rk and FR.set.rk[id] then return false end
   local z = not S.onGround and FR.nfBad(id); if z then msg("NO-FLY ZONE " .. z .. " BEFORE " .. id .. ": NOT FLOWN THERE" .. FR.othEnd(id)); return true end
   local r = AIRPORTS[id]; if not r or not FR.hmT or r.hmNo or r.tops and #r.tops > 0 then return false end
   FR.hmDo(id); local A = APP(r); if not A.obsBad or A.nfBad then return false end
@@ -4826,6 +4848,7 @@ local function goAround(why)
   FR.bootLow, FR.upF = nil, nil; M.hold = nil; FR.lgNo = FR.lgNo or "IT NEEDED MORE THAN ONE TRY"
   M.gaGndT = now()      -- the wheels may brush the ground while the engines spool up: that is not a landing
   M.roRw = nil
+  if FR.mlOn() then FR.keyT = nil; M.spdSelMode = false; if PLAN.dest and AIRPORTS[PLAN.dest] then M.auto = true end end      -- (flown by hand so far: the autopilot takes the trip up again)
   M.phase = "AIR"; M.ap = true; I.gam.i = 0; M.athr = "SPD"; M.desCap = nil; FR.ifX = nil
   setFlap(CFG.flapTO)
   local rw = PLAN.dest and AIRPORTS[PLAN.dest]
@@ -4895,6 +4918,7 @@ end
 function FR.groundTick()
   local ph, G0 = M.phase, FR.gnd
   local rw
+  if FR.lh and not FR.mlOn() and ph ~= "ROLLOUT" then FR.lh = nil end
   if ph == "TAKEOFF" then rw = rwyDep and rwyDep.id and AIRPORTS[rwyDep.id]
   elseif ph == "APPROACH" or ph == "FLARE" then rw = PLAN.dest and AIRPORTS[PLAN.dest]
   elseif ph == "ROLLOUT" then rw = (M.roRw and M.roRw.elev and M.roRw) or nil end
@@ -4918,6 +4942,7 @@ function FR.groundTick()
     return
   end
   G0.n = 0
+  if FR.lh and ph == "AIR" then groundY = FR.lh.y or groundY; return end
   if ph == "AIR" and FR.gd and FR.gd.y and S.t - FR.gd.t < 2.5 then groundY = FR.gd.y; return end      -- radar: at once
   if ph == "AIR" and (now() - G0.t > 1 or FR.em and S.ra < -1.5) then
     G0.t = now(); G0.off = nil
@@ -6087,6 +6112,294 @@ function FR.ctCmd(a)      -- controls | controls move|turn pitch|roll|yaw | cont
   local L = {}; for _, q in ipairs({ "pitch", "roll", "yaw" }) do if FR.ctRev(q) then L[#L + 1] = FR.ctN[q] end end; for i, e in ipairs(FR.ctList()) do if e.rev then L[#L + 1] = "FLAP " .. i end end
   return #L > 0 and "TURNED ROUND SINCE SETUP: " .. table.concat(L, ", ") or "CONTROLS: AS IN SETUP"
 end
+-- ===== FLYING BY HAND: NORMAL LAW =====
+-- As in an Airbus: the keys (or the stick) ask for a turn rate and for a gentle pull or push, not for a position of the surfaces. Let go, the plane keeps its path. Every
+-- protection has a switch of its own (FR.set.mlN[k] = off); they belong to flying by hand only and have nothing to do with OVERRIDE.
+FR.mlK = { 0.1, 1.6, 0.27, 0.9, 2, 0.2, 0, 0.6 }      -- path by hand: how hard it follows, how slowly the nose swings; soft landing: sink allowed per metre of height, and on the ground; how much the present bend counts; how fast it trims
+FR.MLP = { { "bank", "BANK" }, { "nose", "NOSE ANGLE" }, { "slow", "TOO SLOW" }, { "fast", "TOO FAST" }, { "g", "HARD PULLS" }, { "soft", "SOFT LANDING" }, { "gnd", "PULL UP" } }
+FR.MLN = {}; for _, v in ipairs(FR.MLP) do FR.MLN[v[1]] = v[2] end
+-- (PULL UP is the other way round: near the ground it only warns, and steers away by itself when he switches that on. Flying close to hills is his business)
+function FR.mp(k) if k == "gnd" then return FR.set.mlG == true end; return not (FR.set.mlN and FR.set.mlN[k]) end      -- is this protection on?
+function FR.setMp(k, on)      -- k = nil: all of them
+  if k == "gnd" then FR.set.mlG = on or nil; saveT("/apset.txt", FR.set); return on and "PULL UP ON: IT STEERS AWAY FROM THE GROUND" or "PULL UP OFF: IT ONLY WARNS" end
+  if k == nil then FR.set.mlG = nil end
+  local q = {}; for _, v in ipairs(FR.MLP) do local x = v[1]; if x == "gnd" then elseif k == nil or k == x then q[x] = not on or nil else q[x] = not FR.mp(x) or nil end end
+  FR.set.mlN = next(q) and q or nil; saveT("/apset.txt", FR.set)
+  return (k and FR.MLN[k] or "ALL") .. " PROTECTION" .. (k and "" or "S") .. (on and " ON" or " OFF: IT CAN CRASH")
+end
+function FR.mlSay() local n = 0; for _, v in ipairs(FR.MLP) do if v[1] ~= "gnd" and FR.mp(v[1]) then n = n + 1 end end; return ("PROTECTIONS BY HAND: %d OF %d ON, PULL UP %s"):format(n, #FR.MLP - 1, FR.mp("gnd") and "ON" or "OFF") end
+function FR.mlOn() return M.lat == "MAN" and M.vert == "MAN" and M.phase == "AIR" end
+function FR.mlTake()      -- the pilot takes it: from the bank and the path it has now, without a jump
+  if M.phase == "APPROACH" then setFlap(CFG.flapTO) end
+  M.ap = false; M.auto = false; M.apprArmed = false; M.lat = "MAN"; M.vert = "MAN"; M.hold = nil; M.liftT = nil; M.gaT = nil; FR.keyT = now()
+  M.bankT, M.fpaT, M.fpaS = S.roll, S.fpa, S.fpa; FR.ml = nil; if M.phase == "APPROACH" then M.phase = "AIR" end
+  if M.athr ~= "OFF" then M.athr = "SPD"; local hi = floor((CFG.Vmo or 130) - 4); M.spdSel = clamp(round(S.V), min(round(FR.vTurn(0) * 1.1), hi), hi) end
+  msg("YOU ARE FLYING")
+end
+-- the runway he is lining up with: near its line, flying its way, not too high for it. With the ground protection off, or here, nothing keeps the plane off the ground
+function FR.mlRwy()
+  local b, bd, al, off; local h = max(S.ra, 0)
+  for id, r in pairs(AIRPORTS) do if r.len and not r.tmp then
+    local dx, dz = rwyDir(r); local a, l = (S.x - r.x) * dx + (S.z - r.z) * dz, (S.x - r.x) * (-dz) + (S.z - r.z) * dx
+    local far = max(-a, 0); local e = abs(wrap180(S.trk - r.crs))
+    if a > -7000 * FR.sv and a < r.len and abs(l) < 40 + far * 0.12 and e < 12 + min(far / 60, 25) and S.y - (r.elev or S.y) - CFG.gearOffset < 60 + (far + 300) * 0.16 and (not bd or abs(l) + far * 0.02 < bd) then b, bd, al, off = id, abs(l) + far * 0.02, a, l end end end
+  return b, b and AIRPORTS[b], al, off
+end
+function FR.mlDev()      -- the runway he is lining up with: id, metres before it, metres right of its line, metres above the glide path
+  local L = FR.ml; if not (L and L.ldg and FR.mlOn() and L.rw) then return end
+  local A = APP(L.rw); local d = -(L.al or 0); return L.id, d, L.off or 0, S.y - ((A.elevC or S.y) + max(d + (A.aim or 200), 0) * (A.stp and 0.0524 or A.tan or 0.0524))
+end
+function FR.mlOff() local t = {}; for _, v in ipairs(FR.MLP) do if v[1] ~= "gnd" and not FR.mp(v[1]) then t[#t + 1] = v[2] end end; return t end      -- the protections that are switched off
+function FR.mlBank()      -- how far it banks: kept hands off, and with the key held (what the wings and the elevator can hold at this speed and height, at most 67)
+  if not FR.mp("bank") then return 80, 80 end
+  local b = deg(math.acos(clamp(1.05 * FR.vSlow() / clamp(S.V, 5, CFG.Vmo or 130), 0, 1)))
+  if CFG.elCv and CFG.qDamp and CFG.qDamp > 0 then b = min(b, deg(sqrt(max(0.5 * CFG.elEff * S.V * max(S.press, 0.3) / CFG.qDamp, 0) * S.V / (11 * 57.3)))) end
+  b = clamp(b, 15, 67); return min(33, b), b
+end
+-- near the ground by hand: words only. Sinking towards it, or a hill ahead that a radar in the nose or the height map knows
+function FR.mlWarn(ldg)
+  if FR.mlWt and S.clk - FR.mlWt < 0.4 and S.clk >= FR.mlWt then return end; FR.mlWt = S.clk
+  local w = not ldg and S.ra > -1 and S.vs < -2 and S.ra < 150 and S.ra / -S.vs < 5 and "PULL UP" or nil
+  if not ldg and not w then
+    local A = FR.ga; if A and S.t - A.t < 1.5 and A.d < max(S.V, 20) * 6 then w = "HILL AHEAD" end
+    local D = FR.gd; local up = D and D.y and S.t - D.t < 2.5 and (D.v or 0) - S.vs or 0; if up > 3 and (D.v or 0) > 1 and S.ra / up < 6 then w = "HILL AHEAD" end      -- (the ground below comes up)
+    local vx, vz = S.V * cos(rad(S.fpa)) * sin(rad(S.trk)), -S.V * cos(rad(S.fpa)) * cos(rad(S.trk))
+    if not w and S.V > 10 then for i = 1, 6 do local h = FR.hGr(S.x + vx * i, S.z + vz * i); if h and h > S.y - CFG.gearOffset + S.vs * i then w = "HILL AHEAD"; break end end end end
+  if w and w ~= FR.mlWs and S.clk - (FR.mlWm or -99) > 5 then FR.mlWm = S.clk; msg(w) end
+  FR.mlWs = w; M.pullUp = w ~= nil
+end
+-- LAND HERE: down on open ground, anywhere, with the same help as above a runway. How high the ground is there: a radar below knows it, else the
+-- height map, else the height of the land where it stood last. He can correct it; and below that height it goes on sinking gently until the wheels touch
+function FR.lhSet(a, v)
+  if a == "off" then local on = FR.lh; FR.lh = nil; return on and "LAND HERE IS OFF" or "LAND HERE WAS NOT ON" end
+  if not FR.mlOn() then return "LAND HERE: ONLY WHEN YOU FLY BY HAND" end
+  local H = FR.lh or { t = S.clk }; FR.lh = H
+  if a == "y" and v then H.y = floor(clamp(v, -64, CFG.ceiling)); H.src = "you"; H.un = nil
+  elseif a == "by" and v then H.y = floor(clamp((H.y or groundY) + v, -64, CFG.ceiling)); H.src = "you"; H.un = nil
+  elseif not H.y then local m = FR.hGr(S.x, S.z); H.y = floor((m and m < S.y - CFG.gearOffset and m or groundY) + 0.5); H.src = m and "map" or "guess" end
+  return ("LAND HERE: GROUND AT Y %d%s"):format(H.y, H.src == "guess" and ", A GUESS: CHECK IT" or "")
+end
+function FR.mlTick(ix, iy, dt)      -- ix: -1 left .. 1 right, iy: -1 nose down .. 1 nose up. Gives back the angle of the path it flies
+  local L = FR.ml; if not L then L = { rb = 0, rf = 0, r1 = 0, b = S.roll, f = S.fpa, fx = S.fpa }; FR.ml = L; M.bankT, M.fpaT = S.roll, S.fpa end
+  if abs(M.bankT - L.b) > 0.01 then L.b = M.bankT end; if abs(M.fpaT - L.f) > 0.01 then L.f = M.fpaT; L.fx = L.f; L.r1, L.rf = 0, 0 end      -- (set from outside)
+  -- near the ground and lined up with a runway: he is landing
+  if not L.rt or S.clk - L.rt > 0.5 or S.clk < L.rt then L.rt = S.clk; L.id, L.rw, L.al, L.off = FR.mlRwy() end
+  if ix ~= 0 or iy ~= 0 then L.tx = S.clk end
+  local lh = FR.lh; if lh then L.id, L.rw, L.al, L.off = nil, nil, 0, 0
+    if FR.gd and FR.gd.y and S.t - FR.gd.t < 2.5 then lh.y, lh.src, lh.un = floor(FR.gd.y + 0.5), "radar", nil; groundY = FR.gd.y
+    else
+      if lh.src ~= "you" then local m = FR.hGr(S.x, S.z); if m and m < S.y - CFG.gearOffset + 1 then lh.y, lh.src = floor(m + 0.5), "map" elseif lh.src == "radar" then lh.src = "guess" end end
+      if S.y - CFG.gearOffset - lh.y < -1 then lh.y = floor(S.y - CFG.gearOffset); lh.un = S.clk end      -- (sunk through it and nothing touched: the ground is lower, and nobody knows how much)
+      if lh.un then S.optOk = false end      -- (so the tail and nose wheel limits, reckoned from that height, may not hold the nose)
+      groundY = lh.y end
+    S.ra = S.y - CFG.gearOffset - groundY end
+  local rw = L.rw; if rw and rw.elev and (L.al > -2500 or S.ra < 60) then groundY = FR.rwElev(rw, S.x, S.z); S.ra = S.y - CFG.gearOffset - groundY end
+  local ldg = rw and S.ra < 25 + max(-(L.al or 0), 0) * 0.16 or lh and S.ra < 120 or false; L.ldg = ldg
+  local up0 = S.clk - (FR.mlUp or -99) < 10      -- just off the ground
+  if not ldg and not up0 then S.optOk = false end      -- (flying low is no landing: the limits for the tail and the nose wheel would hold the nose, over ground whose height is often only a guess)
+  local low = S.ra < 25 and (ldg or up0)
+  -- bank: the rate builds up in half a second, and stops where the plane is when he lets go
+  local B0, B1 = FR.mlBank(); if low and FR.mp("bank") then B1 = min(B1, clamp(10 + S.ra, 10, 33)); B0 = min(B0, B1) end
+  -- banked further than the plane can carry itself there (the elevator at its stop, or it sinks below the path he wants): the limit comes back until it holds, and opens again slowly
+  if FR.mp("bank") then
+    local bad = abs(S.roll) > 28 and (S.fpa < min(L.f, 0) - 0.8 or (surfCmd.pitch or 0) * (CFG.sign.pitch or 1) > 0.92 and S.fpa < L.f - 0.5)
+    L.bw = bad and (L.bw or 0) + dt or 0; L.bx = L.bw > 0.4 and max(min(L.bx or 90, abs(S.roll) + 1) - 9 * dt, 28) or min((L.bx or 90) + (abs(S.roll) < 25 and 15 or 1) * dt, 90)
+    B1 = min(B1, L.bx); if FR.mp("gnd") and not ldg then B1 = min(B1, clamp(18 + (S.ra - 12) * 1.1, 18, 90)) end
+    if L.gb and S.clk - L.gb < 1.5 then B1 = min(B1, L.gm or 20) end; B0 = min(B0, B1) end
+  L.B0, L.B1 = B0, B1
+  local pr = clamp(min(G.pmax * 1.5, 0.7 * CFG.ailEff * max(S.V, 8) * max(S.press, 0.3) / max(CFG.pDamp, 0.02)), 4, 15)
+  if ix ~= 0 then
+    L.rb = L.rb + (ix * pr - L.rb) * min(dt / 0.4, 1); local lim = B0 + (B1 - B0) * abs(ix); local b = L.b + L.rb * dt
+    if abs(b) > lim and b * ix > 0 then b = max(lim, abs(L.b) - pr * dt) * (b > 0 and 1 or -1) end
+    L.b = clamp(b, S.roll - 3 * pr, S.roll + 3 * pr); if L.b * ix < min(S.roll * ix, lim) then L.b = min(S.roll * ix, lim) * ix end; L.hb = ix
+  else
+    if L.hb then local p = (S.p or 0) * L.hb > 0 and S.p or 0; L.hb = nil; local c = S.roll + clamp(p * 1.2, -12, 12); L.b = clamp(L.b, c - 3, c + 3) end; L.rb = 0      -- (where it rolls out to by itself)
+    if abs(L.b) > B0 then L.b = max(abs(L.b) - 0.6 * pr * dt, B0) * (L.b > 0 and 1 or -1) elseif abs(L.b) < 3 then L.b = L.b * (1 - min(dt, 1)) end
+  end
+  -- path: a pull of a quarter of the weight (without HARD PULLS: up to one and a half times it)
+  local hard = not FR.mp("g"); local V = max(S.V, 15); local pf = clamp(57.3 * S.grav * (hard and 0.9 or 0.25) / V, hard and 4 or 1.2, hard and 10 or 4)
+  if ldg and S.ra < 40 and not hard then pf = max(pf * FR.mlK[8], 0.8) end      -- (finer near the runway: the nose has to swing six degrees for a quarter of the weight, and that takes its time)
+  -- what the plane can really do: the nose swings first (that takes tau seconds), then the path bends. fx is where the path should be now, f where it ends up when he lets go now
+  local tau = clamp(FR.mlK[2] * sqrt(max(S.alphaFor(rad(pf)) - S.alphaFor(0), 0.5) / max(0.5 * CFG.elEff * V * max(S.press, 0.3), 0.5)), 0.4, 2.5)
+  L.rf = L.rf + ((iy * (L.lm or 0) < 0 and 0 or iy) * pf - L.rf) * min(dt / 0.25, 1);      -- (a key against a protection is not counted)
+  if iy ~= 0 then L.tk = S.clk elseif abs(L.rf) < 0.02 then L.rf = 0 end
+  L.r1 = L.r1 + (L.rf - L.r1) * min(dt / tau, 1); L.fx = clamp(L.fx + L.r1 * dt, S.fpa - 2.5, S.fpa + 2.5); L.f = L.fx + L.r1 * tau
+  -- up to 33 degrees of bank the height is held by itself; steeper, the wings carry no more than there, and he pulls himself
+  if abs(S.roll) > 34 then local d = deg(S.grav / V) * (1 - cos(rad(min(abs(S.roll), 85))) / 0.839) * dt; L.fx = L.fx - d; L.f = L.f - d end
+  -- the flare: from 15 m on the nose slowly wants down, he pulls against it
+  if ldg and S.ra < 15 and S.vs < 0 and L.al > -800 then L.fx = L.fx - 0.25 * dt; L.f = L.f - 0.25 * dt end
+  local f, a = L.f, S.alphaFor and S.alphaFor(0) or 4
+  -- protections
+  if FR.mp("nose") then f = clamp(f, -15 - a, 30 - a) else f = clamp(f, -60, 60) end
+  local why
+  if FR.mp("slow") then
+    local vs = max(FR.vSlow(S.roll), FR.vLO and min(0.85 * FR.vLO, FR.vMin()) or 0); L.vs = vs
+    local vp = S.V - clamp(S.grav * sin(rad(S.fpa)), 0, 4)      -- (climbing it will be slower in a second)
+    if vp < 1.08 * vs and not (ldg and S.ra < 20) then local t = clamp((vp - 1.02 * vs) / (0.06 * vs), -2, 1) * 4; if f > t then f = t; why = "SLOW" end end
+    if S.V < (L.why == "GROUND" and 1.2 or 1.04) * vs and M.athr == "OFF" and not (ldg and S.ra < 25 and iy >= 0 and S.fpa < 0) then L.ft = S.clk; if not L.fl then L.fl = true; if (M.thrMan or 0) < 0.95 then L.fm = true; msg("TOO SLOW: FULL THRUST") end end end
+    if L.fl and (M.athr ~= "OFF" or S.V > 1.1 * vs and S.clk - L.ft > 1.5) then L.fl = nil; if L.fm then L.fm = nil; if M.athr == "OFF" then msg("YOUR THRUST AGAIN") end end end
+    if S.ra > 20 or not ldg then local al = S.alphaFor(0); if al > CFG.alphaProt then f = min(f, S.fpa - (al - CFG.alphaProt) * 0.5); why = "SLOW" end end
+  else L.vs = nil; L.fl = nil end
+  if FR.mp("fast") then local v = S.V - max(CFG.Vmo, FR.vMin() + 8) + clamp(-S.grav * sin(rad(S.fpa + 3)) * 3, 0, 15); local t = -3 + v * 0.8 / max(FR.sv, 0.3); if v > 0 and f < t and t > S.fpa - 4 then      -- (a dive goes on getting faster while the nose comes up)
+      f = max(f, min(t, 8)); why = "FAST" end end
+  if FR.mp("nose") or S.y < CFG.ceiling then      -- thin air: the last 40 m are approached gently
+    local dz = CFG.ceiling - S.y; local t = deg(asin(clamp((G.Kh * min(dz, 40) * (dz < 0 and 2 or 1) + max(dz - 40, 0) * 0.12) / V, -0.3, 0.5))); if f > t then f = t; if not M.ceilMsg then M.ceilMsg = true; msg("ALT CEILING " .. CFG.ceiling) end elseif f < t - 1 then M.ceilMsg = false end end
+  if FR.prop and FR.mp("slow") and f > 0 then f = min(f, max(FR.propUp(max(S.V, 5), max(S.press, 0.3)) + max(S.V - (L.vs or 0) * 1.1, 0) * 0.5, 0)) end
+  if FR.mp("gnd") and not ldg then
+    -- sinking no faster than it can still be stopped with half a normal pull, 25 m above the ground; and no lower than 15 m
+    local h = S.ra - 25 + min(S.vs, 0) * (0.7 + tau); local acc = 0.5 * V * rad(min(pf, 2.5)) * cos(rad(min(abs(S.roll), 60))); local t = h > 0 and -deg(asin(clamp(min(sqrt(2 * acc * h), 0.2 * h) / V, 0, 0.5))) or min(deg(-h * 0.2 / V), 6)
+    if f < t then f = t; why = "GROUND"; if S.ra < 40 and S.clk - (L.gs or -99) > 15 then L.gs = S.clk; msg("GROUND PROTECTION: PULLING UP") end end
+    if FR.gd and S.t - FR.gd.t < 2.5 then local v = FR.gd.v or 0; local up = deg(atan2(v, max(S.V, 20))); if up > 1 and S.ra < 60 + 5 * v then f = max(f, min(up + max(50 - S.ra, 0) * 0.15, 25)); why = "GROUND"
+      if up > 4 and S.fpa < up - 1 and S.ra < 20 + 3.5 * (v - S.vs) then FR.mtn = S.clk; FR.mtnUp = up + 3 end end end      -- (steep: pull now, not gently)
+    if S.fpa < t - 0.5 and S.vs < -2 and S.ra < 200 then f = max(f, t); why = "GROUND" end      -- (sinking faster than that already, whatever he asks for)
+    if why == "GROUND" and abs(S.roll) > 25 then local m = (S.ra < 60 or S.ra < -9 * S.vs) and 20 or 40; L.b = clamp(L.b, -m, m); L.gb, L.gm = S.clk, m end      -- (wings towards level first: in a steep bank they cannot pull it up)
+    if S.vs < -2 and S.ra < 150 and S.ra / -S.vs < 5 then f = max(f, 4) end
+  else FR.gd1 = nil end
+  FR.mlWarn(ldg and (lh or L.al > -800))
+  -- over the runway: sinking no faster than the wheels like, so a late pull is no crash (SOFT LANDING)
+  L.soft = nil; L.ff = L.rf
+  if (FR.mp("soft") and ldg and (S.ra < 30 and L.al > -800 or lh)) or FR.mp("gnd") and ldg and S.ra < 30 and L.al <= -800 then
+    local sk = FR.mlK[4] + FR.mlK[3] * max(min(S.ra, 30) - (lh and lh.src ~= "radar" and 2 or 0) - tau * max(-S.vs, 0) * (S.ra < 30 and 1 or 0), 0)
+    if S.ra >= 30 then sk = sk + sqrt(V * rad(min(pf, 2.5)) * max(S.ra - 30 + min(S.vs, 0) * (0.7 + tau), 0)) end      -- (LAND HERE, coming down steeply: only as fast as it can still be stopped)
+    local t = -deg(asin(clamp(sk / V, 0, 0.5)))
+    if f < t then f = t; L.soft = true; L.ff = max(L.rf, clamp(deg(FR.mlK[3] * max(-S.vs, 0) / V), 0, 2)) end end
+  L.why = why
+  if why and why ~= "GROUND" or why and iy < 0 then L.ff = 0 end
+  local fd = f - L.f; L.lm = abs(fd) > 0.05 and fd or nil; f = L.fx + fd; if fd ~= 0 then local k = clamp(L.f, L.f + fd - 1, L.f + fd + 1) - L.f; L.fx = L.fx + k; L.f = L.f + k end      -- (what a protection took is not stored up: no second dive when it lets go)
+  M.bankT, M.fpaT, M.fpaS = L.b, L.f, f; T.bank, T.fpa = L.b, f
+  -- the speed on the way in comes by itself, and goes in the flare
+  if M.athr == "SPD" and ldg and L.al > -5000 * FR.sv and not M.spdSelMode then M.spdSel = round(min(M.spdSel, max(CFG.Vapp * FR.vk() + FR.gustV(), FR.vMin()))) end
+  if lh and lh.src ~= "radar" and S.ra < 1.5 and M.athr == "SPD" and ldg then M.spdSel = min(M.spdSel, round(1.18 * (L.vs or FR.vSlow()))) end      -- (the ground may be lower than he set it: slower, so that it settles, but still flying)
+  if not M.flapOvr and ldg and L.al > -3000 * FR.sv then setFlap(CFG.flapApp) end
+  L.sq = L.sq or {}; local q = L.sq; q[#q + 1] = S.vs; if #q > 6 then table.remove(q, 1) end; FR.mlSink = max(-min(table.unpack(q)), 0)      -- (the wheels stop the sinking before they report the ground)
+  L.ret = ldg and (not lh or lh.src == "radar") and S.ra < 1.5 and M.athr == "SPD" and L.al > -250 and iy >= 0 and f < 0.5 or false
+  L.k = why == "GROUND" and clamp(FR.mlK[1] + 0.13 * (abs(f - S.fpa) - 1), FR.mlK[1], 0.5) or (why or L.soft) and clamp(0.13 + 0.1 * (abs(f - S.fpa) - 0.5), 0.13, 0.25) or nil
+  FR.mlP = { FR.mp("nose") and -15 or -60, FR.mp("nose") and 30 or 60, hard }
+  rollLaw(L.b); return f
+end
+-- takeoff with MANUAL on: rolling with 70 % thrust or more, or faster than one taxis. He steers and pulls himself; the computer keeps the tail off the ground
+function FR.mlRoll(ix, iy, kB, dt)
+  local R = FR.mlR
+  if not R then
+    if not FR.mn or not S.onGround or kB or not ((M.thrMan or 0) >= 0.7 and S.V > 0.3 * CFG.taxiVmax or (M.thrMan or 0) >= 0.3 and S.V > CFG.taxiVmax) then if (M.thrMan or 0) < 0.3 then FR.mlNo = nil end; return false end
+    if FR.mlNo then return false end
+    local id, rw, rem = FR.rwyUnder(20, 15); 
+    if not FUEL.hydOk then FR.mlNo = true; msg("NO CONTROL POWER - takeoff refused"); return false end
+    R = { id = id, rw = rw, h = S.hdg, th = 0, t = S.clk }; FR.mlR = R; FR.mlNo = nil; FR.ml = nil; I.q.i, I.p.i, I.gam.i = 0, 0, 0
+    local w = rem and rem < 1.15 * toNeedMin() and ("RUNWAY SHORT: %d M"):format(rem) or not rw and "OPEN GROUND: IS IT FREE AHEAD?" or FR.stWarn(); FR.lh = nil; msg((w and w:gsub("%?$", "") .. (w:find("%?$") and "? " or ". ") or "") .. (FR.first and "TAKEOFF BY HAND: PULL GENTLY AND WAIT" or ("TAKEOFF BY HAND: PULL AT %d"):format(round(CFG.Vr * FR.vk()))))
+  end
+  if S.onGround and kB then M.thrMan = 0 end
+  if S.onGround and (M.thrMan or 0) < 0.3 then FR.mlR = nil; if S.V <= CFG.taxiVmax then return false end; M.phase = "ROLLOUT"; M.tdT = now() - 2; M.td = nil; setThrust(0); msg("TAKEOFF STOPPED"); return true end
+  setBrake(0); setFlap(CFG.flapTO); setThrust(M.thrMan)
+  local vr = CFG.Vr * FR.vk(); if S.ra < 0.3 then R.vg = S.V end
+  if S.onGround then
+    -- A and D turn the nose, let go it stays where it points
+    R.h = R.h + ix * clamp(90 / max(S.V, 6), 1.3, 6) * dt; R.h = S.hdg + clamp(wrap180(R.h - S.hdg), -6, 6)
+    steerToLine({ x = S.x, z = S.z, crs = R.h }, nil, 0)
+  else setSteer(0); yawLaw(0) end
+  if S.V > 0.5 * vr then rollLaw(S.onGround and 0 or ix * 8) else setSurface("roll", 0) end
+  if not R.said and S.V > vr and not FR.first then R.said = true; msg("ROTATE"); FR.play("info") end
+  if S.onGround and iy <= 0 and not R.up then setSurface("pitch", 0); I.q.i = 0
+  elseif S.V > 0.8 * vr or not S.onGround then
+    if not R.up then R.up = S.clk; R.th = max(S.pitch, 0) end
+    R.th = clamp(R.th + (iy ~= 0 and iy * 2.2 or 0) * dt, 0, min(max(S.pitch, 0) + 3, FR.tw and CFG.parkPitch + 6 or 9))
+    if iy > 0 and S.onGround and S.pitch < 1 and S.q < 0.5 then I.q.i = min(I.q.i + dt * 0.35, 0.8) end
+    pitchLaw(R.th)
+  else setSurface("pitch", 0) end
+  if S.ra > 3 then
+    if CFG.profile and R.vg and not LEARN.vlo then LEARN.vlo = R.vg / FR.vk(); saveT("/fms_learn.txt", LEARN) end      -- (so that the autopilot knows how fast it has to be, too)
+    M.phase = "AIR"; M.lat, M.vert, M.ap, M.auto = "MAN", "MAN", false, false; M.gaGndT = nil; FR.mlR = nil; FR.ml = nil; FR.keyT = now(); M.bankT = S.roll; M.fpaT = max(S.fpa, 2); M.fpaS = M.fpaT
+    I.gam.i = 0; setSteer(0); msg("LIFTOFF"); FR.mlUp = S.clk; if FR.first then FR.first = nil; FR.vLO = S.V end      -- (never flown: it flies at this speed, so no slower until the wings are measured)
+  end
+  return true
+end
+-- THE MANUAL SWITCH (FR.mn): on the ground his thrust is the thrust, in the air it is simply that he flies. It goes off when the autopilot takes over
+function FR.mnTick(up)
+  local ph = M.phase
+  if ph == "AIR" then FR.mn = FR.mlOn() or nil
+  elseif FR.mn and (M.ap or M.auto or ph == "TAKEOFF" or ph == "APPROACH" or ph == "FLARE") then FR.mn = nil end
+  if not FR.mn or ph == "AIR" then FR.mnT = nil; return end; if (M.thrMan or 0) < 0.034 and not up then M.thrMan = 0 end      -- (less than half a step of the engines is nothing)
+  if ph == "PARKED" and (M.lvUp or 0) > 0 then M.phase = "MANUAL"; M.thrMan = M.lvUp
+  elseif ph == "MANUAL" and not FR.mlR and S.onGround and S.V < 0.3 and (M.thrMan or 0) == 0 then FR.mnT = FR.mnT or S.clk; if S.clk - FR.mnT > 3 then M.phase = "PARKED"; FR.mnT = nil; msg("PARKED") end      -- (stands, no thrust: the brakes hold it. Thrust up and it rolls again)
+  else FR.mnT = nil end; M.lvUp = nil
+end
+function FR.mnUp(up, dt)      -- thrust up: out of PARKED it rolls; while it brakes after a landing he takes it again
+  if not FR.mn then FR.tgT = nil; return end
+  if M.phase == "PARKED" then if up then M.phase = "MANUAL"; M.thrMan = 0; FR.keyT = now() end; return end
+  if M.phase ~= "ROLLOUT" then FR.lvR = nil end; if not FR.lvR and not (up and M.phase == "ROLLOUT") then FR.tgT = nil; return end
+  FR.tgT = (FR.tgT or 0) + dt; if FR.tgT < 0.6 then return end
+  FR.tgT = nil; local t = FR.lvR or 0; FR.lvR = nil; if S.V <= CFG.taxiVmax then FR.roEnd(true); M.thrMan = t; return end
+  M.phase = "MANUAL"; M.lat, M.vert = "MAN", "MAN"; M.athr = "OFF"; M.thrMan = max(thrCmd or 0, t, 0.3); M.hand = nil; FR.mlNo = nil; msg(S.V > 0.4 * CFG.Vr and "TOUCH AND GO" or "MANUAL")
+end
+function FR.manual(on)      -- the switch itself
+  if on then
+    if not FR.hands() then return "NO TYPEWRITER OR JOYSTICK: NOBODY COULD STEER" end
+    if not S.onGround then FR.mlTake(); return end
+    if FR.mn then return "MANUAL ON" end
+    if M.phase ~= "PARKED" and M.phase ~= "TAXI" and M.phase ~= "MANUAL" and M.phase ~= "ROLLOUT" then return "NOT NOW" end
+    if FR.first and M.phase ~= "ROLLOUT" and not (FR.thF and S.clk - FR.thF < 20) then FR.thF = S.clk; return "NEVER FLOWN: AUTOPILOT FIRST IS SAFER. AGAIN = GO" end
+    M.ap, M.auto, M.apprArmed = false, false, false; FR.drv = nil; FR.mlNo = nil; if FR.lg and FR.lg.left then FR.legWait("YOU FLY") end
+    if M.phase ~= "ROLLOUT" then M.lat, M.vert = "MAN", "MAN"; if M.athr ~= "OFF" then M.thrMan = 0 end; M.athr = "OFF"; if M.phase == "TAXI" then M.phase = "MANUAL" end end
+    M.lvTaxi = nil; FR.mn = true; FR.keyT = now(); return "MANUAL ON"
+  end
+  if not S.onGround then return "MANUAL OFF: AP ON" end
+  FR.mn = nil; FR.mlR = nil; M.thrMan = 0; M.athr = "OFF"; setThrust(0)
+  if M.phase == "MANUAL" then if S.V > CFG.taxiVmax then M.phase = "ROLLOUT"; M.tdT = now() - 2; M.td = nil else M.phase = "PARKED" end end
+  return "MANUAL OFF"
+end
+function FR.mlDown()      -- on the wheels after flying by hand: it brakes by itself, or rolls on if he has the thrust up
+  local id, rw = FR.rwyUnder(); local sink = FR.mlSink or max(-S.vs, 0)
+  if M.athr == "OFF" and (M.thrMan or 0) >= 0.7 then M.phase = "MANUAL"; FR.mlNo = nil; msg("TOUCH AND GO"); return end
+  M.thrMan = 0; FR.lh = not id and { y = floor(S.y - CFG.gearOffset + 0.5), src = "you" } or nil      -- (the ground is here: it may bounce)
+  M.phase = "ROLLOUT"; M.vert = "ROLLOUT"; M.lat = "RWY"; M.tdT = now(); M.td = nil; M.roRw = rw; M.hand = id or "THE GROUND"; FR.flyOn = nil; FR.roX = nil
+  NAV.xtk = FR.ml and FR.ml.off or 0; msg(("TOUCHDOWN %.1f m/s"):format(sink)); FR.tripTouch(sink); if FR.trip and id then FR.trip.dest = id end
+end
+function FR.inp(w, s, a, d)      -- keys and stick together: right +, pull +
+  local x, y = FR.stick(); FR.jx = x ~= 0 and x or nil
+  return clamp((d and 1 or 0) - (a and 1 or 0) + x, -1, 1), clamp((s and 1 or 0) - (w and 1 or 0) + y, -1, 1)
+end
+-- a joystick (or any four levers) that sends redstone 0..15, one signal for each direction: at a side of this computer or of a redstone relay
+FR.JD = { { "l", "LEFT" }, { "r", "RIGHT" }, { "u", "BACK" }, { "d", "FORWARD" } }      -- (back = nose up)
+FR.JS = { "left", "right", "top", "bottom", "front", "back" }
+function FR.jyIn(src)      -- "c:left" the computer itself, "relay_3:left" a relay. nil: it is gone
+  local n, s = src:match("^(.*):(%a+)$"); local ok, v
+  if n == "c" then ok, v = pcall(redstone.getAnalogInput, s) else ok, v = pcall(peripheral.call, n, "getAnalogInput", s) end
+  return ok and tonumber(v) or nil
+end
+function FR.jyAll()      -- every input there is
+  local t = {}; if redstone and redstone.getAnalogInput then for _, s in ipairs(FR.JS) do t["c:" .. s] = FR.jyIn("c:" .. s) end end
+  for _, n in ipairs(peripheral.getNames and peripheral.getNames() or {}) do if n:find("redstone_relay", 1, true) or peripheral.getType(n) == "redstone_relay" then for _, s in ipairs(FR.JS) do local k = n .. ":" .. s; t[k] = FR.jyIn(k) end end end
+  return t
+end
+function FR.stick()      -- right +, back +: -1..1
+  local J = FR.set.jy; FR.jy = J and true or nil; if not J or FR.jyL then return 0, 0 end
+  local v, gone = {}, nil; for _, d in ipairs(FR.JD) do local n = FR.jyIn(J[d[1]]); if n then v[d[1]] = clamp((n - 2) / 13, 0, 1) else gone = true end end      -- (1 and 2: the middle is never quite 0)
+  if gone then FR.jy = nil; if not FR.jyG then FR.jyG = true; msg("JOYSTICK LOST" .. (FR.mlOn() and ": IT FLIES ON AS IT IS" or "")) end; return 0, 0 elseif FR.jyG then FR.jyG = nil; FR.jyC = true; msg("JOYSTICK BACK") end
+  local x, y = v.r - v.l, v.u - v.d; local far = max(abs(x), abs(y))
+  local ap = M.ap and true or false; if FR.jyA ~= ap then if FR.jyA == nil or ap then FR.jyC = true end; FR.jyA = ap end      -- just started, or just given back: it counts once it was in the middle
+  if FR.jyC then if far > 0 then return 0, 0 end; FR.jyC = nil end
+  if ap and far < 0.2 then return 0, 0 end      -- (a touch does not take the plane from the autopilot)
+  if far > 0 then FR.keyT = now() end
+  return x, y
+end
+function FR.jyLearn(on)      -- asks for the four directions one after the other and sees which input answers
+  if not on then FR.jyL = nil; return "NOT CHANGED" end
+  if not S.onGround then return "ONLY ON THE GROUND" end
+  local b = FR.jyAll(); if not next(b) then return "NO REDSTONE INPUT FOUND" end
+  FR.jyL = { i = 1, base = b, got = {}, t = now() }; return "TILT IT " .. FR.JD[1][2] .. " AND HOLD"
+end
+function FR.jyTick()
+  local L = FR.jyL; if not L then return end
+  if not S.onGround or now() - L.t > 60 then FR.jyL = nil; msg("JOYSTICK: NOTHING CHANGED"); return end
+  local best, hi = nil, 0; for k, v in pairs(FR.jyAll()) do local d = v - (L.base[k] or 0); if d > hi or d == hi and d > 0 and k < best then best, hi = k, d end end
+  if L.wait then if hi <= 2 then L.wait = nil; L.n = nil end; return end
+  if hi < 8 then L.n = nil; return end; if best ~= L.k then L.k, L.n = best, 0 end; L.n = (L.n or 0) + 1; if L.n < 5 then return end      -- (held for a moment: tilting past a corner does not count)
+  for d, k in pairs(L.got) do if k == best then L.wait = true; for _, v in ipairs(FR.JD) do if v[1] == d then msg("THAT IS " .. v[2] .. " ALREADY") end end; return end end
+  L.got[FR.JD[L.i][1]] = best; L.i = L.i + 1; L.wait = true; L.t = now()
+  if L.i > 4 then FR.jyL = nil; FR.set.jy = L.got; FR.jyC = true; FR.jyG = nil; saveT("/apset.txt", FR.set); msg("JOYSTICK READY") else msg("GOOD. LET GO, THEN " .. FR.JD[L.i][2]) end
+end
+function FR.jyOff() FR.jyL = nil; FR.set.jy = nil; FR.jy = nil; saveT("/apset.txt", FR.set); return "JOYSTICK FORGOTTEN" end
+function FR.hands() return (TW or FR.jy) and true or false end      -- is there anything to steer with?
 local function control()
   if not FR.ctSaid and S.onGround and S.clk > 3 then FR.ctSaid = true      -- turned round by itself earlier (an older version, or auto-fix), not by the player
     if not FR.file.own and FR.ctAny() then msg("SOME CONTROLS ARE NOT AS IN SETUP: SEE CONTROLS") end end
@@ -6098,14 +6411,14 @@ local function control()
   end
   FR.autoTune(); if FR.lfT then FR.lfRun() elseif FR.lfWant then FR.lfTest() end
   if FR.tune then local b, e = FR.tuneTick(); if FR.tune then FR.tune.b, FR.tune.e = b, e end end
-  local k = FR.keysNow()
+  local k = FR.keysNow(); FR.jyTick()
   local dt = S.dt
   local kW, kS, kA, kD = k[keys.w], k[keys.s], k[keys.a], k[keys.d]
   local kYL = k[keys.q] or k[keys.z] or k[keys.left]
   local kYR = k[keys.e] or k[keys.x] or k[keys.right]
   local kUp, kDn = k[keys.up] or k[keys.r], k[keys.down] or k[keys.f]
   local kBrake = k[keys.space]
-  local anyStick = kW or kS or kA or kD
+  local ix, iy = FR.inp(kW, kS, kA, kD); local anyStick = ix ~= 0 or iy ~= 0
 
   -- throttle handling (manual or speed bug)
   if kUp or kDn then
@@ -6114,6 +6427,7 @@ local function control()
     elseif M.athr == "OFF" then M.thrMan = clamp(M.thrMan + d * 0.4, 0, 1) end
   end
 
+  FR.mnTick(kUp); FR.mnUp(kUp, dt)
   if M.phase == "TAXI" and M.lvTaxi then
     if M.thrMan > 0 or S.V > 0.5 then M.lvTaxi = now()
     elseif now() - M.lvTaxi > 2 then M.phase = "PARKED"; M.lvTaxi = nil; msg("PARKED") end
@@ -6124,9 +6438,10 @@ local function control()
   local phase = M.phase; if FR.mst ~= 0 and phase ~= "TAXI" then FR.mainSteer(0) end
   -- ============================== GROUND (manual taxi / parked) =========
   if phase == "MANUAL" or phase == "PARKED" or phase == "TAXI" then
+    if phase == "MANUAL" and FR.mlRoll(ix, iy, kBrake, dt) then return end; FR.mlR = nil
     if S.onGround then
       local st = 0
-      if kA then st = -1 elseif kD then st = 1 else st = FR.driveTick() end
+      if FR.jx then st = FR.jx elseif kA then st = -1 elseif kD then st = 1 else st = FR.driveTick() end
       setSteer(st); FR.mainSteer(FR.mainTurn(st))
       setSurface("yaw", st * 0.6)
       setSurface("roll", 0)
@@ -6138,7 +6453,7 @@ local function control()
         -- parked means parked: no thrust whatever was set before (a leftover 20% once crept the plane 3 km)
         M.thrMan = 0; M.athr = "OFF"; setThrust(0)
       elseif M.athr == "SPD" then speedLaw(min(M.spdSel, CFG.Vtaxi), 0)
-      else setThrust(M.thrMan * clamp((CFG.taxiVmax - S.V) / 4, 0, 1)) end     -- taxi by lever: thrust fades out towards 16 m/s
+      else setThrust(M.thrMan * (FR.mn and not FR.mlNo and 1 or clamp((CFG.taxiVmax - S.V) / 4, 0, 1))) end     -- taxi by lever: thrust fades out towards 16 m/s
       M.bankT, M.fpaT = 0, 0
       I.q.i, I.p.i, I.gam.i = 0, 0, 0
       return
@@ -6383,7 +6698,7 @@ local function control()
     -- hands off in hand-flying mode and sinking towards the ground (as fighters' automatic ground avoidance): after 8 s
     -- without any key the autopilot takes over, wings level and up to 80 m. Not with the thrust at idle (landing by hand)
     -- and not above a saved runway or its last 1.5 km.
-    if phase == "AIR" and M.vert == "MAN" and S.vs < -0.2 and S.ra < 70 and (S.ra - 28) / -S.vs < 4
+    if phase == "AIR" and M.vert == "MAN" and FR.mp("gnd") and not (FR.ml and (FR.ml.ldg or FR.ml.tx and S.clk - FR.ml.tx < 8)) and S.vs < -0.2 and not FR.lh and S.ra < 70 and (S.ra - 28) / -S.vs < 4
        and now() - (FR.keyT or -99) > 8 and (M.athr ~= "OFF" or (M.thrMan or 0) > 0.07) then
       local over
       for _, r in pairs(AIRPORTS) do
@@ -6450,8 +6765,11 @@ local function control()
     M.phase = "ROLLOUT"; M.tdT = now() - 2; M.td = nil; M.auto = false; M.ap = false; M.athr = "OFF"; M.thrMan = 0; setThrust(0); msg("CRASHED: ENGINES OFF"); return
   end
   -- (a plane that settles back on the ground softly after a takeoff rolled on for ever: only the first 12 seconds after the lift-off do not count)
-  if (phase == "AIR" or phase == "APPROACH") and S.onGround and not (M.liftT and now() - M.liftT < 12) and not (M.gaGndT and now() - M.gaGndT < 12) then
+  -- (by hand, away from a runway and without a wheel sensor: flying level at the height where the ground was before is no touchdown)
+  local air = phase == "AIR" and not S.wowOk and FR.mlOn() and FR.ml and not FR.ml.ldg and (S.V > 1.35 * FR.vSlow() or abs(S.vs) > 0.4 or abs(S.pitch - (CFG.parkPitch or 0)) > 2.5)
+  if (phase == "AIR" or phase == "APPROACH") and S.onGround and not air and not (M.liftT and now() - M.liftT < 12) and not (FR.mlUp and S.clk - FR.mlUp < 4) and not (M.gaGndT and now() - M.gaGndT < 12) then
     M.gndT = (M.gndT or 0) + dt
+    if M.gndT > 0.2 and FR.mlOn() then FR.mlDown(); return end
     if M.gndT > 1.5 then M.phase = "ROLLOUT"; M.tdT = now(); msg("GROUND CONTACT - ROLLOUT"); return end
   else M.gndT = 0 end
   FR.holdTick()
@@ -6461,6 +6779,9 @@ local function control()
     if B and B.kind == "wp" and B.pi then buildRoute(A.x, A.z, B.pi); FR.wideD = PLAN.dest end
   elseif not FR.capOn then FR.wideD = nil end
   if FR.em and (phase == "AIR" or phase == "APPROACH" or phase == "FLARE") and not (M.vert == "MAN" and now() - (FR.keyT or -99) < 3) then FR.emTick(phase); return end
+  if (phase == "AIR" or phase == "APPROACH") and not FR.mlOn() then      -- the autopilot flies: a key held for half a second takes it over, a short tap does nothing
+    if ix ~= 0 or iy ~= 0 then FR.mlH = (FR.mlH or 0) + dt; if FR.mlH > 0.5 then FR.mlH = nil; FR.mlTake(); phase = M.phase end elseif FR.mlH then FR.mlH = nil; msg("HOLD THE KEY TO FLY BY HAND") end
+  end
   if phase == "AIR" or phase == "APPROACH" then
     local bankLim = (phase == "APPROACH") and CFG.maxBankApp or CFG.maxBank
     if FR.clb and not CFG.profile then bankLim = max(bankLim, clamp(22 + (S.ra - 60) / 6, 22, 35)) end      -- the climb over the airport: a tight circle (with 28 degrees it drifted 5 km away in thin air), gentler near the ground
@@ -6495,12 +6816,12 @@ local function control()
     elseif S.ra > 40 and S.V > (CFG.V2 + 3) * FR.vk() then setFlap(0)
     elseif S.ra < 25 and M.liftT then setFlap(CFG.flapTO) end
 
+    local fpaT
+    if FR.mlOn() then fpaT = FR.mlTick(ix, iy, dt); yawLaw((kYR and 0.5 or 0) - (kYL and 0.5 or 0)); fpaLaw(fpaT)      -- by hand: normal law
+    else
     -- lateral
-    if anyStick and (kA or kD) then M.lat = "MAN" end
     if M.lat == "MAN" then
-      if kA then M.bankT = M.bankT - 8 * dt elseif kD then M.bankT = M.bankT + 8 * dt
-      elseif abs(M.bankT) < 4 then M.bankT = M.bankT * 0.9 end
-      M.bankT = clamp(M.bankT, -30, 30)
+      if abs(M.bankT) < 4 then M.bankT = M.bankT * 0.9 end; M.bankT = clamp(M.bankT, -30, 30)
       T.bank = M.bankT
     elseif M.lat == "RWY" then
       local hd = rwyDep and rwyDep.crs or S.hdg
@@ -6519,10 +6840,7 @@ local function control()
 
     -- vertical
     if M.vert ~= "ALT" then M.rate, M.rateA = nil, nil end      -- the rate belongs to one height set by hand
-    if kW or kS then if M.vert ~= "MAN" then M.fpaT = S.fpa end; M.vert = "MAN" end
-    local fpaT
     if M.vert == "MAN" then
-      if kW then M.fpaT = M.fpaT - 2 * dt elseif kS then M.fpaT = M.fpaT + 2 * dt end
       M.fpaT = clamp(M.fpaT, -8, 10)
       fpaT = M.fpaT
     elseif M.vert == "FPA" then fpaT = M.fpaSel
@@ -6540,15 +6858,15 @@ local function control()
         -- level-off started: hand TOGA over to speed control at climb speed
         if M.athr == "TOGA" and not H and S.V > max(CFG.Vclb, FR.vMin()) - 2 and S.ra > 15 then M.athr = "SPD"; M.spdSel = round(max(CFG.Vclb, FR.vMin() + 3)); I.v.i = thrCmd - 0.1 * CFG.thrK end
       end
-    elseif M.vert == "VS" then local vm = FR.set.risk and 0.5 or 0.4; fpaT = deg(asin(clamp(M.vsSel / max(S.V, 15), -vm, vm)))
+    elseif M.vert == "VS" then local vm = FR.ov("vs") and 0.5 or 0.4; fpaT = deg(asin(clamp(M.vsSel / max(S.V, 15), -vm, vm)))
       -- a height was selected with it: level off there (lead = 2 s of the present climb or sink)
-      local sv = FR.set.risk and abs(M.vsSel) > select(2, FR.vsTop(M.vsSel >= 0)) + 0.1; local ld = S.vs * (sv and 3 + abs(S.vs) / 1.4 or 2)      -- (OVERRIDE, steeper than is safe: much earlier, and along the same round-out as with a selected altitude)
+      local sv = FR.ov("vs") and abs(M.vsSel) > select(2, FR.vsTop(M.vsSel >= 0)) + 0.1; local ld = S.vs * (sv and 3 + abs(S.vs) / 1.4 or 2)      -- (OVERRIDE, steeper than is safe: much earlier, and along the same round-out as with a selected altitude)
       if M.altArm and ((M.vsSel >= 0 and S.y + ld >= M.altArm) or (M.vsSel < 0 and S.y + ld <= M.altArm)) then
         M.vert = "ALT"; M.altSel = M.altArm; M.altArm = nil; M.rate, M.rateA = sv and abs(M.vsSel) or nil, nil; msg("HEIGHT CAPTURED") end
     elseif M.vert == "ALT" then fpaT = fpaToAlt(M.altSel, 0)
       local rt = M.rateA and max(S.V, 15) * sin(rad(M.rateA)) or M.rate
       if rt then      -- the player asked for this rate: keep it until the last metres, then level off with 0.3 m/s2 (within the usual steepest climb and descent)
-        local d = M.altSel - S.y; local g = FR.set.risk and deg(asin(clamp(rt / max(S.V, 15), 0, 0.5))) or 0; local st = g > FR.vsTop(d >= 0) + 0.1      -- (OVERRIDE: steeper than is safe. It levels off with 0.7 m/s2 and begins early: the nose needs its time)
+        local d = M.altSel - S.y; local g = FR.ov("vs") and deg(asin(clamp(rt / max(S.V, 15), 0, 0.5))) or 0; local st = g > FR.vsTop(d >= 0) + 0.1      -- (OVERRIDE: steeper than is safe. It levels off with 0.7 m/s2 and begins early: the nose needs its time)
         local v = min(rt, st and max(min(G.Kh * abs(d), 2), sqrt(1.4 * max(abs(d) - 5 - 2.5 * abs(S.vs), 0))) or max(G.Kh * abs(d), sqrt(0.6 * max(abs(d) - 5, 0))))
         fpaT = clamp(deg(asin(clamp(v / max(S.V, 15), 0, 0.5))) * ((d < 0) and -1 or 1), -max(CFG.descFpa + 3, st and g or 0), max(CFG.climbFpa, st and g or 0))
       end
@@ -6614,7 +6932,7 @@ local function control()
     do
       -- far below the top height the climb is free; only the last 40 m are approached gently (a high airport
       -- leaves little room under the top height, and a hill there still has to be out-climbed)
-      local dzc = (FR.set.risk and M.vert == "ALT" and M.altSel > CFG.ceiling - 10 and M.altSel + 10 or CFG.ceiling) - S.y      -- (OVERRIDE: as high as the wings carry it)
+      local dzc = (FR.ov("alt") and M.vert == "ALT" and M.altSel > CFG.ceiling - 10 and M.altSel + 10 or CFG.ceiling) - S.y      -- (OVERRIDE: as high as the wings carry it)
       local vsMax = G.Kh * min(dzc, 40) + max(dzc - 40, 0) * 0.12; if M.liftT and M.depHill or FR.stpT then vsMax = max(vsMax, FR.hmVs(dzc - 10)) end
       local fMax = deg(asin(clamp(vsMax / max(S.V, 15), -0.3, 0.5)))
       if fpaT > fMax then fpaT = fMax; if M.vert == "MAN" then M.fpaT = min(M.fpaT, fMax) end; if not M.ceilMsg and not (FR.prop and S.clk - (FR.ceilT or -999) < 300) then msg("ALT CEILING " .. CFG.ceiling); FR.ceilT = S.clk end; M.ceilMsg = true else M.ceilMsg = false end
@@ -6660,9 +6978,11 @@ local function control()
     if M.vert == "MAN" and fpaT > fpaShaped + 0.05 then M.fpaT = max(M.fpaT, min(fpaT, 1)) end
     T.fpa = fpaT
     fpaLaw(fpaT)
+    end
 
     -- speed
-    if M.athr == "SPD" then
+    if FR.ml and FR.ml.ret and FR.mlOn() then setThrust(max(thrCmd - 0.4 * dt, 0))      -- (landing by hand: the thrust goes just above the runway)
+    elseif M.athr == "SPD" then
       local Vt = M.spdSel
       if M.vert == "VNAV" or M.vert == "GS" then
         if phase == "APPROACH" then Vt = FR.syOn or FR.cvSlow() and FR.vMin() or CFG.Vapp * FR.vk() + FR.gustV()
@@ -6694,9 +7014,9 @@ local function control()
       end
       -- (other aircraft: never slower than they fly, a hill ahead or not, and low above the ground as well. Climbing away from 25 m at 58 m/s with
       -- wings that need 75, a big one sank back to the ground)
-      if ((phase == "AIR" and S.ra > (CFG.profile and 5 or 40)) or (phase == "APPROACH" and (S.ra > 70 or CFG.profile))) and (not M.liftT or CFG.profile) and not FR.syOn then local own = M.spdSelMode and M.spdSel or FR.set.risk and phase == "APPROACH" and (FR.vapNow or 0) < (FR.vapLim()) and Vt or phase == "AIR" and M.vert == "VNAV" and FR.spdOf(M.vph == "CLB" and "vClb" or M.vph == "DES" and FR.set.vDes and "vDes" or "vCrz") or nil
+      if ((phase == "AIR" and S.ra > (CFG.profile and 5 or 40)) or (phase == "APPROACH" and (S.ra > 70 or CFG.profile))) and (not M.liftT or CFG.profile) and not FR.syOn then local own = M.spdSelMode and M.spdSel or FR.ov("dV") and phase == "APPROACH" and (FR.vapNow or 0) < (FR.vapLim()) and Vt or phase == "AIR" and M.vert == "VNAV" and FR.spdOf(M.vph == "CLB" and "vClb" or M.vph == "DES" and FR.set.vDes and "vDes" or "vCrz") or nil
         if FR.set.Vmo and phase == "AIR" and not own and CFG.Vmo < Vt then own = CFG.Vmo; Vt = own end      -- (a top speed below the usual cruise speed counts)
-        FR.rkLow = FR.set.risk and own and own < FR.spdLo() or false      -- (OVERRIDE: he wants it slower than it safely flies)
+        FR.rkLow = FR.ov(phase == "APPROACH" and "dV" or "spd") and own and own < FR.spdLo() or false      -- (OVERRIDE: he wants it slower than it safely flies)
         local lo = max(FR.vMin(), FR.vTurn(S.roll)); if FR.rkLow then lo = own elseif own and own < lo and not FR.first then FR.slX = clamp((FR.slX or 0) + (S.alphaFor(0) - FR.aSlow() - 0.7) * 0.6 * dt, 0, max(lo - own, 0)); lo = min(max(own, FR.vSlow(S.roll)) + FR.slX, lo) else FR.slX = nil end      -- (less thrust, on the way down: faster before the nose gets too high)
         Vt = max(Vt, lo); if M.vert == "VNAV" then M.spdSel = round(Vt) end end
       if CFG.profile then FR.elTick(dt); if not FR.rkLow then Vt = FR.elV(Vt) end end
@@ -6708,6 +7028,8 @@ local function control()
         if FR.vLO > Vt then Vt = FR.vLO elseif (FR.nAir or 0) > 120 then FR.vLO = nil end
       end
       if FR.prop then Vt = min(Vt, max(0.96 * (FR.propV() or 0), FR.vMin())) end      -- faster it cannot fly
+      if FR.mlOn() and FR.ml and FR.ml.why == "GROUND" then Vt = max(Vt, 1.3 * FR.vSlow(S.roll)) end      -- (pulled away from the ground: that costs speed)
+      if FR.mlOn() and FR.mp("fast") then Vt = min(Vt, max((CFG.Vmo or 130) - 3, FR.vMin())) end
       -- the target moves like a real autothrottle's: up 2 m/s per second, down 4. A jump would wind the thrust up,
       -- overshoot the speed and lift the plane off its height.
       if FR.handThr then if S.V > Vt + 5 then M.vtS = S.V end; FR.handThr = nil; FR.fastSaid = nil; if tostring(M.msg):find("THRUST") then msg("SPEED AUTO") end end      -- given back from the lever: slow down gradually
@@ -6724,7 +7046,7 @@ local function control()
       -- thrust by hand: fades out above the top speed, so a forgotten lever cannot run the plane away
       local lim = max(CFG.Vmo, FR.vMin()); FR.handThr = phase == "AIR" or nil
       if phase == "AIR" and S.V > lim + 2 and not FR.fastSaid then FR.fastSaid = true; msg("TOO FAST - THRUST HELD BACK") elseif S.V < lim - 5 then FR.fastSaid = nil end
-      setThrust(M.thrMan * ((phase == "AIR") and clamp((lim + 8 - S.V) / 8, 0, 1) or 1))
+      setThrust((FR.mlOn() and FR.ml and FR.ml.fl and 1 or M.thrMan) * ((phase == "AIR" and (FR.mp("fast") or not FR.mlOn())) and clamp((lim + (FR.mlOn() and 1 or 8) - S.V) / 8, 0, 1) or 1))
     end
     -- a go-around with the wheels on the ground, or nearly: the thrust of a takeoff until it has the speed to leave it (at the speed set for the
     -- climb it rolled on at 75 m/s over the end of a high runway)
@@ -6893,6 +7215,9 @@ local function control()
   end
 
   -- ============================== ROLLOUT ================================
+  if phase == "ROLLOUT" and M.hand and S.ra > 0.6 and not S.onGround and now() - (M.tdT or 0) < 6 then      -- it bounced: he still has it, and the soft landing guard with him
+    M.phase, M.lat, M.vert, M.ap, M.auto = "AIR", "MAN", "MAN", false, false; M.hand = nil; M.roRw = nil; M.bankT, M.fpaT, M.fpaS = 0, -0.6, -0.6; FR.ml = { rb = 0, rf = 0, r1 = 0, b = 0, f = -0.6, fx = -0.6 }; I.gam.i = 0; phase = "AIR"; msg("BOUNCED")
+  end
   if phase == "ROLLOUT" then
     if M.try1 then FR.tryOff() end
     if not M.roRw then
@@ -6972,15 +7297,15 @@ function FR.roEnd(tx)
   setBrake(tx and 0 or 1); setSteer(0)
   -- "ARRIVED" only after a landing; a rejected takeoff or a controls check keeps its own last message
   local fld = PLAN.dest == "FIELD"      -- no place to stay at: the destination of before counts again, the further landings do not
-  if M.roMsg then msg(M.roMsg) elseif M.arr then msg(fld and (FR.fdL and "LANDED IN THE FIELD: CHECK THE ENGINES" or "LANDED IN THE FIELD: FILL THE TANKS") or "ARRIVED " .. (PLAN.dest or "")); pcall(FR.tripEnd)
+  if M.roMsg then msg(M.roMsg) elseif M.hand then msg("LANDED BY HAND ON " .. M.hand); pcall(FR.tripEnd) elseif M.arr then msg(fld and (FR.fdL and "LANDED IN THE FIELD: CHECK THE ENGINES" or "LANDED IN THE FIELD: FILL THE TANKS") or "ARRIVED " .. (PLAN.dest or "")); pcall(FR.tripEnd)
     if FR.deadN == 0 then FR.stKeep() end      -- it flew and landed with every engine: this is how the plane is when it is right
   end
   if fld then PLAN.dest = FR.fldDest; AIRPORTS.FIELD = nil; FR.lgRun, FR.lgNo, FR.lgAuto = nil, nil, nil else pcall(FR.legArr, M.arr and not M.roMsg) end
-  M.roMsg, M.arr, M.roNeutral = nil, nil, nil
+  M.roMsg, M.arr, M.roNeutral, M.hand = nil, nil, nil, nil
   if tx then FR.twAu = nil elseif FR.twAu then FR.twMore() end
   if not tx then return end
   if FR.lg and FR.lg.left then FR.legWait("YOU TAXI") end
-  if TW then M.phase = "MANUAL"; FR.keyT = now(); msg("MANUAL") else M.phase = "TAXI"; FR.drive("go") end
+  if FR.hands() then M.phase = "MANUAL"; FR.keyT = now(); msg("MANUAL") else M.phase = "TAXI"; FR.drive("go") end
 end
 function FR.roTaxi() return M.phase == "ROLLOUT" and S.onGround and not M.roNeutral and S.V <= CFG.taxiVmax end      -- slow enough to go on by hand?
 
@@ -6998,8 +7323,10 @@ function FR.leverInput(st, legacy)
   local ph = M.phase
   if legacy then if M.athr == "OFF" and ph ~= "PARKED" then M.thrMan = st / 15 end; return end
   if ph == "PARKED" then
-    if st > 0 then M.phase = "TAXI"; M.athr = "OFF"; M.thrMan = st / 15; M.lvTaxi = now(); msg("TAXI - LEVER TO ZERO TO PARK") end
+    if FR.mn then M.lvUp = st / 15
+    elseif st > 0 then M.phase = "TAXI"; M.athr = "OFF"; M.thrMan = st / 15; M.lvTaxi = now(); msg("TAXI - LEVER TO ZERO TO PARK") end
   elseif ph == "TAXI" or ph == "MANUAL" then M.athr = "OFF"; M.thrMan = st / 15
+  elseif ph == "ROLLOUT" then FR.lvR = FR.mn and st > 0 and st / 15 or nil
   elseif ph == "TAKEOFF" then
     if S.onGround and not M.rotate and st < max(thrCmd, CFG.thrTOGA) * 15 * 0.4 then FR.stopTO("LEVER") end
   elseif ph == "CHECK" then FR.chkEnd("CONTROL CHECK STOPPED (LEVER)")
@@ -7041,7 +7368,7 @@ function FR.thrProbe()
   if not FR.thrKnown then FR.thrKnown = true; if CFG.profile then saveT("/thrust.txt", { scale = CFG.thrScale, known = true }) end end
   -- during the takeoff roll (read four times a second there) only a gross difference counts: engines that were
   -- changed since the last run. Small differences wait for steady flight.
-  if sc >= (CFG.profile and 0.002 or 0.3) and sc <= (CFG.profile and 100 or 10) and abs(sc - CFG.thrScale) > ((M.phase == "TAKEOFF") and 0.25 or 0.08) * CFG.thrScale then
+  if sc >= (CFG.profile and 0.002 or 0.3) and sc <= (CFG.profile and 100 or 10) and abs(sc - CFG.thrScale) > ((M.phase == "TAKEOFF" or FR.mlR) and 0.25 or 0.08) * CFG.thrScale then
     FR.tp.h = nil; local was = CFG.thrScale; thrApply(sc); saveT("/thrust.txt", { scale = CFG.thrScale, known = true })
     -- weaker than it thought when it said the runway is long enough: look again while it is still slow
     if M.phase == "TAKEOFF" and sc < 0.75 * was and S.onGround and rwyDep and rwyDep.len and not M.toForce and not FR.first and FR.canStop() then
@@ -7420,7 +7747,7 @@ function FR.drive(what)
   local D = FR.drv
   if what == "go" then
     if not S.onGround or (M.phase ~= "PARKED" and M.phase ~= "TAXI") then msg("DRIVE: ONLY WHEN PARKED"); return end
-    M.phase = "TAXI"; M.athr = "SPD"; M.spdSel = CFG.Vtaxi or 6; M.thrMan = 0; M.lvTaxi = nil
+    FR.mn = nil; M.phase = "TAXI"; M.athr = "SPD"; M.spdSel = CFG.Vtaxi or 6; M.thrMan = 0; M.lvTaxi = nil
     FR.drv = { till = max(S.clk + 30, D and (D.turn or D.line) and D.till or 0), turn = D and D.turn, line = D and D.line, st = D and D.st or 0, hdg = D and D.hdg or S.hdg }; msg("DRIVE")
   elseif what == "stop" then
     if M.phase == "TAXI" then M.athr = "OFF"; M.thrMan = 0; M.lvTaxi = now(); msg("DRIVE: STOP") end
@@ -7692,21 +8019,21 @@ local function cmd(line)
     elseif (FR.deadN or 0) > 0 then msg("DRILL: NOT NOW, AN ENGINE IS OUT")
     elseif M.liftT or M.gaT then msg("DRILL: NOT WHILE CLIMBING OUT")
     else FR.drill = { i = i, till = S.clk + clamp(tonumber(a[3]) or 15, 3, 600) }; thrOut[i] = -1; msg("DRILL: ENGINE " .. i .. " OFF") end
-  elseif c == "man" and not TW and not S.onGround then msg("NO TYPEWRITER: NOBODY COULD STEER")
-  elseif c == "man" then M.ap = false; M.auto = false; M.lat = "MAN"; M.vert = "MAN"; M.thrMan = thrCmd
-    if not S.onGround then M.athr = "SPD"; M.spdSel = round(S.V) else M.athr = "OFF" end
-    FR.keyT = now()
-    M.bankT = S.roll; M.fpaT = S.fpa; if S.onGround then M.phase = "MANUAL" end; msg("MANUAL")
+  elseif c == "man" then      -- man: on in the air, on the ground on and off | man on | man off
+    local off = a[2] == "off" or a[2] ~= "on" and S.onGround and FR.mn
+    if off and not S.onGround then if M.ap then msg("AUTOPILOT IS ON") else FR.cmd("ap hdg"); FR.cmd("ap alt " .. round(S.y)); if PLAN.dest and AIRPORTS[PLAN.dest] then FR.cmd("auto") end end
+    else local e = FR.manual(not off); if e then msg(e) end end
+  elseif c == "landhere" then msg(FR.lhSet(a[2], tonumber(a[3])))      -- landhere | y 70 | by 5 | off
   elseif c == "park" or c == "taxi" then
     if not S.onGround then msg(c:upper() .. ": ON GROUND ONLY")
     elseif c == "taxi" and M.phase == "ROLLOUT" then if FR.roTaxi() then FR.roEnd(true) else msg(("TAXI: ONLY BELOW %d M/S"):format(CFG.taxiVmax)) end
     elseif c == "park" then M.phase = "PARKED"; M.athr = "OFF"; M.thrMan = 0
-    else M.phase = "TAXI" end
+    else FR.mn = nil; M.phase = "TAXI" end
   elseif c == "leg" then local e = FR.leg(a[2], a[3]); if e then msg(e) end      -- leg add APT | del N | clr | next | go | wait | stop
   elseif c == "drive" then FR.drive(a[2])      -- drive go | -1 | 0 | 1 | stop
   elseif c == "rate" then      -- rate 3 : climb and sink at 3 m/s at most to the height set by hand; rate auto
-    M.rate = n2 and M.vert == "ALT" and clamp(n2, 0.5, FR.set.risk and max(20, S.V / 2) or 20) or nil; M.rateA = nil
-    if a[2] == "fpa" and M.vert == "ALT" then M.rateA = n3 and clamp(n3, 0.5, FR.set.risk and 30 or 10) end      -- the same as an angle: rate fpa 3
+    M.rate = n2 and M.vert == "ALT" and clamp(n2, 0.5, FR.ov("vs") and max(20, S.V / 2) or 20) or nil; M.rateA = nil
+    if a[2] == "fpa" and M.vert == "ALT" then M.rateA = n3 and clamp(n3, 0.5, FR.ov("vs") and 30 or 10) end      -- the same as an angle: rate fpa 3
     msg("CLIMB RATE " .. (M.rate or M.rateA and M.rateA .. " DEG" or "AUTO"))
   elseif c == "ap" then
     local m = (a[2] or ""):lower(); local v = n3
@@ -7720,12 +8047,12 @@ local function cmd(line)
     end
     if m == "hdg" then M.lat = "HDG"; M.hdgSel = (v or round(S.hdg)) % 360
     elseif m == "alt" then M.vert = "ALT"; M.altSel = v or round(S.y); M.altArm = nil
-    elseif m == "vs" then M.vert = "VS"; M.vsSel = clamp(v or 0, FR.set.risk and -max(15, S.V / 2) or -15, FR.set.risk and max(20, S.V / 2) or 20); M.altArm = arm
-    elseif m == "fpa" then M.vert = "FPA"; M.fpaSel = clamp(v or 0, FR.set.risk and -30 or -8, FR.set.risk and 30 or 12); M.altArm = arm
+    elseif m == "vs" then M.vert = "VS"; M.vsSel = clamp(v or 0, FR.ov("vs") and -max(15, S.V / 2) or -15, FR.ov("vs") and max(20, S.V / 2) or 20); M.altArm = arm
+    elseif m == "fpa" then M.vert = "FPA"; M.fpaSel = clamp(v or 0, FR.ov("vs") and -30 or -8, FR.ov("vs") and 30 or 12); M.altArm = arm
     elseif m == "on" then
       if S.onGround then M.ap = false; msg("AUTOPILOT: NOT ON THE GROUND")
       else M.lat = "HDG"; M.hdgSel = round(S.hdg) % 360; M.vert = "ALT"; M.altSel = round(S.y); M.altArm = nil; msg("AUTOPILOT ON: HOLDING HEADING AND HEIGHT") end
-    elseif m == "off" then M.ap = false; M.auto = false; M.lat = "MAN"; M.vert = "MAN"; M.hold = nil; msg("AUTOPILOT OFF")
+    elseif m == "off" then if S.onGround then M.ap = false; M.auto = false; M.lat = "MAN"; M.vert = "MAN"; M.hold = nil; msg("AUTOPILOT OFF") elseif FR.hands() then FR.mlTake() else M.ap = true; msg("NO TYPEWRITER: NOBODY COULD STEER") end
     elseif m == "vnav" then M.vert = "VNAV"; FR.armLanding() end
     if M.athr == "OFF" and not S.onGround then M.athr = "SPD"; M.spdSel = round(S.V) end
   elseif c == "lnav" then if M.lat ~= "LNAV" then resumeRoute() end; M.lat = "LNAV"; M.ap = true
@@ -7758,10 +8085,10 @@ local function cmd(line)
   elseif c == "reroute" then
     -- fly the (new) plan from waypoint N (default 1), starting at the present position
     if S.onGround then msg("REROUTE: NOT IN FLIGHT"); return end
-    M.hold = nil; M.desCap = nil
+    M.hold = nil; M.desCap = nil; local lo = FR.mlOn() and S.ra < 60
     FR.hmSl = true; buildRoute(S.x, S.z, tonumber(a[2]) or 1); FR.hmSl = nil
     M.lat = "LNAV"; M.ap = true
-    if M.phase == "APPROACH" or M.phase == "FLARE" then M.phase = "AIR"; M.gaGndT = now(); setFlap(CFG.flapTO); if S.ra < 60 then M.gaT = now(); FR.gaAt = S.clk; FR.upF = true end end   -- leaving the approach (from low down as a go-around: it banked 35 degrees 10 m above the ground)
+    if M.phase == "APPROACH" or M.phase == "FLARE" or lo then M.phase = "AIR"; M.gaGndT = now(); setFlap(CFG.flapTO); if S.ra < 60 then M.gaT = now(); FR.gaAt = S.clk; FR.upF = true end end   -- leaving the approach (from low down as a go-around: it banked 35 degrees 10 m above the ground)
     if M.vert == "GS" or M.vert == "FLARE" then M.vert = "VNAV" end
     M.apprArmed = false
   elseif c == "hold" then
@@ -7823,10 +8150,10 @@ local function cmd(line)
         w.hold = { orb = h.orb, crs = h.crs, turn = h.turn, legT = h.legT, legD = h.legD, alt = h.alt, laps = h.laps and max(1, h.laps - M.hold.lap) }; if h.laps then h.laps = w.hold.laps; M.hold.lap = 0; M.hold.said = nil end; savePlan() end end
       msg(a[2] == "alt" and h.alt and FR.lowSay(h.alt) and "HOLD NOT BELOW MSA: AT " .. round(FR.terrFloor()) or "HOLD CHANGED") end
   elseif c == "spd" then
-    if a[2] == "man" or a[2] == "managed" then M.spdSelMode = false else local e = FR.set.risk and n2 and FR.over("spd", n2); if e then msg(e); return end; M.spdSel = FR.rkClamp("spd", n2 or M.spdSel); M.spdSelMode = true end
+    if a[2] == "man" or a[2] == "managed" then M.spdSelMode = false else local e = FR.ov("spd") and n2 and FR.over("spd", n2); if e then msg(e); return end; M.spdSel = FR.rkClamp("spd", n2 or M.spdSel); M.spdSelMode = true end
     M.athr = "SPD"
   elseif c == "athr" then M.athr = (a[2] == "off") and "OFF" or "SPD"; if M.athr == "OFF" then M.thrMan = S.onGround and 0 or thrCmd else M.spdSel = round(S.V) end
-  elseif c == "thr" then M.athr = "OFF"; M.thrMan = clamp(n2 or 0, 0, 1)
+  elseif c == "thr" then M.athr = "OFF"; M.thrMan = clamp(n2 or 0, 0, 1); if FR.mn and M.phase == "PARKED" and M.thrMan > 0 then M.lvUp = M.thrMan end
   elseif c == "crz" and a[2] == "fast" then      -- the altitude of the highest speed, and that speed
     local q = FR.fastCrz(); if not q then msg("WEIGHT NOT KNOWN YET") else
       local t = FR.fastSay(q); PLAN.crz = q.y; savePlan(); FR.set.fast, FR.set.vCrz = true, nil; saveT("/apset.txt", FR.set); msg(t) end
@@ -7834,7 +8161,7 @@ local function cmd(line)
     if n2 and FR.lowSay(n2) then local m, thin = FR.msa(); msg(thin and FR.terrSay() or "CRUISE " .. round(n2) .. " IS BELOW MSA " .. m .. ": FLIES AT " .. round(FR.terrFloor())) end
   elseif c == "dest" then
     local r = AIRPORTS[a[2]]
-    if r and FR.set.risk and a[3] ~= "force" and not FR.rkOn(r) then local w = FR.noUse(a[2]); if w then local e = FR.ask("land" .. a[2], w); if e then msg(e); return end; FR.rkAdd(a[2]); a[3] = "force" end end
+    if r and FR.ov("land") and a[3] ~= "force" and not FR.rkOn(r) then local w = FR.noUse(a[2]); if w then local e = FR.ask("land" .. a[2], w); if e then msg(e); return end; FR.rkAdd(a[2]); a[3] = "force" end end
     if not r then msg("unknown rwy")
     elseif M.phase == "FLARE" or (M.phase == "ROLLOUT" and M.td) then msg("LANDING - DEST LOCKED")
     elseif r.app and r.app.noLdg and a[3] ~= "force" then msg("NO LANDING ON " .. a[2] .. (r.app.note and (": " .. r.app.note) or ""))
@@ -7882,17 +8209,22 @@ local function cmd(line)
     elseif ({ left = 1, right = 1, top = 1, bottom = 1 })[e] and tonumber(a[4]) then msg((FR.setMon(nm, e:sub(1, 1), tonumber(a[4])))) else msg("TYPE: screen " .. nm .. " left 1") end
   elseif c == "fuel" then      -- fuel | fuel own on | off
     local w = (a[3] or ""):lower(); if a[2] == "own" and (w == "on" or w == "off") then msg(FR.setTank(w == "on")) else msg(FR.fuelSay()) end
-  elseif c == "override" then      -- override on | off
-    if a[2] ~= "on" and a[2] ~= "off" then msg("OVERRIDE IS " .. (FR.set.risk and "ON" or "OFF")) else msg(FR.setRisk(a[2] == "on")) end
+  elseif c == "override" then      -- override on | off | bank off (one topic; all | none)
+    local w = (a[3] or ""):lower(); if a[2] == "all" or a[2] == "none" then msg(FR.setOv(nil, a[2] == "all")) elseif FR.OVN[a[2] or ""] and (w == "on" or w == "off") then msg(FR.setOv(a[2], w == "on"))
+    elseif a[2] == "on" or a[2] == "off" then msg(FR.setRisk(a[2] == "on")) else msg(FR.ovSay()) end
+  elseif c == "stick" then      -- stick learn | stick off | stick: the joystick
+    if a[2] == "learn" then msg(FR.jyLearn(true)) elseif a[2] == "off" then msg(FR.jyOff()) else msg(FR.set.jy and "JOYSTICK SET UP" or "NO JOYSTICK: STICK LEARN") end
+  elseif c == "protect" then      -- protect | protect bank off | protect all on: what looks after a pilot who flies by hand
+    local w = (a[3] or ""):lower(); if (FR.MLN[a[2] or ""] or a[2] == "all") and (w == "on" or w == "off") then msg(FR.setMp(a[2] ~= "all" and a[2] or nil, w == "on")) else msg(FR.mlSay()) end
   elseif c == "limits" then msg(FR.setExt(a[2] == "ext" or a[2] == "extended"))
   elseif c == "bank" then
-    if n2 then if FR.set.risk then local e = FR.over("maxBank", round(n2)); if e then msg(e); return end end; CFG.maxBank = FR.rkClamp("maxBank", round(n2));      -- (12 degrees: the turns get so wide that it misses the final)
+    if n2 then if FR.ov("maxBank") then local e = FR.over("maxBank", round(n2)); if e then msg(e); return end end; CFG.maxBank = FR.rkClamp("maxBank", round(n2));      -- (12 degrees: the turns get so wide that it misses the final)
       if CFG.profile then CFG.maxBank0 = max(FR.nrm.bank, CFG.maxBank) end      -- (30 came back as 22 at the next fit, and as 30 after a restart)
       FR.set.maxBank = CFG.maxBank; saveT("/apset.txt", FR.set)
     elseif a[2] == "auto" then FR.set.maxBank = nil; CFG.maxBank = FR.nrm.bank; saveT("/apset.txt", FR.set); if CFG.profile then CFG.maxBank0 = FR.nrm.bank; FR.fit() end end
     msg("BANK LIMIT " .. CFG.maxBank)
   elseif c == "vmo" then
-    if n2 then if FR.set.risk then local e = FR.over("vmo", round(n2)); if e then msg(e); return end end; CFG.Vmo = FR.rkClamp("vmo", round(n2)); FR.set.Vmo = CFG.Vmo; saveT("/apset.txt", FR.set)
+    if n2 then if FR.ov("vmo") then local e = FR.over("vmo", round(n2)); if e then msg(e); return end end; CFG.Vmo = FR.rkClamp("vmo", round(n2)); FR.set.Vmo = CFG.Vmo; saveT("/apset.txt", FR.set)
     elseif a[2] == "auto" then FR.set.Vmo = nil; CFG.Vmo = FR.nrm.Vmo; saveT("/apset.txt", FR.set); if CFG.profile then FR.fit() end end
     msg("VMO " .. CFG.Vmo)
   elseif c == "flex" then msg(FR.setFly("toThr", a[2] ~= "off" or nil))
@@ -8006,7 +8338,7 @@ _G.FMS = { S = S, M = M, T = T, NAV = NAV, CFG = CFG, PLAN = PLAN, AIRPORTS = AI
       for _, k in ipairs({ "climbFpa", "descFpa", "Vr", "V2" }) do if CFG[k] == FR.set[k] then t[k] = FR.nrm[k] else FR.nrm[k] = CFG[k]; if FR.set[k] then FR.set[k] = nil; chg = true end end end
       if chg then saveT("/apset.txt", FR.set) end
       saveT("/fms_perf.txt", t) end,
-    flap = function() return CFG.surfaces.flap and FR.lfLv or flapLvl end, TWok = function() return TW and true or false end, VERSION = VERSION } }
+    flap = function() return CFG.surfaces.flap and FR.lfLv or flapLvl end, TWok = function() return FR.hands() end, VERSION = VERSION } }
 
 -- ------------------------------------------------------------------ UI ---
 -- Monitors. An advanced one that is big enough (3x2 blocks) is a touch display: the page of the computer's own window, taps count like clicks.
@@ -8910,7 +9242,7 @@ local function controlLoop()
     if n % 40 == 9 then pcall(FR.fuelTick); pcall(FR.tryTick); pcall(FR.tripTick); pcall(FR.lrTick) end
     if n % 10 == 4 then queue(function() pcall(FR.radarRead) end) end
     if n % 1200 == 700 then queue(function() pcall(FR.mapSave) end) end
-    if n % 20 == 7 or (M.phase == "TAKEOFF" and (n % 5 == 2 or FR.tw and not FR.thrKnown)) then queue(function() pcall(FR.thrProbe) end) end
+    if n % 20 == 7 or ((M.phase == "TAKEOFF" or FR.mlR) and (n % 5 == 2 or FR.tw and not FR.thrKnown)) then queue(function() pcall(FR.thrProbe) end) end
     FR.idleRest()
   end
 end

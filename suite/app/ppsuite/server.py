@@ -232,6 +232,9 @@ class App(landpage.Pages, base.App):
             F = app_output.computer_files(r["files"])
             if "setup.lua" in F:      # (needed once, but it took 65 KB of the 1 MB for good: about 46 KB were left for all the aircraft learns and records, now 85)
                 F["setup.lua"] = bundle.packed("setup.lua", F["setup.lua"])
+            for n in ("clone.lua",) + bundle.PARTS:
+                if n in F:
+                    F[n] = bundle.packed(n, F[n])
             return F
         P = hoversim.program()
         if not P:

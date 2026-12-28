@@ -123,9 +123,13 @@ def make(name, files, forget, program="protopilot"):
     return t.encode("ascii") + data + b"\n]" + b"=" * level + b"]\n"
 
 
+PARTS = ("pp_link.lua", "pp_airline.lua", "pp_hud.lua", "pp_voice.lua", "pp_radio.lua")      # loaded by the flight program
+
+
 def packed(name, text, say="Starting"):
     """A program that is seldom needed (setup.lua), stored packed: it unpacks itself in memory each time it is started. The computer has 1 MB for everything,
-    and what the aircraft learns must still fit. bytes -> bytes; as it was if that would not make it smaller"""
+    and what the aircraft learns must still fit. The same for PARTS: they are small, so they unpack in one go, without a word and without waiting for an
+    event (the flight program would miss its own). bytes -> bytes; as it was if that would save less than 1 KB"""
     c = zlib.compressobj(9, zlib.DEFLATED, -15)
     data = c.compress(text) + c.flush()
     head = LUA[LUA.index("local me = shell"):LUA.index("-- is there room?")]
@@ -136,5 +140,11 @@ def packed(name, text, say="Starting"):
     t += 'local go, bad = load(text, "@%s", "t", _ENV); text = nil; if not go then error(bad, 0) end\nreturn go(...)\n--[%s[PROTOPILOT DATA >>' % (name, "=" * level)
     for k, v in (("FILE", name[:-4]), ("SIZE", str(len(data))), ("TOTAL", str(len(text))), ("SUM", str(zlib.adler32(text)))):
         t = t.replace("@" + k + "@", v)
+    if name in PARTS:
+        for a, b in (('local me = shell and shell.getRunningProgram() or "%s.lua"' % name[:-4], 'local me = "/%s"' % name), ('write("Unpacking ")', ""), ('print("")', ""),
+                     ('os.queueEvent("pp"); os.pullEvent("pp"); ', ""), ('if i % 60000 == 0 then os.queueEvent("pp"); os.pullEvent("pp") end ', ""), ('if steps % 40000 == 0 then write(".") end ', "")):
+            if a not in t:
+                raise ValueError("the unpacker has changed: " + a)
+            t = t.replace(a, b)
     out = t.replace('write("Unpacking ")', 'write("%s ")' % say).encode("ascii") + data + b"\n]" + b"=" * level + b"]\n"
-    return out if len(out) < len(text) else text
+    return out if len(out) < len(text) - 1000 else text

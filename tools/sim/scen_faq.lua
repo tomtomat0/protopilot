@@ -24,7 +24,7 @@ S.events[2] = { t = 4, fn = function(F) local ok, e = xpcall(function()
   go("PERF", "VERTICAL"); has("Terrain line", "Cruise alt", "Climb FPA", "Desc. FPA", "Glideslope", "Fastest at"); T.tap("TERRAIN LINE"); has("FLAT"); go("PERF", "SPEEDS"); has("Auto cruise", "Cruise", "VMO (max)", "Bank limit"); local a, b = "ECON", "MAX CRUISE"; if T.has(b) then a, b = b, a end; T.tap(a); has(b); T.tap(b); has(a)
   for _ = 1, 12 do pm("Bank limit", "+") end; chk("bank up to 30", F.CFG.maxBank == 30, F.CFG.maxBank); has("ALL AUTO"); T.tap("ALL AUTO"); T.tap("TAP AGAIN"); chk("all automatic", FR.isNormal())
   -- settings and problems
-  go("MORE", "EXTRAS"); has("Override", "FUEL", "MONITORS"); T.tap("OVERRIDE"); T.tap("OVERRIDE"); chk("two taps: on", FR.set.risk == true); has("ON: DANGER"); T.tap("OVERRIDE"); chk("one tap: off", not FR.set.risk)
+  go("MORE", "EXTRAS"); has("Override", "FUEL", "MONITORS"); T.tap("OVERRIDE"); T.tap("OVERRIDE SWITCH"); T.tap("OVERRIDE SWITCH"); chk("two taps: on", FR.set.risk == true); has("ON: DANGER"); T.tap("OVERRIDE SWITCH"); chk("one tap: off", not FR.set.risk); T.tap("BACK")
   T.tap("FUEL"); has("FUEL", "Read tanks"); go("MORE", "EXTRAS", "MONITORS"); has("MONITORS"); go("PLANE"); has("LEARNING ON"); T.tap("LEARNING ON"); has("LEARNING OFF"); T.tap("LEARNING OFF")
   go("PERF", "SYSTEMS"); has("Engines", "CHECK ON"); T.tap("ENGINE CHECK"); T.tap("ENGINE CHECK"); has("CHECK OFF"); T.tap("ENGINE CHECK"); T.tap("CONTROLS"); has("NOSE UP", "ROLL RIGHT", "NOSE RIGHT", "TURN ROUND")
   end, debug.traceback); if not ok then chk("no error", false, e) end end }

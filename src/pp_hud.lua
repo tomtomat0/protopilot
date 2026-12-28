@@ -74,9 +74,10 @@ local function ladder(fg, every, half)
     end
   end
 end
-local function bank(fg, hi)      -- 10, 20, 30 and 45 degrees; the pointer stays with the sky
+local function bank(fg, hi, ml)      -- 10, 20, 30 and 45 degrees; the pointer stays with the sky
   local r = (Y0 - y1 * 9 + 4)
   for _, a in ipairs({ -45, -30, -20, -10, 0, 10, 20, 30, 45 }) do local q = rad(a); dot(floor((r * sin(q) + X0) / 6) + 1, floor((Y0 - r * cos(q)) / 9) + 1, a == 0 and "\31" or "\7", fg) end
+  if ml and ml.B0 and FR.mp("bank") then for _, a in ipairs({ -ml.B1, -ml.B0, ml.B0, ml.B1 }) do local q = rad(clamp(a, -67, 67)); dot(floor((r * sin(q) + X0) / 6) + 1, floor((Y0 - r * cos(q)) / 9) + 1, "=", abs(a) == ml.B1 and "1" or "2") end end      -- (how far it banks by hand: let go, and with the key held)
   local q = rad(clamp(-S.roll, -60, 60)); r = r - 9; dot(floor((r * sin(q) + X0) / 6) + 1, floor((Y0 - r * cos(q)) / 9) + 1, "\30", abs(S.roll) > (CFG.maxBank or 25) + 8 and "1" or hi)
 end
 local function runway(r, fg)      -- its outline where it lies, seen from here
@@ -112,7 +113,8 @@ end
 local function dist(d) return d >= 1000 and fmt("%.1fkm", d / 1000) or fmt("%dm", floor(d / 10) * 10) end
 local function draw(lay)
   local ph = M.phase; local gnd = S.onGround
-  if lay == "AUTO" then lay = (ph == "PARKED" or ph == "TAXI" or ph == "CHECK") and glass and "MINIMAL" or (ph == "APPROACH" or ph == "FLARE" or ph == "ROLLOUT") and "LANDING" or "NORMAL" end
+  local id, hd, hoff, hup = nil; if FR.mlDev then id, hd, hoff, hup = FR.mlDev() end; local ml = FR.mlOn and FR.mlOn() and not gnd and FR.ml or nil      -- (flown by hand; id: lined up with that runway)
+  if lay == "AUTO" then lay = id and hd < 4000 and "LANDING" or (ph == "PARKED" or ph == "TAXI" or ph == "CHECK") and glass and "MINIMAL" or (ph == "APPROACH" or ph == "FLARE" or ph == "ROLLOUT") and "LANDING" or "NORMAL" end
   if W < 34 or H < 16 then lay = "MINIMAL" end
   local fg, hi = glass and "5" or "0", glass and "0" or "4"; local none = glass and " " or "f"
   for y = 1, H do local c, g, b = C[y] or {}, G[y] or {}, B[y] or {}; C[y], G[y], B[y] = c, g, b; for x = 1, W do c[x], g[x], b[x] = " ", fg, none end end
@@ -123,13 +125,19 @@ local function draw(lay)
   local min_ = lay == "MINIMAL"; local rw = slow.rw; local app = ph == "APPROACH" or ph == "FLARE"
   -- horizon, ladder, runway, where it flies to
   if not min_ then
-    ladder(fg, 5, W < 50 and 5 or 7); if lay == "NORMAL" then bank(fg, hi) end; if ph == "TAKEOFF" or ph == "ROLLOUT" then local r = M.roRw or FR.rwyUnder and select(2, FR.rwyUnder()); if type(r) == "table" and r.crs and r.x then runway(r, hi) end elseif rw and (app or M.lat == "LOC") then runway(rw, hi) end
+    ladder(fg, 5, W < 50 and 5 or 7); if lay == "NORMAL" or ml then bank(fg, hi, ml) end; if ph == "TAKEOFF" or ph == "ROLLOUT" then local r = M.roRw or FR.rwyUnder and select(2, FR.rwyUnder()); if type(r) == "table" and r.crs and r.x then runway(r, hi) end elseif id then runway(ml.rw, hi) elseif rw and (app or M.lat == "LOC") then runway(rw, hi) end
   end
   if S.V > 15 and not gnd then
     local x, y = at(clamp(wrap(S.trk - S.hdg), -20, 20), S.fpa); x, y = floor((x + X0) / 6) + 1, floor((y + Y0) / 9) + 1; x, y = clamp(x, x1 + 2, x2 - 2), clamp(y, y1, y2)
     dot(x - 2, y, "-", hi); dot(x - 1, y, "(", hi); dot(x, y, "\183", hi); dot(x + 1, y, ")", hi); dot(x + 2, y, "-", hi)
   end
   for _, q in ipairs({ { -5, "-" }, { -4, "-" }, { -3, "\172" }, { 3, "\172" }, { 4, "-" }, { 5, "-" } }) do if not min_ then put(cx + q[1], cy, q[1] == 3 and "\28" or q[2], glass and fg or "4") end end
+  -- by hand: where the path goes when he lets go now, and where the autopilot would steer on the way in
+  if ml and not min_ then
+    local function mk(a, e, c, col) local x, y = at(a, e); x, y = floor((x + X0) / 6) + 1, floor((y + Y0) / 9) + 1; put(clamp(x, x1 + 1, x2 - 1), clamp(y, y1, y2), c, col) end
+    local tr = clamp(wrap(S.trk - S.hdg), -20, 20); mk(tr, M.fpaT or S.fpa, "\4", "2")
+    if id and hd > 0 then local g = deg(atan2(-(hup + max(hd + 200, 0) * 0.0524), max(hd + 200, 100))); mk(clamp(wrap(ml.rw.crs - clamp(hoff * 57.3 / max(5 * S.V, 60), -12, 12) - S.hdg), -20, 20), clamp(g, -6, 2), "+", hi) end
+  end
   -- speed and height
   local v, y = fmt("%3d", round(S.V)), fmt("%4d", round(S.y)); local vsel = M.athr == "SPD" and not gnd and M.spdSel; local hsel = M.ap and (NAV.hTgt and (M.vert == "VNAV" or M.vert == "GS") and NAV.hTgt or M.vert == "ALT" and M.altSel) or nil
   local lowV = not gnd and S.V < slow.vs * 1.06; local vc = lowV and "e" or fg; local vsT = fmt("%s%.1f", S.vs >= 0.05 and "\24" or S.vs <= -0.05 and "\25" or " ", abs(S.vs))
@@ -158,18 +166,19 @@ local function draw(lay)
     put(cx - 2, hy, fmt(" %03d ", round(S.hdg) % 360), "f", fg)
   end
   -- deviation from the runway line and from the glide path: two marks = 1.5 and 0.8 degrees, near the runway 24 and 7 m
-  if app and not min_ or lay == "LANDING" and M.lat == "LOC" then
-    local d = max(NAV.distThr or NAV.dtg or 0, 0); local ly, lx = y2, big and x2 - 1 or min(cx + 25, x2 - 1)
-    local ox, oy = clamp(-(NAV.xtk or 0) / max(d * 0.026, 24), -1.2, 1.2), clamp((NAV.gsDev or 0) / max(d * 0.014, 7), -1.2, 1.2)
+  if (app or id) and not min_ or lay == "LANDING" and M.lat == "LOC" then
+    local d = max(id and hd or NAV.distThr or NAV.dtg or 0, 0); local ly, lx = y2, big and x2 - 1 or min(cx + 25, x2 - 1)
+    local ox, oy = clamp(-(id and hoff or NAV.xtk or 0) / max(d * 0.026, 24), -1.2, 1.2), clamp((id and hup or NAV.gsDev or 0) / max(d * 0.014, 7), -1.2, 1.2)
     for i = -2, 2 do put(cx + i * 5, ly, i == 0 and "|" or "\7", fg); put(lx, cy + i * 3, i == 0 and "-" or "\7", fg) end
-    put(cx + round(ox * 10), ly, "\4", abs(ox) > 1 and "1" or "2"); if ph == "APPROACH" then put(lx, cy + round(oy * 6), "\4", abs(oy) > 1 and "1" or "2") end
+    put(cx + round(ox * 10), ly, "\4", abs(ox) > 1 and "1" or "2"); if ph == "APPROACH" or id then put(lx, cy + round(oy * 6), "\4", abs(oy) > 1 and "1" or "2") end
   end
   if (S.ra < 150 or app) and not gnd then local s = fmt(" %d ", max(round(S.ra), 0)); put(cx - floor(#s / 2), min_ and cy + 2 or y2 - 2, s, S.ra < 20 and app and "f" or hi, S.ra < 20 and app and "4" or nil) end
   local rem = gnd and (ph == "TAKEOFF" or ph == "ROLLOUT") and NAV.rwyRem; if rem and rem > 0 then local s = "RWY " .. dist(rem); put(cx - floor(#s / 2), cy + 3, s, rem < 300 and "1" or hi) end
+  if ml and not min_ then local o = FR.mlOff(); if #o > 0 then local s = " OFF: " .. table.concat(o, " ") .. " "; s = #s > W - 4 and " " .. #o .. " PROTECTIONS OFF " or s; put(floor((W - #s) / 2) + 1, y1, s, "0", "e") end end
   -- modes, warnings, next point
   local seg = { M.athr == "OFF" and "MAN THR" or M.athr, M.lat, M.vert, M.ap and "AP" or "AP OFF" }
   if min_ then
-    put(2, H, fmt(W < 48 and "%s %03d\248%s %s" or "%s M/S \183 HDG %03d \183 ALT%s \183 VS%s", v, round(S.hdg) % 360, y, vsT), vc)
+    put(2, H, fmt(W < 48 and "%s %03d\176%s %s" or "%s M/S \183 HDG %03d \183 ALT%s \183 VS%s", v, round(S.hdg) % 360, y, vsT), vc)
   else local w = min(floor((W - 4) / 4), 11); local x = cx - w * 2; for i, s in ipairs(seg) do local a = i == 4 and not M.ap and not gnd; put(x + (i - 1) * w + floor((w - #s) / 2), 1, s, a and "1" or fg, not glass and "7" or nil) end end
   local s, lv = FR.say()
   if s and (lv > 1 or not min_ or gnd) then s = " " .. s .. " "; if #s > W then s = sub(s, 1, W) end; put(floor((W - #s) / 2) + 1, 2, s, lv == 3 and "0" or lv == 2 and "f" or fg, lv == 3 and "e" or lv == 2 and "1" or nil) end

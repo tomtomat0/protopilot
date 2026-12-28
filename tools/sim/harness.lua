@@ -801,7 +801,7 @@ local function tickHook()
   if SCEN.every then SCEN.every(_G.FMS, SIM, P, el) end
   if tick % 10 == 0 and _G.FMS then
     local F = _G.FMS
-    out[#out + 1] = string.format("%6.1f %-8s %-4s/%-5s V%5.1f/%3d y%6.1f hT%6.1f vs%+5.1f fpa%+5.1f/%+5.1f p%+5.1f r%+5.1f h%03d a%5.1f el%+.2f thr%.2f xtk%+5.0f wd%5.0f | %s %s",
+    out[#out + 1] = string.format("%6.1f %-8s %-4s/%-5s V%5.1f/%3.0f y%6.1f hT%6.1f vs%+5.1f fpa%+5.1f/%+5.1f p%+5.1f r%+5.1f h%03d a%5.1f el%+.2f thr%.2f xtk%+5.0f wd%5.0f | %s %s",
       el, F.M.phase, F.M.lat, F.M.vert, SIM.V, F.M.spdSel or 0, SIM.y, F.NAV.hTgt or -1, SIM.vy, F.S.fpa, F.T.fpa or 0, SIM.th, SIM.ph, math.floor(SIM.psi), SIM.alpha, SIM.el,
       F.api.FR.thrNow(), F.NAV.xtk or 0, F.NAV.wpDist or 0, F.NAV.wpName or "", F.M.msg or "")
   end
@@ -1067,6 +1067,7 @@ if os.getenv("PP") then
   -- PP="link,voice": these add-ons are on the computer (from PPDIR, else src/pp_NAME.lua)
   local function pp(p) local n = tostring(p):match("^/pp_(%w+)%.lua$"); if n and ("," .. (os.getenv("PP") or "") .. ","):find("," .. n .. ",", 1, true) then return (os.getenv("PPDIR") or (os.getenv("SIMDIR") or "tools/sim") .. "/../../src") .. "/pp_" .. n .. ".lua" end end
   local fe = fs.exists; fs.exists = function(p) return pp(p) ~= nil or fe(p) end
+  do local fo = fs.open; fs.open = function(p, m) local q = pp(p); if q and tostring(m):sub(1, 1) == "r" then local h = assert(io.open(q, "rb")); return { readAll = function() return h:read("a") end, close = function() h:close() end } end; return fo(p, m) end end      -- (a packed one reads itself)
   do local lf = loadfile; loadfile = function(p, m, e) return lf(pp(p) or p, m, e) end end
 end
 while true do

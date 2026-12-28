@@ -65,7 +65,7 @@ Buttons that change a lot need a **second tap within 10 seconds**: the button tu
   - **DIVERT** sends the plane somewhere else. One tap on the airport is enough, and the stops of the old trip are removed.
   - **RWY** beside an airport (on DIVERT and on DESTINATION?) lists all its runways, each direction by itself, with length and flight time. Tap the one it shall land on. *BEST* marks the one the plane would take, red means it cannot land there and a tap says why. *BEST ONE* leaves the choice to the plane. Another runway of the airport it already flies to: the waypoints stay.
   - **LAND NEAREST** (tap twice) goes to the runway where the plane can be down soonest and safely (not always the closest one). The first tap shows the airport and the time.
-  - **AP OFF** (tap twice) hands you the controls: **S** nose up, **W** nose down, **A/D** bank left/right. Speed is held for you and the safety limits stay on. **AP ON** gives the plane back and it carries on with the trip.
+  - **MANUAL** (tap twice) hands you the controls: **S** nose up, **W** nose down, **A/D** bank left/right. Speed is held for you and the safety limits stay on. The button is then green and says **MANUAL ON**. Tap it once to give the plane back, and it carries on with the trip.
   - **The number between − and +** (SPEED, HDG, ALT) is a button, too: it opens a page with big steps, see *New buttons and pages*.
   - Line 2 also says when the plane begins to come down (`descent in 4 min`). The fuel line says how much is left after landing: `fuel 40 min, 28 to spare`. In orange, `fuel 9 min, needs 12` means it will not reach: pick a closer place.
 - **While landing:** the only button is **GO AROUND** (tap twice). The plane climbs away and tries again.
@@ -183,13 +183,17 @@ The row above the bottom buttons speaks plain words. **White on red** is a dange
 | TOO FAST TO LAND: GOING AROUND · TOO HIGH TO LAND: GOING AROUND | Nothing, it comes round again. High up in thin air a fast plane cannot slow down on the short way to the runway. If it keeps happening, put the terrain map on the plane: over land it knows, the plane may come down earlier. After three tries it goes to another runway. |
 | TERRAIN AHEAD: TURNING AWAY | Nothing. A peak on the map was close ahead and there was no way round it: the plane turns tightly to the free side, stays on that heading and flies on by itself as soon as it has a clear way (CLEAR OF THE PEAKS: GOING ON). If it finds none within 2 minutes it circles and asks where to go. |
 | 3 TRIES AT ... FAILED | GOING TO ...: nothing. HOLDING: tap DIVERT. |
-| ALTITUDE SET BY HAND: TAP AUTO AT ALT TO LAND · MANUAL FLIGHT: APPROACH CANCELLED | To land after all, tap AUTO at ALT and at HDG, so that both are green. |
+| ALTITUDE SET BY HAND: TAP AUTO AT ALT TO LAND | To land after all, tap AUTO at ALT and at HDG, so that both are green. |
 | THIS RUNWAY IS TOO SHORT FOR THIS PLANE | GO AROUND, then DIVERT. |
 | END OF THE FLIGHT PLAN · NO RUNWAY ...: PICK A DESTINATION | Tap DIVERT. |
 | TOO SLOW ... · STALL PROTECTION: LOWERING THE NOSE · OVERSPEED: THRUST REDUCED · ... CORRECTED | Nothing, it is dealt with. |
 | HOLD DONE: TAP DIVERT TO LAND SOMEWHERE · AREA FLOWN: TAP DIVERT TO LAND SOMEWHERE | The rounds or lanes are finished and no runway was chosen. It circles until you do. |
 | NO ROOM FOR THAT CIRCLE: HOLDS HERE. OTHER RADIUS OR DIVERT · SOMETHING STANDS THERE: STAYS ON THE OLD CIRCLE | A hill or a no-fly zone is in the way of the circle you chose. Take another radius or place. |
-| NO TYPEWRITER: NOBODY COULD STEER THE PLANE | AP OFF needs a typewriter in the plane. Without one the autopilot keeps flying. |
+| NO TYPEWRITER OR JOYSTICK: NOBODY COULD STEER THE PLANE | MANUAL needs one of them in the plane. Without it the autopilot keeps flying. |
+| PULL UP: TOO LOW · HILL AHEAD | You fly by hand and come close to the ground. It is only a warning, you steer. |
+| TOO LOW: PULLING UP. TO LAND THERE: LAND HERE | The same with **Pull up** switched on: now it steers away. |
+| TOO SLOW: FULL THRUST · YOUR THRUST AGAIN | You fly by hand with your own thrust and got too slow. It gives full thrust until you are fast enough. |
+| JOYSTICK LOST | Its signals no longer arrive. The plane flies on as it was. Use the keys, or tap MANUAL ON to give the plane to the autopilot. |
 | THE COMPUTER RESTARTED: FLYING ON TO ... / HOLDING ON | Nothing, it goes on with what it was doing. |
 | HOLDING HEADING: PICK A DESTINATION | After a restart it does not know a trip to go on with. Tap DIVERT. |
 | THE COMPUTER RESTARTED: ROLLING TO A STOP / TAKEOFF REJECTED: THE COMPUTER RESTARTED | It stops on the runway. Then start again (turn round first if there is not enough runway left). |
@@ -284,7 +288,7 @@ Row 2 has tabs: **FLY**, **MAP**, **FPLN** (flight plan), **AIRPORTS**, **PERF**
 
 **MORE > MESSAGES.** The last 20 messages with their age (s, m, h), in case one was gone too quickly. A computer problem is shown with its full text. The list is empty again after a restart.
 
-**MORE > TAXI** (on the ground; also on the card after a landing when the plane has to turn round). Rolls slowly, about 6 m/s, without lever or keys. ROLL needs two taps. LEFT, AHEAD and RIGHT steer; AHEAD holds the direction. **TURN ROUND** (from standing too, no ROLL first) turns to the opposite direction and stops: to the right, or to the left after LEFT. On a saved runway it then drives back onto the middle line and stops there, ready for the takeoff. On a long plane the main wheels help by steering the other way (only at walking pace on the ground, never in a takeoff or a landing). The first plane needs about 75 seconds and 150 m of room beside it for that, the time back to the middle line included. It stops by itself after 30 seconds; ROLL ON gives 30 more. STOP, BACK or the thrust lever end it. This plane has no brakes, so it rolls on for some metres. Look where you are going: it does not see houses. **BY HAND** (needs a typewriter in the plane) lets you do it all: A and D steer, − and + set the thrust, STOP + PARK ends it. SPACE holds the wheel brakes.
+**MORE > TAXI** (on the ground; also on the card after a landing when the plane has to turn round). Rolls slowly, about 6 m/s, without lever or keys. ROLL needs two taps. LEFT, AHEAD and RIGHT steer; AHEAD holds the direction. **TURN ROUND** (from standing too, no ROLL first) turns to the opposite direction and stops: to the right, or to the left after LEFT. On a saved runway it then drives back onto the middle line and stops there, ready for the takeoff. On a long plane the main wheels help by steering the other way (only at walking pace on the ground, never in a takeoff or a landing). The first plane needs about 75 seconds and 150 m of room beside it for that, the time back to the middle line included. It stops by itself after 30 seconds; ROLL ON gives 30 more. STOP, BACK or the thrust lever end it. This plane has no brakes, so it rolls on for some metres. Look where you are going: it does not see houses. **MANUAL** (needs a typewriter or a joystick in the plane) lets you do it all: A and D steer, R and F or − and + set the thrust, SPACE brakes. There is no speed limit then: full thrust is a takeoff.
 
 **TAXI after a landing or a rejected takeoff:** below 16 m/s the FLY page shows a **TAXI** button, so that the plane can leave the runway without stopping first. With a typewriter you steer by hand at once; set some thrust with +, or it soon stands. Without one it rolls on slowly, with LEFT, AHEAD and RIGHT. The landing is in the logbook as usual, only the length of its roll is not learned. A trip with further landings waits for you (NOT FLYING ON: YOU TAXI). Typed command: `taxi` (above that speed: TAXI: ONLY BELOW 16 M/S).
 
@@ -629,7 +633,25 @@ At the keyboard: `zone GUNS 2000 -1500 900` (name, X, Z, radius), a height limit
 
 ## Override (MORE > EXTRAS)
 
-Off by default. *Override* turns refusals into warnings. Tap it twice to switch it on, once to switch it off. In PRO mode: `/override on` and `/override off`.
+Off by default. *Override* turns refusals into warnings. The button in EXTRAS opens its page. Tap the switch at the top twice to switch it on, once to switch it off.
+
+**Choose what it may change.** The page has nine topics. *FREE* means Override may go beyond the limits there, *SAFE* means the normal limits stay, even with Override on. At first all are *FREE*. For everything except the bank, tap *Bank* so that it says *SAFE*. For one topic only, tap *ALL SAFE*, then that topic. A tap on *SAFE* also brings the values of that topic back inside their limits; the others stay as they are. Your choice is kept when you switch Override off and on again.
+
+| Topic | What belongs to it |
+|---|---|
+| Runway refused | too short, landing not allowed, thin air, hill, no-fly zone |
+| Takeoff refused | a control surface is missing, no control power |
+| Speeds | climb, cruise, descent, selected speed, VMO, VR, V2, the speed limit of an arrival, flaps when too fast |
+| Approach speed | Vapp |
+| Bank | bank limit |
+| Climb, descent | climb and descent angle, V/S, FPA |
+| Altitude | selected altitude |
+| Glideslope | glideslope |
+| Final, touchdown | final leg, final from, aim point, threshold, pattern |
+
+The button MANUAL FLIGHT on that page leads to the [protections while you fly by hand](#manual-flying-at-the-typewriter). They have switches of their own, and Override does not change them.
+
+In PRO mode: `/override on`, `/override off`, `/override all` and `/override none` for all topics, or one topic with `/override bank off`. The names are `land`, `takeoff`, `speed`, `vapp`, `bank`, `climb`, `alt`, `gs` and `final`. `/override` alone says how it stands.
 
 With it on, the first tap shows what can go wrong and ends with `AGAIN = GO`. The same tap again within 20 seconds does it. For the next 30 seconds further steps of the same value are not asked again. In PRO mode the message is `DANGEROUS. AGAIN = GO`: press CLR, then the same line key again.
 
@@ -653,7 +675,7 @@ With it on, the first tap shows what can go wrong and ends with `AGAIN = GO`. Th
 
 What it does not switch off: the pull-up in front of the ground or a hill, and the stall protection that lowers the nose. So before a hill that is really in the way it may still pull up and go around.
 
-**The safe range stays on the screen.** With Override on, every setting shows in green what is safe: under the value (`safe 57-250`), or in its name where there is no room (`V/S 0.5-9.1`, `Bank 15-30`, `Final 2.8-25`). In PRO it stands beside the value. So you can go beyond the limit with one setting and keep the others inside theirs. The safe V/S depends on the speed and on whether the plane climbs or sinks, so it changes in flight. A very steep V/S levels off earlier than usual. If the engines or the height are not enough, the plane does not reach the V/S you chose.
+**The safe range stays on the screen.** With Override on, every setting it may change shows in green what is safe: under the value (`safe 57-250`), or in its name where there is no room (`V/S 0.5-9.1`, `Bank 15-30`, `Final 2.8-25`). In PRO it stands beside the value. So you can go beyond the limit with one setting and keep the others inside theirs. The safe V/S depends on the speed and on whether the plane climbs or sinks, so it changes in flight. A very steep V/S levels off earlier than usual. If the engines or the height are not enough, the plane does not reach the V/S you chose.
 
 **Red values** are outside the normal limits: only Override allows them. Yellow ones you set yourself inside the limits, cyan ones are automatic. A tap on a red or yellow value makes it automatic again.
 
@@ -852,7 +874,7 @@ every takeoff and rescales itself: ENGINE THRUST IS x1.10 - ADJUSTED. It keeps t
   early (the first plane from about 28 m/s), so that the wings carry and the wheels drag less. With default thrusters the first plane lifted off after about 700 m
   in the game; with thrusters three times as strong after 400 to 600 m.
 - The lever shows engine power: 15 of 15 is everything the engines have. Takeoff uses all of it.
-- Taxi by lever fades the thrust out towards 16 m/s, however far the lever is pushed.
+- Taxi by lever fades the thrust out towards 16 m/s, however far the lever is pushed. With MANUAL on it does not: full thrust is a takeoff.
 
 ## Learning on or off (PLANE > LEARNING ON)
 
@@ -1001,11 +1023,11 @@ The mods of this pack have no wind that pushes such aircraft (only *Create: High
 ## More good to know
 
 - **Parked and nobody at the controls:** after 20 seconds the computer rests: it looks after the plane four times a second instead of twenty and draws its screens once a second. That saves the server most of the work. A tap, a key, the lever or a command wakes it at once.
-- **Touching the flight keys during the automatic landing** hands the plane to you (MANUAL FLIGHT: APPROACH CANCELLED): it no longer lands by itself. The direction you did not touch is held. Tap AUTO at ALT and at HDG, so that both are green, and it lands.
+- **Holding a flight key during the automatic landing** for half a second hands the plane to you (YOU ARE FLYING). You can land it yourself, or give it back with MANUAL ON.
 - **ALTITUDE SET BY HAND: TAP AUTO AT ALT TO LAND:** the plane is passing its runway while following the route only sideways. Tap the same two AUTO buttons in the same order and it comes round and lands.
 - **Airports close by (less than 9 km away):** the plane lines up closer to the runway and chooses the shorter side, so a hop or a round takes about 5 minutes instead of 6.5. If it does not get lined up in time, it uses the usual longer way for the next try. Other aircraft always use the longer way, because it is more reliable for them.
 - **TOO CLOSE TO INTERCEPT FINAL: FLYING A PATTERN:** the plane noticed early that it cannot line up with the runway from where it is (usually after a sudden change of destination). It descends to the approach height, slows down and flies round for a proper final, instead of breaking off the landing at the last moment.
-- **Hands off while flying by hand:** if you leave the controls alone for 8 seconds and the plane is sinking close to the ground, the autopilot takes over by itself, levels the wings and climbs to 80 m (TOO LOW: THE AUTOPILOT TOOK OVER). It stays out of it when the thrust is at idle or you are over or just before a saved runway, so you can still land by hand.
+- **Hands off while flying by hand:** if you leave the controls alone for 8 seconds and the plane is sinking close to the ground, the autopilot takes over by itself, levels the wings and climbs to 80 m (TOO LOW: THE AUTOPILOT TOOK OVER). It stays out of it when the thrust is at idle or you are over or just before a saved runway, so you can land by hand.
 - **Near a high airport** the automatic height stays 60 m above it (STAYING HIGH ABOVE ...), whatever cruise height is set. The computer knows only the heights of saved airports and the ground it has flown over, so for hills on the way set *Terrain* and *Highest* under PERF > VERTICAL.
 - **High airports and thin air:** the final approach gets longer by itself there, because the plane flies faster and turns wider. The plane is always down at the final-approach height and slowed down before it lines up.
 - **Tones:** put a speaker block next to the flight computer and it plays a warning tone (ground, stall, speed, go-around), a tone when the autopilot goes off, and one tone each at 100, 50, 40, 30, 20 and 10 m before landing. Switch: PERF > SYSTEMS > Tones.
@@ -1098,7 +1120,7 @@ With the mod **HUD Glasses CC**: put its HUD modem next to the computer, hold th
 A program for your PC. Its six steps: choose the aircraft, look at it, will it fly, tune, install, after flying.
 - **Windows:** double-click `Protopilot.exe`. Nothing else is needed. Windows may warn about an unknown program: *More info*, *Run anyway*.
 - **Linux:** unpack `Protopilot-linux.tar.gz`, double-click `Protopilot-linux`.
-- **Mac, or if you prefer to use your own Python:** unpack `Protopilot-3.5.20.zip` and double-click the start file.
+- **Mac, or if you prefer to use your own Python:** unpack `Protopilot-3.5.21.zip` and double-click the start file.
 - It opens in its own window. Closing the window ends the program.
 - It works for planes, helicopters, multicopters, VTOLs and airships.
 - The one-file versions bring all they need. The zip runs on Python 3.9 or newer; if Windows has none, its start file offers to install it: press Y. Its test flights borrow the Java of your Minecraft launcher and the Lua inside CC: Tweaked.
@@ -1380,16 +1402,52 @@ The page also shows which entry the plane will fly: DIRECT, TEARDROP or PARALLEL
 
 ## Manual flying (at the typewriter)
 
-Manual flying is fly-by-wire:
+How to do it, step by step: [Fly it yourself](MCDU-GUIDE.md#fly-it-yourself). This is how it works.
 
-- **S** raises the flight path, **W** lowers it (2°/s).
-- **A/D** move the bank angle (8°/s).
-- Let go of the keys and the aircraft holds its path and bank. Bank under 4° levels out by itself.
-- Autothrust holds speed.
+Your keys ask for a movement and the computer moves the controls, as in an Airbus (*normal law*). It is the same in Easy and PRO. For planes only; helicopters have their own STICK.
 
-Protections stay active in every mode:
+- **S** and **W** pull and push gently, **A** and **D** roll. How fast depends on what the plane can do. Let go and it keeps its flight path and its bank.
+- **Bank:** let go, and it keeps up to 33°. Hold the key and it goes on to what the wings can carry at this speed and height, 67° at most. Slow or heavy planes have less. The flight page shows both numbers.
+- **Turning:** up to 33° of bank it keeps the height by itself. Steeper, you pull.
+- **Thrust:** AUTOTHRUST keeps the speed you set with R and F, and slows down by itself when you line up with a runway. With OWN THRUST, R and F set the thrust, and it stays yours.
+- **The MANUAL switch.** On: you have the plane, from parked to parked, and taxiing, takeoff, flight and landing need no other button. Off: the autopilot has it. It is on the FLY page on the ground and in the air, and on the TAXI page. Switching it on in the air takes two taps, everything else one. On the first flight of a plane it asks once more.
+- **Taking over in the air:** holding a flight key for half a second does the same, and the switch then shows MANUAL ON. The trip, the runway and the map stay.
+- **Switching it off on the ground** stops the plane. Starting the automatic takeoff or ROLL switches it off too.
 
-- top height, about Y 230 with the default air curve (the air gets too thin above it)
-- angle-of-attack limit
-- low-speed protection
-- ground proximity ("PULL UP")
+**The protections.** Page MANUAL FLIGHT: tap PROTECTIONS on the flight page, or MORE > EXTRAS > Override > MANUAL FLIGHT. All are on at first, except *Pull up*. Two taps switch one off, one tap switches it on. NORMAL puts everything back. The switches are kept after a restart. They only count while you fly; the autopilot always keeps its own limits, and Override does not change them.
+
+| Switch | What it does | With it off |
+|---|---|---|
+| Bank angle | stops at the limit above | it banks as far as you hold the key |
+| Nose angle | stops the nose at 30° up and 15° down, less if the plane cannot climb that steeply | no limit |
+| Too slow | lowers the nose and gives full thrust for a moment before a stall | **it can stall** |
+| Too fast | raises the nose and takes thrust away at VMO | it goes faster than is safe |
+| Hard pulls | limits how hard it pulls and pushes | it pulls as hard as it can |
+| Soft landing | slows the sinking just above a saved runway or with LAND HERE | it comes down as hard as you fly it |
+| Pull up (off at first) | climbs away from the ground and from hills by itself | it only warns |
+
+**Hills and mountains.** By hand the plane goes where you steer it, also low through a valley or into a hill. It warns you with PULL UP or HILL AHEAD, but it does not steer. It can only warn of what it knows: the height of the ground from a radar, the terrain map from the desktop program or the last airport. With *Pull up* on it steers away from the ground, and if you touch no key for 8 seconds while sinking low, the autopilot takes over.
+
+**Landing.** Lined up with a saved runway, the page and the HUD show the distance, left or right, and high or low. The heights are called out as on an automatic landing. Below about 15 m the nose wants down a little, so you have to pull, as in the real one. After the touchdown it brakes by itself. Holding R then is a touch and go, or taxiing on once it is slower than 16 m/s. The switch stays on after the landing. Landings by hand are in the logbook, but the autopilot does not learn from them.
+
+**On the ground.** The page shows the speed, the thrust, the speed to pull at and how much runway is left. Less than 30 % thrust is taxiing. If the plane stands for 3 seconds without thrust, it parks with the brakes on; the next push of R or of the lever lets it roll again. With MANUAL off the thrust fades out at 16 m/s, so that nobody takes off by accident.
+
+**Taking off.** Give full thrust and pull. It works on a saved runway and on open ground. It does not know whether open ground is free ahead, and says so. ROTATE comes at the speed to pull. On the first flight of a plane it does not know that speed yet and says PULL GENTLY AND WAIT. SPACE or F stops the takeoff.
+
+**Landing where there is no runway: LAND HERE.** Tap it on the flight page, or type `/landhere`. You then get the same help as above a runway: slower for the approach, a soft touchdown, brakes on the ground. For that it needs the height of the ground there, and the page shows where it has it from:
+
+- *seen by the radar*: exact, if a radar looks down from the plane.
+- *from the height map*: good to about 2 m.
+- *a guess*: the height of the last airport. Set it with the four buttons (−10, −1, +1, +10) to the Y of the ground, for example from F3 or a map.
+
+If the ground is lower than you said, it goes on sinking gently until the wheels touch. If it is higher, the touchdown is harder, so better set it too high than too low. It does not look for trees, holes or slopes. NOT HERE switches it off.
+
+**HUD.** While you fly by hand it also shows a small diamond where the path goes if you let go, and orange marks at the bank limit. Lined up with a runway, a cross shows where to steer. Protections that are off stand in red at the top.
+
+**Joystick.** Any device that sends four redstone signals from 0 to 15, one for each direction. They can arrive at the sides of the flight computer or of redstone relays. [How to set it up](MCDU-GUIDE.md#a-joystick). 1 and 2 count as the middle. A light touch, up to 4 of 15, does not take the plane from the autopilot.
+
+**PRO commands:** `/protect` says what is on. `/protect bank off`, `/protect all on`; the names are `bank`, `nose`, `slow`, `fast`, `g`, `soft` and `gnd` (Pull up). `/man` for the switch (`/man on`, `/man off`), `/landhere` for LAND HERE, `/landhere y 70` with the height of the ground, `/landhere off`, `/stick learn` and `/stick off` for the joystick.
+
+The height limit of the thin air (about Y 230 with the default air curve) counts for you too.
+
+**Tested only in the simulator so far.** A simulated pilot who reacts 0.35 to 0.6 seconds late landed eight different planes by hand, also in gusts and on a slow server. 15 of 18 landings were good. The other three were a slow-rolling plane that never got lined up after starting 40 m beside the line, a hop on the runway with the slow pilot, and a touchdown 15 m beside the middle in gusts. None crashed.

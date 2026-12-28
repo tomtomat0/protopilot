@@ -186,7 +186,7 @@ class TestOneFile(unittest.TestCase):
         import random
         from ppimport import app_output
         F = app_output.computer_files({"/aircraft.txt": "{}"})
-        ran = b"local a = ...; print('ran', a) -- " + bytes(random.Random(1).choices(b"ab ]=[x", k=9000))
+        ran = b"local a = ...; print('ran', a) -- " + bytes(random.Random(1).choices(b"ab ]=[x", k=30000))
         T = """colors = setmetatable({}, { __index = function() return 1 end }); term = {}; write = function() end; shell = { getRunningProgram = function() return arg[1] end }
         fs = { exists = function() return true end, open = function(p) local h = io.open(p, "rb"); return { readAll = function() return h:read("a") end, close = function() h:close() end } end }
         os.queueEvent, os.pullEvent = function() end, function() end
@@ -202,9 +202,20 @@ class TestOneFile(unittest.TestCase):
                 subprocess.run([LUA, "t.lua", "setup.lua", "out"], cwd=d, check=True, timeout=60)
                 self.assertEqual((d / "out").read_bytes(), text)
             self.assertIn("ran\tcheck", subprocess.run([LUA, "t.lua", "setup.lua"], cwd=d, capture_output=True, text=True, timeout=60).stdout)
+            # an add-on: the flight program loads it, so it finds itself, says nothing and waits for no event
+            A = """fs = { exists = function() return true end, open = function(p) assert(p == arg[1]); local h = assert(io.open("." .. p, "rb")); return { readAll = function() return h:read("a") end, close = function() h:close() end } end }
+            term, print, write, shell = {}, nil, nil, nil; os.queueEvent, os.pullEvent = nil, nil
+            load = function(t, n) assert(n == "@" .. arg[1]:sub(2)); return function() local h = io.open("out", "wb"); h:write(t); h:close(); return "module" end end
+            assert(loadfile("." .. arg[1]))()"""
+            (d / "a.lua").write_text(A)
+            for n in bundle.PARTS:
+                (d / n).write_bytes(bundle.packed(n, F[n]))
+                if (d / n).read_bytes() != F[n]:
+                    subprocess.run([LUA, "a.lua", "/" + n], cwd=d, check=True, timeout=60)
+                    self.assertEqual((d / "out").read_bytes(), F[n], n)
         self.assertEqual(bundle.packed("x.lua", b"print(1)"), b"print(1)")
-        room = 1000000 - sum(max(len(v), 500) for v in dict(F, **{"setup.lua": bundle.packed("setup.lua", F["setup.lua"])}).values())
-        self.assertGreater(room, 35000, "the aircraft must have room for what it learns")
+        room = 1000000 - sum(max(len(v), 500) for v in dict(F, **{n: bundle.packed(n, F[n]) for n in ("setup.lua", "clone.lua") + bundle.PARTS}).values())
+        self.assertGreater(room, 60000, "the aircraft must have room for what it learns")
 
 
 class TestServer(unittest.TestCase):

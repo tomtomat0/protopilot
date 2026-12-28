@@ -33,8 +33,8 @@ J = [  # name, scenario, environment, text that must appear, text that must not
  ("ga", "review2_ga", {}, "TAILSTRIKE ticks 0", None), ("wing", "review2_wing", {"TH": "7", "AIL": "4", "HOLD": "4", "H": "5"}, "exit 0", None),
  ("mtnbelly", "scen_mtn", {"RADAR": "down", "MH": "120"}, "PASS MTN", None), ("mtnboth", "scen_mtn", {"RADAR": "down,fwd", "MH": "80", "MW": "500"}, "PASS MTN", None),
  ("mtnhigh", "scen_mtn", {"RADAR": "down,fwd", "MH": "150", "MW": "700", "CRZ": "200"}, "PASS MTN", None), ("circle", "scen_circle", {}, "exit 0", None), ("ctlchk", "scen_ctlchk", {"SURFINV": "roll", "GNDSOFT": "1"}, "CORRECTED", None), ("air", "scen_air", {}, "PASS", "FAIL"), ("ui", "scen_ui", {}, "PASS", "FAIL"), ("ui2", "scen_ui2", {}, "PASS", "FAIL"),
- ("resume_wp", "scen_resume", {"KIND": "wp"}, "PASS", "FAIL"), ("destplain", "scen_dest", {"KIND": "plain"}, "PASS", "FAIL"), ("desthold", "scen_dest", {"KIND": "hold"}, "PASS", "FAIL"), ("destappr", "scen_dest", {"KIND": "appr"}, "PASS", "FAIL"), ('keyW', 'proofs/gen', {'TRIG': 'F.M.phase=="APPROACH" and F.S.ra<120', 'DO': 'SIM.keys[87]=true', 'TRIG2': 'ST.t1 and el>ST.t1+1.5', 'DO2': 'SIM.keys[87]=nil'}, 'APPROACH LEFT - YOU ARE FLYING', 'TOUCHDOWN'),
- ('keyD', 'proofs/gen', {'TRIG': 'F.M.phase=="APPROACH" and F.S.ra<75', 'DO': 'SIM.keys[68]=true', 'TRIG2': 'ST.t1 and el>ST.t1+1.0', 'DO2': 'SIM.keys[68]=nil'}, 'APPROACH LEFT - YOU ARE FLYING', 'TOUCHDOWN'),
+ ("resume_wp", "scen_resume", {"KIND": "wp"}, "PASS", "FAIL"), ("destplain", "scen_dest", {"KIND": "plain"}, "PASS", "FAIL"), ("desthold", "scen_dest", {"KIND": "hold"}, "PASS", "FAIL"), ("destappr", "scen_dest", {"KIND": "appr"}, "PASS", "FAIL"), ('keyW', 'proofs/gen', {'TRIG': 'F.M.phase=="APPROACH" and F.S.ra<120', 'DO': 'SIM.keys[87]=true', 'TRIG2': 'ST.t1 and el>ST.t1+1.5', 'DO2': 'SIM.keys[87]=nil'}, 'YOU ARE FLYING', 'crashed=true'),
+ ('keyD', 'proofs/gen', {'TRIG': 'F.M.phase=="APPROACH" and F.S.ra<75', 'DO': 'SIM.keys[68]=true', 'TRIG2': 'ST.t1 and el>ST.t1+1.0', 'DO2': 'SIM.keys[68]=nil'}, 'YOU ARE FLYING', 'crashed=true'),
  ('liftdir', 'proofs/curve_lift', {'CURVE': 'curves/high_air.json', 'CRZ': '600', 'TURN': '1', 'EARLY': 'dir 1'}, 'liftT still set in cruise=false', 'crashed=true'),
  ('destflare', 'proofs/gen', {'TRIG': 'F.M.phase=="FLARE"', 'CMD': 'dest C/09'}, 'ARRIVED B/36', 'crashed=true'),
  ('clock120', 'proofs/gen', {'START': 'gnd', 'TRIG': 'F.M.phase=="FLARE" and F.S.ra<18', 'DO': 'SIM.t=SIM.t+120'}, 'ARRIVED B/36', 'crashed=true'),
@@ -198,6 +198,7 @@ J += [("shortleg" + n, "scen_shortleg", dict(e, MEMFS="1"), "ALL PASS", "FAIL") 
       ("_light", {"SIDE": "1", "SETUP": "src/setup.lua", "PLANE": "tools/sim/planesprop/light1.lua"}),
       *[("_terr" + n, dict({"TERR": "350", "AGL": "80", "CURVE": R + "/curves/high_air.json", "SETUP": "src/setup.lua", "PLANE": "tools/sim/planes60/%d.lua" % i, "SIDE": str(k)}, **x)) for n, i, k, x in
         (("", 22, 0, {}), ("_side", 22, 1, {}), ("_back", 1, 2, {}), ("_5", 5, 1, {}), ("_risk", 22, 0, {"RISK": "1"}), ("_riskside", 1, 1, {"RISK": "1", "LEG": "2000"}))])]      # finals shorter than the usual way down, without OVERRIDE
+J += [("ovmenu", "scen_ovmenu", {"MEMFS": "1"}, "ALL PASS", "FAIL")]      # the page OVERRIDE: every topic alone
 J += [("override", "scen_override", {"MEMFS": "1"}, "ALL PASS", "FAIL")]      # MORE > EXTRAS > OVERRIDE
 J += [("slow0", "scen_slow", {"MEMFS": "1"}, "ALL PASS", "FAIL"), ("slow_g", "scen_slow", {"MEMFS": "1", "GUST": "3"}, "ALL PASS", "FAIL")] + [("slow_" + n, "scen_slow", {"MEMFS": "1", "SETUP": "src/setup.lua", "PLANE": "tools/sim/planes60/%s.lua" % n}, "ALL PASS", "FAIL") for n in ("7", "14", "22")]
 # an elevator that answers the wrong way round from the liftoff on: swapped in the air, then a normal landing (the flare was minutes long after it)
@@ -214,6 +215,22 @@ J += [("weakto", "scen_shortto", dict(W, LEN="1600"), "SHORTTO 1600: PASS", "lif
       ("weakrwy", "scen_shortto", dict(W, LEN="600", THRFILE="3"), ("SHORTTO 600: PASS", "ENGINES WEAKER, RUNWAY"), "SHORTTO 600: FAIL"), ("weakno", "scen_shortto", dict(W, LEN="600"), "T/O RWY SHORT", "FAIL")]
 # another fuel in the tanks during the flight, nobody tells the program
 J += [(n, "scen_fuelkind", dict({"MEMFS": "1"}, **e), ("FUELKIND", "PASS", "crashed=false"), "noticed after never") for n, e in (("fuel04", {"K": "0.4"}), ("fuel16", {"K": "1.6"}), ("fuel3", {"K": "3", "THRX": "1.1", "GNDDRAG": "0.05"}), ("fuel25", {"K": "2.5", "THRX": "1.1", "GNDDRAG": "0.05", "AT": "250"}), ("fuel06", {"K": "0.6", "AT": "200"}), ("fuel2", {"K": "2", "THRX": "1.1", "GNDDRAG": "0.05", "AT": "300"}))]
+# flying by hand: landings, going round and handing back, protections alone and with random keys, takeoffs, the pages, the joystick
+_P = lambda f: dict({"MEMFS": "1"}, **({"SETUP": "src/setup.lua", "PLANE": "tools/sim/%s.lua" % f} if f else {}))
+J += [("hand_" + n, "scen_byhand", dict(_P(f), **e), "PASS BYHAND", "FAIL BYHAND") for n, f, e in (("a", "", {}), ("a_gust", "", {"GUST": "2"}), ("a_off", "", {"OFFS": "40"}), ("a_thr", "", {"THR": "1"}), ("14", "planes60/14", {"GUST": "2"}), ("39_late", "planes60/39", {"LAG": "0.6"}),
+      ("2_stick", "planes60/2", {"STICK": "1", "GUST": "2"}), ("light", "planesprop/light1", {"GUST": "2"}), ("a_tg", "", {"TG": "1"}), ("light_tg", "planesprop/light1", {"TG": "1"}), ("a_ga", "", {"GA": "1"}), ("14_ga", "planes60/14", {"GA": "1"}),
+      ("a_ap15", "", {"HO": "15"}), ("31_ap30", "planes60/31", {"HO": "30"}), ("light_ap15", "planesprop/light1", {"HO": "15"}), ("a_10", "", {"TPS": "10"}), ("14_wild", "planes60/14", {"TPS": "8-20", "GUST": "2"}))]
+J += [("handto_" + n, "scen_tohand", dict(_P(f), **e), "PASS TOHAND", "FAIL TOHAND") for n, f, e in (("a", "", {}), ("a_crook", "", {"CROOK": "3"}), ("14_crook", "planes60/14", {"CROOK": "5"}), ("a_early", "", {"EARLY": "1"}), ("a_stop", "", {"STOP": "30"}), ("24", "planes60/24", {"LAG": "0.6"}), ("light_stick", "planesprop/light1", {"STICK": "1"}), ("a_10", "", {"TPS": "10"}))]
+J += [("protect_" + k, "scen_protect", dict(_P(""), OFF=k), "PASS PROTECT", "FAIL PROTECT") for k in ("bank", "nose", "slow", "fast", "g", "gnd")] + [("protect_r" + n, "scen_protect", dict(_P(f), SEED=n, MIN="6"), "PASS PROTECT", "FAIL PROTECT") for n, f in (("1", ""), ("2", "planes60/2"), ("3", "planesprop/light1"), ("4", "planes60/24"))]
+J += [("apbank", "scen_apbank", _P(""), "PASS APBANK", "FAIL APBANK"), ("apbank2", "scen_apbank", dict(_P("planes60/2"), BANK="80"), "PASS APBANK", "FAIL APBANK"), ("handui", "scen_handui", _P(""), "ALL PASS", "FAIL"), ("stick", "scen_stick", _P(""), "ALL PASS", "FAIL"),
+      ("hudhand", "scen_hud", dict(_P(""), PP="voice,hud", BASE="tools/sim/scen_byhand.lua", HOUT="/tmp", GUST="2"), ("PASS BYHAND", "HUD errs=0"), "wrong calls 1")]
+# by hand away from any runway: takeoff on open ground and LAND HERE, close to hills (only words, no steering), random keys with PULL UP on, the nose at rest
+J += [("wild_" + n, "scen_wildland", dict(_P(f), **e), "PASS WILDLAND", "FAIL WILDLAND") for n, f, e in (("a", "", {"STEEP": "5"}), ("a_steep", "", {"STEEP": "12"}), ("a_wrong", "", {"STEEP": "8", "GH": "20", "ERR": "15"}), ("a_radar", "", {"STEEP": "8", "GH": "20", "RADAR": "down"}), ("14_under", "planes60/14", {"STEEP": "8", "GH": "20", "ERR": "-4"}),
+      ("31", "planes60/31", {"STEEP": "8", "GH": "20", "ERR": "4"}), ("light", "planesprop/light1", {"STEEP": "5"}), ("med_wrong", "planesprop/med1", {"STEEP": "8", "GH": "20", "ERR": "10"}), ("a_10", "", {"STEEP": "5", "TPS": "10"}))]
+J += [("hills_" + n, "scen_hills", dict(_P(f), **e), "PASS HILLS", "FAIL HILLS") for n, f, e in (("dive", "", {"WHAT": "dive"}), ("dive_up", "", {"WHAT": "dive", "UP": "1"}), ("slope", "", {"WHAT": "hill", "RADAR": "down,fwd"}), ("slope_up", "", {"WHAT": "hill", "RADAR": "down,fwd", "UP": "1"}), ("valley", "", {"WHAT": "valley"}), ("low", "", {"WHAT": "low", "RADAR": "down,fwd"}),
+      ("valley14", "planes60/14", {"WHAT": "valley"}), ("light", "planesprop/light1", {"WHAT": "dive"}))]
+J += [("keys_" + n, "scen_wild", dict(_P(f), SEED=n), "PASS WILD", "FAIL WILD") for n, f in (("1", ""), ("2", "planes60/14"), ("3", "planesprop/med1"), ("4", "planes60/31"))]
+J += [("calm_" + n, "scen_calm", _P(f), "PASS CALM", "FAIL CALM") for n, f in (("a", ""), ("14", "planes60/14"), ("light", "planesprop/light1"), ("24", "planes60/24"))] + [("landhere", "scen_landhere", _P(""), "ALL PASS", "FAIL")]
 def run(j):
     n, sc, env, must, mustnot = j
     box = tempfile.mkdtemp(prefix="pp_%s_" % n)
@@ -224,6 +241,7 @@ def run(j):
     t = o.stdout + o.stderr + "\nexit %d" % o.returncode
     open(os.path.join(box, "out.txt"), "w").write(t)
     t = t.replace("IT CAN CRASH", "IT CAN GO WRONG")      # (the warning of OVERRIDE, not an accident)
+    if sc == "scen_hills" and "UP" not in env and env["WHAT"] in ("dive", "hill"): t = re.sub(r"CRASH( INTO TERRAIN)?", "HIT IT", t)      # (he flies into the hill: it has to let him)
     bad = [w for w in ("CRASH", "CTRL RESTART", "UI RESTART", "SEQ RESTART") + (() if sc == "scen_fault" else ("CTRL ERR",)) if w in t] + ([mustnot] if mustnot and mustnot in t else [])
     ok = all(w in t for w in ([must] if isinstance(must, str) else must)) and not bad      # (several texts: all of them)
     L = [l for l in t.splitlines() if re.search(r"END|AIRBOOT|TWICE|askew|lowest|leg 1:|ground at|CRUISE|CONTROLS|CRASH|RESTART|RTO|GO AROUND|HILL|FAIL", l)]
@@ -243,6 +261,10 @@ PUBLIC = not os.path.isdir(os.path.join(D, "proofs"))      # the copy on GitHub:
 def gone(box):      # -> the file a test needs and that is not in this copy
     m = PUBLIC and box and re.search(r"cannot open (?:file )?'?([^\s'()]+)|([^\s:'()]+): No such file", open(os.path.join(box, "out.txt"), encoding="utf8", errors="replace").read())
     return os.path.basename(m[1] or m[2]).strip(":") if m else None
+J += [("switch_" + n, "scen_switch", dict(_P(f), **e), "PASS SWITCH", "FAIL SWITCH") for n, f, e in (("a", "", {"KNOWN": "1"}), ("a_lever", "", {"KNOWN": "1", "LEVER": "1"}), ("a_field", "", {"FIELD": "1"}), ("a_10tps", "", {"KNOWN": "1", "TPS": "10"}), ("14", "planes60/14", {"KNOWN": "1"}), ("14_new", "planes60/14", {}), ("24", "planes60/24", {"KNOWN": "1"}),
+  ("31", "planes60/31", {"KNOWN": "1"}), ("light", "planesprop/light1", {"KNOWN": "1"}), ("light_lever", "planesprop/light1", {"KNOWN": "1", "LEVER": "1"}), ("med", "planesprop/med1", {"KNOWN": "1"}))]
+J += [("takesnd", "scen_takesnd", {}, "TAKESND short ap=true tones=0 | held ap=false tones=3 | given back ap=true tones=0 | switch ap=false tones=3", None),
+  ("takesndv", "scen_voice", {"PP": "voice", "MEMFS": "1", "BASE": "tools/sim/scen_takesnd.lua"}, ("said: v1 rotate positive apoff apoff", "held ap=false tones=0"), "rror:")]
 js = [j for j in J if not only or j[0] in only]
 with ThreadPoolExecutor(int(os.environ.get("J") or max(4, (os.cpu_count() or 8) // 2))) as ex: res = list(ex.map(run, js))
 V = "-v" in sys.argv

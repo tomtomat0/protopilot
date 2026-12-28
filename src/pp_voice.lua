@@ -68,7 +68,7 @@ local SAY = { h1000 = "ONE THOUSAND", h500 = "FIVE HUNDRED", h100 = "ONE HUNDRED
 -- messages of the flight computer that are spoken
 local MSG = { { "^PULL UP", "pull" }, { "^MOUNTAIN AHEAD", "pull" }, { "^PEAK AHEAD", "peak" }, { "^GROUND! AUTO", "low" }, { "^BELOW MSA", "low" }, { "^SPEED LOW", "speed" }, { "^ALPHA PROT", "speed" }, { "^TRAFFIC RULES" }, { "^TRAFFIC .*: CLIMBING TO", "traffic", "climb" }, { "^TRAFFIC .*: DESCENDING TO", "traffic", "descend" }, { "^TRAFFIC", "traffic" }, { "^CLEAR OF TRAFFIC", "clear" },
   { "^ENGINES? ?%d* OUT", "engine" }, { "^PROPELLER .*LAND SOON", "engine" }, { "^A PROPELLER STOPPED", "engine" }, { "^RTO: ENGINE", "engine" }, { "^RTO: A? ?PROPELLER", "engine" }, { "^DRILL: ENGINE %d+ OFF", "engine" },
-  { "^GO AROUND", "goaround" }, { "^AUTOPILOT OFF", "apoff" }, { "^APPROACH LEFT", "apoff" } }
+  { "^GO AROUND", "goaround" }, { "^AUTOPILOT OFF", "apoff" }, { "^APPROACH LEFT", "apoff" }, { "^YOU ARE FLYING", "apoff" } }
 local function ofMsg(s) s = tostring(s); for _, q in ipairs(MSG) do if s:find(q[1]) then return q[2], q[3] end end end
 
 -- ----------------------------------------------------------------- player ---
@@ -118,7 +118,7 @@ local W = {}
 local function height(t)      -- radio heights on the way down
   local r = S.ra + min(S.vs, 0) * 0.15; local o, dt = W.ra, t - (W.raT or t); W.ra, W.raT = r, t      -- 0.15 s ahead: so long takes the sound to come
   if not o or abs(o - r) > max(4, abs(S.vs) * dt * 3) or FR.em then return end      -- (a jump: the height counts from the runway now)
-  local land = M.phase == "APPROACH" or M.phase == "FLARE"
+  local land = M.phase == "APPROACH" or M.phase == "FLARE" or FR.mlOn and FR.mlOn() and FR.ml and FR.ml.ldg
   for _, h in ipairs(H) do if o > h and r <= h and (land or h >= 500) then for i = #wait, 1, -1 do if wait[i].pri == 3 then table.remove(wait, i) end end; say("h" .. h) end end
   if M.phase == "APPROACH" and o > 60 and r <= 60 then say("minimums") end
   if land and not W.ret and r <= 6 then W.ret = true; say("retard") end
@@ -133,7 +133,8 @@ local function look(t)
       if not W.rot and M.rotate then W.rot = true; say("rotate") end
     end
   else W.v, W.v1, W.rot, W.a = nil, nil, nil, 0 end
-  if not fly then W = { up = W.up and ph == "TAKEOFF", v = W.v, vT = W.vT, a = W.a, v1 = W.v1, rot = W.rot }; return end
+  if FR.mlR then W.up = true; if FR.mlR.said and not W.rot then W.rot = true; say("rotate") end; return end      -- taking off by hand
+  if not fly then W = { up = W.up and ph == "TAKEOFF", v = W.v, vT = W.vT, a = W.a, v1 = W.v1, rot = W.rot, ret = ph == "ROLLOUT" and W.ret or nil }; return end
   if W.up and S.ra > 4 and S.vs > 1.5 then W.up = nil; say("positive") end
   if S.vs < -0.3 then height(t) else W.ra = nil; if S.ra > 30 then W.ret = nil end end
   if S.onGround then return end

@@ -6,6 +6,7 @@ _LONG = re.compile(rb"\[(=*)\[")
 _KEEP = re.compile(rb"^\s*--\s*KEEP:")       # a comment that has to stay (another program looks for it)
 
 _WORD = frozenset(bytes([k]) for k in b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")
+_DOT = frozenset(bytes([k]) for k in b"0123456789.")
 
 
 def slim(src):
@@ -37,8 +38,8 @@ def slim(src):
             while j < n and src[j:j + 1] in (b" ", b"\t"):
                 j += 1
             a, b = out[-1][-1:] if out else b"\n", src[j:j + 1]
-            if (a in _WORD and b in _WORD) or a == b"-" == b or a == b"." or b == b"." or (a == b"[" and b in (b"[", b"=")):
-                out.append(b" ")      # two words, "- -", a number before "..": they need it
+            if (a in _WORD and b in _WORD) or a == b"-" == b or (a == b"." and b in _DOT) or (b == b"." and a in _DOT) or (a == b"[" and b in (b"[", b"=")):
+                out.append(b" ")      # two words, "- -", a number or more dots beside "..": they need it
             i = j
         elif c in (b'"', b"'"):
             j = i + 1

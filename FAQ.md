@@ -8,7 +8,7 @@ What to change when the plane flies, but not the way you want it to.
 
 **Landing:** [It flies far out before it lands](#why-does-it-fly-so-far-out-before-it-lands) · [The final leg won't get shorter](#the-final-leg-wont-get-any-shorter) · [It keeps going around](#why-does-it-keep-going-around) · [Too steep or too flat](#it-comes-in-too-steeply-or-too-flat) · [Touches down too far along](#it-touches-down-too-far-along-the-runway) · [Lands too hard](#it-lands-too-hard) · [Lands from the wrong side](#it-lands-from-the-wrong-side) · [The airport is red](#why-is-an-airport-red)
 
-**On the way:** [It flies too high](#why-does-it-fly-so-high) · [Too slow](#can-it-fly-faster) · [Wide turns](#why-does-it-turn-so-wide) · [Slow climb or descent](#can-it-climb-or-descend-faster) · [Mountains](#does-it-see-mountains) · [Slow server](#the-server-is-slow-is-that-dangerous)
+**On the way:** [It flies too high](#why-does-it-fly-so-high) · [Too slow](#can-it-fly-faster) · [Wide turns](#why-does-it-turn-so-wide) · [Fly it myself](#can-i-fly-it-myself) · [Landing without a runway](#can-i-land-where-there-is-no-runway) · [Close to mountains](#can-i-fly-close-to-mountains) · [It won't lean further](#it-wont-lean-further-or-dive-when-i-fly) · [Slow climb or descent](#can-it-climb-or-descend-faster) · [Mountains](#does-it-see-mountains) · [Slow server](#the-server-is-slow-is-that-dangerous)
 
 **Takeoff:** [The takeoff is stopped](#why-does-it-stop-the-takeoff)
 
@@ -102,6 +102,22 @@ Without mountains, choose FLAT and set **Cruise alt** on the same page.
 
 **PERF → SPEEDS → Bank limit**. More bank means tighter turns, up to 30 degrees. Slower planes turn tighter too.
 
+### Can I fly it myself?
+
+Yes. Hold **W**, **S**, **A** or **D** for half a second and you have it. Tap **MANUAL ON** to give it back. To taxi and take off yourself, tap **MANUAL** while parked, then give full thrust and pull with **S**. You need a typewriter or a joystick in the plane. How it works: [Fly it yourself](MCDU-GUIDE.md#fly-it-yourself).
+
+### Can I land where there is no runway?
+
+Yes, by hand. Fly to a flat, open place, tap **LAND HERE** and set the height of the ground there. Taking off works from open ground too. See [Fly it yourself](MCDU-GUIDE.md#fly-it-yourself).
+
+### Can I fly close to mountains?
+
+Yes, by hand. It warns you with **PULL UP** or **HILL AHEAD**, but it doesn't steer against you, so you can also hit them. To have it pull up by itself, tap **PROTECTIONS** on the flight page and switch **Pull up** on.
+
+### It won't lean further or dive when I fly
+
+Those are the protections. They stop you before the plane stalls or breaks a speed limit. Tap **PROTECTIONS** on the flight page and switch one off with two taps. **The plane can crash then.** These switches have nothing to do with Override.
+
 ### Can it climb or descend faster?
 
 - **On every trip:** **PERF → VERTICAL**, then **Climb FPA** or **Desc. FPA**. With a steeper descent it also starts down later.
@@ -147,9 +163,11 @@ Tap the yellow or red number. It turns light blue, and the computer decides agai
 
 ### It says that is the limit, but my plane can do more
 
-**MORE → EXTRAS → Override**, two taps. Refusals then become warnings: the first tap says what can go wrong, the same tap again does it. Every setting shows its safe range in green, and values beyond it are red. So you can go beyond the limit with one setting and keep the others safe.
+**MORE → EXTRAS → Override**, then tap the switch at the top twice. Refusals then become warnings: the first tap says what can go wrong, the same tap again does it. Every setting shows its safe range in green, and values beyond it are red. So you can go beyond the limit with one setting and keep the others safe.
 
-**Your plane can crash with it.** One tap switches it off and brings all values back inside their limits. More: [Override](REFERENCE.md#override-more--extras).
+The same page has a list of topics, such as speeds, bank and glideslope. Tap one so that it says **SAFE**, and Override leaves it alone.
+
+**Your plane can crash with it.** One tap on the switch turns it off and brings all values back inside their limits. More: [Override](REFERENCE.md#override-more--extras).
 
 ### It flies perfectly now. How do I keep it that way?
 

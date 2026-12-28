@@ -259,10 +259,11 @@ If three landings in a row fail, it flies to another airport by itself.
 | When | Do this |
 |---|---|
 | **Right after a landing** | Wait until the plane is below 16 m/s. Then a **TAXI** button appears on FLY. It leaves the runway without stopping first |
-| **Parked** | **MORE → TAXI**, then **BY HAND** (steer with the keys) or **ROLL** (two taps, steer with buttons) |
+| **Parked, with the keys** | **MANUAL** on the FLY page |
+| **Parked, with buttons** | **MORE → TAXI → ROLL** (two taps) |
 | **Parked, with a thrust lever at the computer** | Push the lever forward |
 
-- **With a typewriter:** **A** and **D** steer, **−** and **+** set the thrust, **SPACE** brakes while you hold it. Without thrust the plane soon stops. **STOP + PARK** ends it.
+- **With a typewriter:** **A** and **D** steer, **R** and **F** or **−** and **+** set the thrust, **SPACE** brakes while you hold it. Without thrust the plane soon stops and parks. **With MANUAL on there is no speed limit**, so a little thrust is enough.
 - **Without a typewriter:** the plane rolls slowly for 30 seconds. **LEFT**, **AHEAD** and **RIGHT** steer, **ROLL ON** gives 30 seconds more.
 - On a trip with several landings, the plane then waits for you instead of taking off by itself.
 
@@ -279,14 +280,58 @@ Look where you are going: the plane does not see houses.
 | fly faster, slower, higher, lower or another way | **−** and **+** at SPEED, HDG or ALT. The number turns yellow |
 | make a big change | Tap the **number** between − and + |
 | give it back to the computer | **AUTO** beside the number |
-| steer myself | **AP OFF** (two taps). **S** nose up, **W** nose down, **A** and **D** lean left and right. **AP ON** gives it back |
+| steer myself | Hold a flight key for half a second, or **MANUAL** (two taps). See [Fly it yourself](#fly-it-yourself) |
 | break off a landing | **GO AROUND** (two taps) |
 
 ![The page behind the ALT number: big steps, LEVEL OFF, or type a number](docs/guide/altitude.png)
 
 **The plane must be on AUTO to land.** If you changed altitude or heading yourself, tap **AUTO** at ALT and at HDG before the landing.
 
-Steering by hand needs a linked typewriter in the plane.
+### Fly it yourself
+
+You need a linked typewriter in the plane, or a [joystick](#a-joystick).
+
+| Key | What it does |
+|---|---|
+| **S** / **W** | nose up / nose down |
+| **A** / **D** | lean left / lean right |
+| **R** / **F** | faster / slower |
+
+**The MANUAL switch** decides who flies. Green **MANUAL ON** means you do, on the ground and in the air. Switched off, the autopilot does.
+
+- **Take over in the air:** hold W, S, A or D for half a second, or tap **MANUAL** twice. A short press does nothing.
+- **Let go** of the keys and the plane keeps its direction, its climb and its lean.
+- **Give it back:** tap **MANUAL ON**. The autopilot goes on with the trip from where you are.
+- Thrust is automatic at first. **OWN THRUST** gives you that too.
+
+![Left: lined up by hand, 60 m too far right and too high. Right: the page behind PROTECTIONS, one switch for each](docs/guide/by-hand.png)
+
+**It helps you.** The computer stops you before you lean too far, fly too slowly or too fast, or pull too hard. It doesn't stop you from flying into a hill: it says **PULL UP** or **HILL AHEAD**, and you steer. If you want it to pull up by itself, tap **PROTECTIONS** and switch **Pull up** on. To switch one of the protections off, tap **PROTECTIONS** on the flight page: two taps for off, one for on. What is off stands in red on the flight page. **With a protection off, the plane can crash.**
+
+**Land by hand:**
+
+1. Line up with a saved runway. The flight page then shows how far it is, whether you are left or right of the line, and too high or too low.
+2. Leave the thrust on automatic. It slows down for you.
+3. Shortly before the ground, pull gently with **S** and let the plane settle.
+4. On the ground it brakes by itself. To take off again at once, hold **R**.
+
+If it doesn't look right, tap **GO AROUND** twice: the autopilot climbs and tries again.
+
+**Land where there is no runway:** pick a flat, open place.
+
+1. Fly towards it and tap **LAND HERE**.
+2. Look at **Ground Y**. If it says *a guess*, set the height of the ground there with **«** **-** **+** **»**. A little too high is better than too low.
+3. Come down and pull gently at the end, as on a runway. It slows down, softens the touchdown and brakes.
+
+It can't see trees, holes or slopes. **NOT HERE** switches it off.
+
+**Take off by hand:** let the autopilot do the first flight of a new plane, so that it knows its speeds. Then:
+
+1. Tap **MANUAL** on the FLY page. You can now taxi: **R** and **F** for the thrust, **A** and **D** to steer.
+2. On the runway, or on any flat ground with room ahead, hold **R** until the thrust is at 100 %, or push the lever all the way.
+3. At **ROTATE**, pull with **S** until it leaves the ground, then let go.
+
+To stop instead, hold **SPACE**: thrust off, and it brakes. After the landing the switch stays on, so you can taxi to where you want to park.
 
 **To change it for every trip:** [fly faster](FAQ.md#can-it-fly-faster) · [tighter turns](FAQ.md#why-does-it-turn-so-wide) · [climb or descend faster](FAQ.md#can-it-climb-or-descend-faster)
 
@@ -531,6 +576,19 @@ end
 
 More for programmers: [reference](REFERENCE.md#fuel-reports-from-other-programs).
 
+### A joystick
+
+Instead of the W, A, S and D keys you can use a joystick that sends redstone, such as the one from the mod Aeroworks. The further you tilt it, the more the plane does.
+
+1. Give each of the four directions its own redstone link frequency.
+2. Place four redstone link receivers so that each one powers a different side of the flight computer. No free sides? Use a redstone relay from CC: Tweaked, connected by a wired modem.
+3. **MORE → EXTRAS → Override → MANUAL FLIGHT → JOYSTICK → SET UP**.
+4. Tilt it left, right, back and forward, as the page asks. Let go in between.
+
+In flight, tilt it for half a second to take over. Tapping **MANUAL ON** gives the plane back, also when the stick is still tilted. If the signal is lost, the plane keeps flying the way it was.
+
+The joystick is new and has only been tried in the simulator so far, not in the game.
+
 ### Watch a flight again
 
 ![The desktop program plays a flight back in 3D, with instruments and advice](docs/guide/program-replay.jpg)
@@ -568,7 +626,9 @@ Most planes need none of these. In **PERF**, light blue means the computer decid
 | get fuel warnings | MORE → EXTRAS → FUEL (chapter 15) |
 | keep the page off a covered part of the monitor | MORE → EXTRAS → MONITORS (chapter 5) |
 | use the airliner-style MCDU | MORE → EXTRAS → PRO MODE |
-| do something it refuses (short runway, speed beyond the limit) | MORE → EXTRAS → Override. **It can crash.** |
+| do something it refuses (short runway, speed beyond the limit) | MORE → EXTRAS → Override, switch at the top, two taps. **It can crash.** |
+| let Override change some things only | MORE → EXTRAS → Override, tap a topic: SAFE |
+| switch off a protection for flying by hand | MORE → EXTRAS → Override → MANUAL FLIGHT, two taps. **It can crash.** |
 
 ### Stop learning when it flies perfectly
 
